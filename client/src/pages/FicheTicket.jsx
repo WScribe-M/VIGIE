@@ -24,6 +24,7 @@ import { HistoriqueTicket } from '../composants/HistoriqueTicket.jsx';
 import { MenuStatut } from '../composants/MenuStatut.jsx';
 import { Modal } from '../composants/Modal.jsx';
 import { PageHeader } from '../composants/PageHeader.jsx';
+import { PiecesJointesTicket } from '../composants/PiecesJointesTicket.jsx';
 import { PriorityBadge } from '../composants/PriorityBadge.jsx';
 import { ProgressTracker } from '../composants/ProgressTracker.jsx';
 import { StatusBadge } from '../composants/StatusBadge.jsx';
@@ -497,6 +498,10 @@ export function FicheTicket() {
             <div className={styles.bloc}>
               <h2 className={styles.libelleBloc}>Description</h2>
               <p className={styles.description}>{ticket.description}</p>
+              <PiecesJointesTicket
+                ticketId={ticket._id}
+                piecesJointes={ticket.piecesJointes}
+              />
             </div>
           </section>
 

@@ -17,6 +17,7 @@ import { DelayEstimate } from '../composants/DelayEstimate.jsx';
 import { DuplicatePanel } from '../composants/DuplicatePanel.jsx';
 import { ErrorState, Skeleton } from '../composants/Etats.jsx';
 import { PageHeader } from '../composants/PageHeader.jsx';
+import { PiecesJointesCreation } from '../composants/PiecesJointesCreation.jsx';
 import {
   ICONES_IMPACT,
   ICONES_URGENCE,
@@ -175,6 +176,7 @@ export function NouveauTicket() {
   const [envoi, setEnvoi] = useState(false);
   const [erreurServeur, setErreurServeur] = useState(null);
   const [ticketCree, setTicketCree] = useState(null);
+  const [piecesJointes, setPiecesJointes] = useState([]);
   // Doublons : dernière réponse de la recherche, tickets rejoints et rattachement en cours
   const [similaires, setSimilaires] = useState(null); // { cle, suggestions } ou { cle, erreur }
   const [essaiRecherche, setEssaiRecherche] = useState(0);
@@ -295,18 +297,24 @@ export function NouveauTicket() {
 
     setEnvoi(true);
     try {
+      const corps = new FormData();
+      corps.append('titre', champs.titre);
+      corps.append('description', JSON.stringify({
+        probleme: champs.probleme,
+        depuis: champs.depuis,
+        messageErreur: champs.messageErreur,
+      }));
+      corps.append('service', champs.service);
+      corps.append('impact', reponses.impact);
+      corps.append('urgence', reponses.urgence);
+
+      for (const fichier of piecesJointes) {
+        corps.append('piecesJointes', fichier);
+      }
+
       const ticket = await appelerApi('/tickets', {
         methode: 'POST',
-        corps: {
-          titre: champs.titre,
-          description: {
-            probleme: champs.probleme,
-            depuis: champs.depuis,
-            messageErreur: champs.messageErreur,
-          },
-          service: champs.service,
-          ...reponses,
-        },
+        corps,
       });
       setTicketCree(ticket);
     } catch (err) {
@@ -401,6 +409,10 @@ export function NouveauTicket() {
                   />
                 )}
 
+                <PiecesJointesCreation
+                  fichiers={piecesJointes}
+                  onChange={setPiecesJointes}
+                />
                 <div className={styles.pied}>
                   <Button variante="secondaire" onClick={() => navigate('/mes-demandes')}>
                     Annuler

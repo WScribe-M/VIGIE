@@ -1,4 +1,6 @@
+
 import { chercherSimilaires, rejoindreTicket } from '../services/doublonService.js';
+import { trouverPieceJointe } from '../services/telechargementPieceJointeService.js';
 import {
   changerStatut,
   corrigerDomaine,
@@ -15,11 +17,52 @@ import {
   attribuerTechnicien,
   listerGestionnaires,
 } from '../services/ticketInteractionService.js';
+import {
+  metadonneesPiecesJointes,
+  nettoyerFichiers,
+} from '../services/pieceJointeService.js';
+import { ErreurHttp } from '../utils/ErreurHttp.js';
 
-// L'utilisateur vient toujours du jeton (req.utilisateur), jamais du corps de la requête
+// L'identité vient toujours du jeton (req.utilisateur), jamais du formulaire.
 
+// Avec multipart/form-data, la description arrive sous forme de chaîne JSON.
+// Avec une requête JSON classique, elle est déjà un objet : on préserve ce fonctionnement.
+function preparerDonneesCreation(req) {
+  const donnees = { ...req.body };
+
+  if (typeof donnees.description === 'string') {
+    try {
+      donnees.description = JSON.parse(donnees.description);
+    } catch {
+      throw new ErreurHttp(400, 'Description invalide');
+    }
+  }
+
+  return donnees;
+}
+
+// VIGIE-35 : les fichiers sont reçus par Multer avant d'arriver ici.
+// La création conserve les règles métier existantes de ticketService.
 export async function creer(req, res) {
-  res.status(201).json(await creerTicket(req.body, req.utilisateur));
+  const fichiers = req.files ?? [];
+
+  try {
+    const donnees = preparerDonneesCreation(req);
+    const piecesJointes = metadonneesPiecesJointes(fichiers);
+
+    const ticket = await creerTicket(donnees, req.utilisateur, piecesJointes);
+
+    res.status(201).json(ticket);
+  } catch (erreur) {
+    // Une création refusée ne doit pas laisser de fichiers inutiles sur disque.
+    try {
+      await nettoyerFichiers(fichiers);
+    } catch (erreurNettoyage) {
+      console.error('Nettoyage des pièces jointes impossible', erreurNettoyage);
+    }
+
+    throw erreur;
+  }
 }
 
 export async function lister(req, res) {
@@ -54,7 +97,7 @@ export async function file(req, res) {
   res.json(await maFile(req.utilisateur));
 }
 
-// Doublons à la saisie (VIGIE-15)
+// VIGIE-15 : recherche de doublons et suivi d'un ticket existant.
 export async function similaires(req, res) {
   res.json(await chercherSimilaires(req.query.titre, req.utilisateur));
 }
@@ -63,7 +106,7 @@ export async function rejoindre(req, res) {
   res.json(await rejoindreTicket(req.params.id, req.utilisateur));
 }
 
-// Attribution d'un technicien (VIGIE-29) : technicienId désigne la personne choisie, pas l'auteur
+// VIGIE-29 : attribution et commentaires.
 export async function attribuer(req, res) {
   res.json(await attribuerTechnicien(req.params.id, req.body?.technicienId, req.utilisateur));
 }
@@ -74,4 +117,18 @@ export async function commenter(req, res) {
 
 export async function gestionnaires(req, res) {
   res.json(await listerGestionnaires());
+}
+// VIGIE-35 : téléchargement sécurisé d'une pièce jointe.
+export async function telechargerPieceJointe(req, res) {
+  const pieceJointe = await trouverPieceJointe(
+    req.params.id,
+    req.params.pieceJointeId,
+    req.utilisateur,
+  );
+
+  res.download(pieceJointe.chemin, pieceJointe.nomOriginal, (erreur) => {
+    if (erreur && !res.headersSent) {
+      res.status(404).json({ message: 'Téléchargement impossible' });
+    }
+  });
 }

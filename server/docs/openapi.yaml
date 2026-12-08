@@ -348,6 +348,31 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/CreationTicket'
+          multipart/form-data:
+            schema:
+              type: object
+              required: [titre, description, service, impact, urgence]
+              properties:
+                titre:
+                  type: string
+                description:
+                  type: string
+                  description: Objet JSON contenant probleme, depuis et messageErreur.
+                service:
+                  type: string
+                impact:
+                  type: string
+                urgence:
+                  type: string
+                piecesJointes:
+                  type: array
+                  maxItems: 5
+                  items:
+                    type: string
+                    format: binary
+            encoding:
+              piecesJointes:
+                contentType: application/octet-stream
       responses:
         '201':
           description: Ticket créé.
@@ -935,6 +960,36 @@ paths:
               example:
                 message: Ticket introuvable
 
+  /tickets/{id}/pieces-jointes/{pieceJointeId}:
+    get:
+      tags: [Tickets]
+      summary: Télécharger une pièce jointe d'un ticket
+      description: >-
+        Accès réservé aux personnes autorisées à voir le ticket.
+        Un ticket invisible répond 404, comme un ticket inexistant.
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+        - in: path
+          name: pieceJointeId
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Fichier téléchargé.
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+        '401':
+          $ref: '#/components/responses/NonAuthentifie'
+        '404':
+          description: Ticket ou pièce jointe inexistants ou non accessibles.
 components:
   securitySchemes:
     bearerAuth:
