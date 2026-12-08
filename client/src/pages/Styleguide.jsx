@@ -369,6 +369,7 @@ function DemoDelais() {
       <Tabs libelle="État du graphique" onglets={ETATS_DELAIS} valeur={etat} onChange={setEtat}>
         <DelaisParDomaine
           domaines={etat === 'vide' ? [] : domaines}
+          minutesParJour={540}
           chargement={etat === 'chargement'}
           erreur={etat === 'erreur'}
           onReessayer={() => setEtat('normal')}

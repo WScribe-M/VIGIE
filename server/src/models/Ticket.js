@@ -89,6 +89,10 @@ const ticketSchema = new mongoose.Schema(
     // Remplie au passage à TERMINE ou ABANDONNE, remise à null à la réouverture
     dateCloture: { type: Date, default: null },
     nbReouvertures: { type: Number, default: 0 },
+    // Délais en minutes ouvrées (VIGIE-24), calculés une fois pour que le Pilotage en fasse la
+    // moyenne par agrégation : création → prise en charge, création → passage à TERMINE
+    minutesPriseEnCharge: { type: Number, default: null },
+    minutesResolution: { type: Number, default: null },
 
     demandeur: { type: ObjectId, ref: 'User', required: true },
     createur: { type: ObjectId, ref: 'User', required: true }, // différent du demandeur si créé pour un tiers

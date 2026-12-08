@@ -23,7 +23,8 @@ const pluriel = (nombre, mot) => `${nombre} ${mot}${nombre > 1 ? 's' : ''}`;
  * (`ticket:cree`, `ticket:modifie`) ; les barres glissent alors vers leur nouvelle longueur.
  *
  * @param domaines    `domaines` de la réponse de l'API : [{ domaine, priseEnCharge, resolution }],
- *                    chaque délai valant { moyenneMinutes (null sans ticket), nbTickets }
+ *                    chaque délai valant { moyenneMinutes (ouvrées, null sans ticket), nbTickets }
+ * @param minutesParJour `minutesParJour` de la réponse : longueur d'une journée ouvrée (« 1 j »)
  * @param chargement  squelettes tant que la première réponse n'est pas arrivée
  * @param erreur      calcul en échec : « Indicateurs indisponibles » (fiche 09)
  * @param onReessayer action « Réessayer » de l'erreur
@@ -32,6 +33,7 @@ const pluriel = (nombre, mot) => `${nombre} ${mot}${nombre > 1 ? 's' : ''}`;
  */
 export function DelaisParDomaine({
   domaines = [],
+  minutesParJour,
   chargement = false,
   erreur = false,
   onReessayer,
@@ -127,7 +129,7 @@ export function DelaisParDomaine({
                         />
                       </span>
                       <span className={`${styles.valeur} chiffres`}>
-                        {sansDonnee ? '—' : formaterDureeMoyenne(moyenneMinutes)}
+                        {sansDonnee ? '—' : formaterDureeMoyenne(moyenneMinutes, minutesParJour)}
                       </span>
                       <span className="visuellement-cache">
                         {sansDonnee ? 'aucun ticket' : `sur ${pluriel(nbTickets, 'ticket')}`}
@@ -142,7 +144,7 @@ export function DelaisParDomaine({
       </table>
 
       <p className={`${styles.pied} chiffres`}>
-        Moyennes sur {pluriel(totaux.priseEnCharge, 'ticket')} pris en charge et{' '}
+        Moyennes en heures ouvrées sur {pluriel(totaux.priseEnCharge, 'ticket')} pris en charge et{' '}
         {pluriel(totaux.resolution, 'ticket')} {totaux.resolution > 1 ? 'terminés' : 'terminé'}{' '}
         (abandons non comptés).
       </p>

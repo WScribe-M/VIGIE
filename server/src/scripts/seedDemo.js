@@ -420,6 +420,9 @@ export function creerDonneesTicket(index, contexte) {
     datePriseEnCharge: priseEnCharge,
     vuParSupportLe,
     dateCloture: termine || abandonne ? finTraitement : null,
+    // Délais du Pilotage en minutes ouvrées (VIGIE-24), comme les écrit l'application
+    minutesPriseEnCharge: priseEnCharge ? minutesOuvreesEntre(creation, priseEnCharge) : null,
+    minutesResolution: termine ? minutesOuvreesEntre(creation, finTraitement) : null,
     derniereRelance,
     echeanceSla,
     niveauAlerteSla,

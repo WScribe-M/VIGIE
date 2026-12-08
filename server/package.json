@@ -10,7 +10,8 @@
     "test": "node --test",
     "seed": "node src/scripts/seedDemo.js",
     "seed:services": "node src/scripts/seedServices.js",
-    "utilisateur": "node src/scripts/creerUtilisateur.js"
+    "utilisateur": "node src/scripts/creerUtilisateur.js",
+    "delais": "node src/scripts/completerDelais.js"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",

@@ -1,3 +1,4 @@
+import { config } from '../config/env.js';
 import { DOMAINES } from '../models/constantes.js';
 import { Ticket } from '../models/Ticket.js';
 import { filtreTicketsVisibles } from './visibiliteService.js';
@@ -8,19 +9,22 @@ import { filtreTicketsVisibles } from './visibiliteService.js';
 //   (un ticket encore NOUVEAU n'a pas de délai de prise en charge : il est ignoré) ;
 // - résolution = dateCloture − createdAt, uniquement pour les tickets TERMINE : dateCloture est
 //   aussi remplie pour ABANDONNE (abandon, doublon), qui ne sont pas des résolutions.
-// Les durées sont calendaires (dates enregistrées), et non en heures ouvrées comme le SLA.
-
-const MS_PAR_MINUTE = 60 * 1000;
+// Décision du 08/12 : les durées sont en heures ouvrées, comme le SLA (un ticket créé le vendredi à
+// 17 h et pris le lundi à 9 h 30 compte 1 h 30, pas 64 h 30). MongoDB ne sait pas compter des heures
+// ouvrées : chaque durée est calculée une fois, à la prise en charge et à la clôture, et enregistrée
+// dans le ticket (minutesPriseEnCharge, minutesResolution). Le pipeline n'a plus qu'à en faire la
+// moyenne. Les attentes du demandeur restent comptées.
 
 // Pipeline commun aux deux délais : $match (tickets concernés), $group (moyenne par domaine),
-// $sort (ordre stable des domaines). La moyenne est calculée par MongoDB, en millisecondes.
-function pipelineDelai(filtre, debut, fin) {
+// $sort (ordre stable des domaines). La moyenne est calculée par MongoDB, en minutes ouvrées.
+function pipelineDelai(filtre, champ) {
   return [
-    { $match: filtre },
+    { $match: { ...filtre, [champ]: { $ne: null } } },
     {
       $group: {
         _id: '$domaine',
-        moyenneMs: { $avg: { $subtract: [fin, debut] } },
+        // « $champ » : la valeur du champ dans chaque ticket
+        moyenneMinutes: { $avg: `$${champ}` },
         nbTickets: { $sum: 1 },
       },
     },
@@ -30,20 +34,12 @@ function pipelineDelai(filtre, debut, fin) {
 
 // Temps de prise en charge : NOUVEAU → EN_COURS (datePriseEnCharge, posée à la prise en charge)
 export function pipelinePriseEnCharge(filtreVisibilite = {}) {
-  return pipelineDelai(
-    { ...filtreVisibilite, datePriseEnCharge: { $ne: null } },
-    '$createdAt',
-    '$datePriseEnCharge',
-  );
+  return pipelineDelai(filtreVisibilite, 'minutesPriseEnCharge');
 }
 
 // Temps de résolution : création → clôture, tickets TERMINE seulement
 export function pipelineResolution(filtreVisibilite = {}) {
-  return pipelineDelai(
-    { ...filtreVisibilite, statut: 'TERMINE', dateCloture: { $ne: null } },
-    '$createdAt',
-    '$dateCloture',
-  );
+  return pipelineDelai({ ...filtreVisibilite, statut: 'TERMINE' }, 'minutesResolution');
 }
 
 // Un délai lisible par le client : moyenne en minutes arrondies et nombre de tickets comptés.
@@ -51,7 +47,7 @@ export function pipelineResolution(filtreVisibilite = {}) {
 function delai(groupe) {
   if (!groupe) return { moyenneMinutes: null, nbTickets: 0 };
   return {
-    moyenneMinutes: Math.round(groupe.moyenneMs / MS_PAR_MINUTE),
+    moyenneMinutes: Math.round(groupe.moyenneMinutes),
     nbTickets: groupe.nbTickets,
   };
 }
@@ -69,6 +65,8 @@ export function mettreEnFormeDelais(groupesPriseEnCharge, groupesResolution) {
       priseEnCharge: delai(priseEnCharge.get(domaine)),
       resolution: delai(resolution.get(domaine)),
     })),
+    // Pour écrire « 1 j 3 h » : longueur d'une journée ouvrée, en minutes (comme les alertes SLA)
+    minutesParJour: config.sla.fin - config.sla.debut,
   };
 }
 

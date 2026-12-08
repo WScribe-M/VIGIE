@@ -27,7 +27,12 @@ import {
   notifierTechnicien,
 } from './notificationService.js';
 import { preparerDoublon } from './doublonService.js';
-import { calculerEcheance, echeanceApresAttente, niveauSla } from './slaService.js';
+import {
+  calculerEcheance,
+  echeanceApresAttente,
+  minutesOuvreesEntre,
+  niveauSla,
+} from './slaService.js';
 import {
   dateLimiteContestation,
   DELAI_CONTESTATION_JOURS,
@@ -332,6 +337,10 @@ export function preparerChangementStatut(actuel, donnees, utilisateur, maintenan
     dateStatut: maintenant,
     // Remplie à la clôture : le délai de contestation de 15 jours part de cette date
     dateCloture: STATUTS_CLOS.includes(vers) ? maintenant : null,
+    // Temps de résolution en minutes ouvrées (Pilotage, VIGIE-24) : TERMINE seulement, un abandon
+    // n'est pas une résolution
+    minutesResolution:
+      vers === 'TERMINE' ? minutesOuvreesEntre(actuel.createdAt, maintenant) : null,
     ...reprise,
   };
   if (resolution) {
@@ -358,7 +367,7 @@ export async function changerStatut(id, donnees, utilisateur) {
     throw new ErreurHttp(404, 'Ticket introuvable');
   }
   const actuel = await Ticket.findById(id)
-    .select('statut dateStatut echeanceSla prioriteFinale niveauAlerteSla')
+    .select('statut dateStatut echeanceSla prioriteFinale niveauAlerteSla createdAt')
     .lean();
   if (!actuel) {
     throw new ErreurHttp(404, 'Ticket introuvable');
@@ -376,6 +385,9 @@ export async function prendreEnCharge(id, utilisateur) {
     throw new ErreurHttp(404, 'Ticket introuvable');
   }
   const maintenant = new Date();
+  // createdAt ne change jamais : le lire avant l'écriture conditionnelle ne crée pas de course
+  const actuel = await Ticket.findById(id).select('createdAt').lean();
+  if (!actuel) throw new ErreurHttp(404, 'Ticket introuvable');
   await appliquerTransition(
     id,
     { statut: 'NOUVEAU', technicien: null },
@@ -385,6 +397,8 @@ export async function prendreEnCharge(id, utilisateur) {
         technicien: utilisateur.id,
         dateStatut: maintenant,
         datePriseEnCharge: maintenant,
+        // Délai de prise en charge en minutes ouvrées (Pilotage, VIGIE-24)
+        minutesPriseEnCharge: minutesOuvreesEntre(actuel.createdAt, maintenant),
       },
       $push: {
         historique: {
@@ -790,6 +804,8 @@ export function preparerReouverture(actuel, donnees, utilisateur, maintenant) {
         statut: 'EN_COURS',
         dateStatut: maintenant,
         dateCloture: null,
+        // Le ticket n'est plus résolu : sa durée sera recalculée à la prochaine clôture
+        minutesResolution: null,
         echeanceSla: calculerEcheance(maintenant, actuel.prioriteFinale),
         niveauAlerteSla: 'AUCUNE',
       },

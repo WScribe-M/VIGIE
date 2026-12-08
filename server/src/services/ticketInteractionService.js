@@ -9,6 +9,7 @@ import {
   roomTicket,
 } from '../socket/index.js';
 import { ErreurHttp } from '../utils/ErreurHttp.js';
+import { minutesOuvreesEntre } from './slaService.js';
 import { STATUTS_CLOS } from './statutService.js';
 import { lireTicket } from './ticketService.js';
 import { filtreTicketsVisibles } from './visibiliteService.js';
@@ -56,6 +57,8 @@ export function preparerAttribution(actuel, technicienId, utilisateur, maintenan
       statut: 'EN_COURS',
       dateStatut: maintenant,
       datePriseEnCharge: maintenant,
+      // Délai de prise en charge en minutes ouvrées (Pilotage, VIGIE-24)
+      minutesPriseEnCharge: minutesOuvreesEntre(actuel.createdAt, maintenant),
     });
     historique.push({
       auteur: utilisateur.id,
@@ -97,7 +100,7 @@ export async function attribuerTechnicien(id, technicienId, utilisateur, mainten
     throw new ErreurHttp(400, 'Le technicien doit être un gestionnaire actif');
   }
 
-  const actuel = await Ticket.findById(id).select('statut technicien').lean();
+  const actuel = await Ticket.findById(id).select('statut technicien createdAt').lean();
   if (!actuel) {
     throw new ErreurHttp(404, 'Ticket introuvable');
   }

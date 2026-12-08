@@ -123,17 +123,18 @@ export function formaterDerniereConnexion(valeur, maintenant = new Date()) {
 
 // Durée moyenne du Pilotage (VIGIE-24), en minutes arrondies : « 24 min », « 6 h 40 », « 6 h »
 // (format « 1 h 45 » du design system). Une moyenne n'est pas un délai restant : on garde les
-// minutes au lieu d'arrondir à l'heure. Au-delà d'une journée calendaire : « 2 j 5 h ».
-export function formaterDureeMoyenne(minutes) {
+// minutes au lieu d'arrondir à l'heure. Les minutes sont ouvrées (décision du 08/12) : au-delà d'une
+// journée ouvrée (minutesParJour, 9 h par défaut), « 2 j 5 h ».
+export function formaterDureeMoyenne(minutes, minutesParJour) {
   if (minutes < 60) return `${minutes}${ESPACE}min`;
-  const heures = Math.floor(minutes / 60);
-  if (heures < 24) {
+  if (minutes < minutesParJour) {
+    const heures = Math.floor(minutes / 60);
     const reste = minutes % 60;
     return reste
       ? `${heures}${ESPACE}h${ESPACE}${String(reste).padStart(2, '0')}`
       : `${heures}${ESPACE}h`;
   }
-  const jours = Math.floor(heures / 24);
-  const resteHeures = heures % 24;
+  const jours = Math.floor(minutes / minutesParJour);
+  const resteHeures = Math.floor((minutes % minutesParJour) / 60);
   return resteHeures ? `${jours}${ESPACE}j${ESPACE}${resteHeures}${ESPACE}h` : `${jours}${ESPACE}j`;
 }

@@ -1426,10 +1426,13 @@ paths:
       tags: [Pilotage]
       summary: Délais moyens de prise en charge et de résolution par domaine (GESTIONNAIRE, ADMIN, LECTEUR)
       description: >-
-        Calculés par agrégation MongoDB (VIGIE-24, cadrage 9.10), en minutes calendaires arrondies.
-        Prise en charge : `datePriseEnCharge − createdAt`, pour les tickets déjà pris en charge
-        (un ticket encore `NOUVEAU` est ignoré). Résolution : `dateCloture − createdAt`, pour les
-        seuls tickets `TERMINE` (les `ABANDONNE`, doublons compris, sont exclus). Un élément par
+        Calculés par agrégation MongoDB (VIGIE-24, cadrage 9.10), en minutes **ouvrées** arrondies,
+        comme le SLA (SLA_WORK_DAYS, SLA_WORK_START, SLA_WORK_END) : nuits et week-ends ne comptent
+        pas, les attentes du demandeur si. Chaque durée est enregistrée dans le ticket quand elle se
+        termine. Prise en charge : de `createdAt` à `datePriseEnCharge`, pour les tickets déjà pris
+        en charge (un ticket encore `NOUVEAU` est ignoré). Résolution : de `createdAt` au passage à
+        `TERMINE`, pour les seuls tickets `TERMINE` (les `ABANDONNE`, doublons compris, sont
+        exclus ; un ticket rouvert compte jusqu'à sa dernière clôture). Un élément par
         domaine, toujours dans le même ordre ; sans ticket, `moyenneMinutes` vaut `null` et
         `nbTickets` vaut `0`.
       responses:
@@ -1530,15 +1533,19 @@ components:
         moyenneMinutes:
           type: integer
           nullable: true
-          description: Moyenne en minutes arrondies ; `null` sans ticket compté.
+          description: Moyenne en minutes ouvrées arrondies ; `null` sans ticket compté.
         nbTickets:
           type: integer
           description: Nombre de tickets pris en compte dans la moyenne.
 
     DelaisParDomaine:
       type: object
-      required: [domaines]
+      required: [domaines, minutesParJour]
       properties:
+        minutesParJour:
+          type: integer
+          description: Longueur d'une journée ouvrée, pour afficher « 1 j 3 h ».
+          example: 540
         domaines:
           type: array
           description: Un élément par domaine, dans l'ordre de `Domaine`.
