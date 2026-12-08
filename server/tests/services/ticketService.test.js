@@ -8,9 +8,11 @@ process.env.JWT_SECRET ??= 'secret-de-test';
 const {
   composerDescription,
   estimerTicket,
+  ligneDemande,
   preparerReouverture,
   preparerRequalification,
   preparerTicket,
+  syntheseDemandes,
   validerCreation,
 } = await import('../../src/services/ticketService.js');
 const { Ticket } = await import('../../src/models/index.js');
@@ -286,5 +288,101 @@ describe('preparerReouverture (VIGIE-30)', () => {
 
   it('écrit seulement si le ticket est encore terminé depuis la même clôture', () => {
     assert.deepEqual(preparer().filtre, { statut: 'TERMINE', dateCloture: cloture });
+  });
+});
+
+describe('Mes demandes (VIGIE-18)', () => {
+  const AWA = { id: '665a1f0c2b7e4a0000000001', role: 'CLIENT' };
+  const LEA = '665a1f0c2b7e4a0000000009';
+  const MAMADOU = { _id: '665a1f0c2b7e4a0000000002', prenom: 'Mamadou', nom: 'Koné' };
+  const maintenant = new Date(2026, 10, 20, 12, 0);
+  const jours = (n) => new Date(maintenant.getTime() - n * 24 * 3600 * 1000);
+  const ticket = (champs) => ({
+    _id: champs.titre,
+    numero: 42,
+    demandeur: AWA.id,
+    suiveurs: [],
+    service: { nom: 'VPN' },
+    ...champs,
+  });
+  const lignes = (...tickets) => tickets.map((t) => ligneDemande(t, AWA, maintenant));
+
+  it('ne renvoie pas les identifiants des suiveurs, seulement le nombre de concernés', () => {
+    const ligne = ligneDemande(ticket({ titre: 'VPN', suiveurs: [LEA, LEA] }), AWA, maintenant);
+    assert.equal('suiveurs' in ligne, false);
+    assert.equal(ligne.concernes, 3);
+    assert.equal(ligne.reference, 'VIG-0042');
+  });
+
+  it('dit si un ticket terminé peut encore être contesté, et jusqu’à quand', () => {
+    const [recent, ancien] = lignes(
+      ticket({ titre: 'Messagerie', statut: 'TERMINE', dateCloture: jours(2) }),
+      ticket({ titre: 'ERP', statut: 'TERMINE', dateCloture: jours(16) }),
+    );
+    assert.equal(recent.contestation.possible, true);
+    assert.deepEqual(recent.contestation.jusquau, new Date(jours(2).getTime() + 15 * 864e5));
+    assert.equal(ancien.contestation.possible, false);
+  });
+
+  it('compte en cours les tickets nouveaux et en cours', () => {
+    const { enCours } = syntheseDemandes(
+      lignes(
+        ticket({ titre: 'VPN', statut: 'EN_COURS' }),
+        ticket({ titre: 'Écran', statut: 'NOUVEAU' }),
+        ticket({ titre: 'Imprimante', statut: 'EN_ATTENTE_DEMANDEUR', dateStatut: jours(1) }),
+      ),
+    );
+    assert.deepEqual(enCours, { nombre: 2, titres: ['VPN', 'Écran'] });
+  });
+
+  it('donne l’attente la plus ancienne et la limite de contestation la plus proche', () => {
+    const { enAttente, aConfirmer } = syntheseDemandes(
+      lignes(
+        ticket({ titre: 'A', statut: 'EN_ATTENTE_DEMANDEUR', dateStatut: jours(1) }),
+        ticket({ titre: 'B', statut: 'EN_ATTENTE_DEMANDEUR', dateStatut: jours(3) }),
+        ticket({ titre: 'C', statut: 'TERMINE', dateCloture: jours(2) }),
+        ticket({ titre: 'D', statut: 'TERMINE', dateCloture: jours(10) }),
+        ticket({ titre: 'E', statut: 'TERMINE', dateCloture: jours(20) }),
+      ),
+    );
+    assert.equal(enAttente.nombre, 2);
+    assert.deepEqual(enAttente.depuis, jours(3));
+    // E n'est plus contestable : il ne compte pas
+    assert.deepEqual(aConfirmer.titres, ['C', 'D']);
+    assert.deepEqual(aConfirmer.jusquau, new Date(jours(10).getTime() + 15 * 864e5));
+  });
+
+  it('cite trois titres au plus dans une carte', () => {
+    const tickets = ['A', 'B', 'C', 'D'].map((titre) => ticket({ titre, statut: 'EN_COURS' }));
+    const { enCours } = syntheseDemandes(lignes(...tickets));
+    assert.equal(enCours.nombre, 4);
+    assert.deepEqual(enCours.titres, ['A', 'B', 'C']);
+  });
+
+  it('accueille avec la prise en charge la plus récente', () => {
+    const { priseEnCharge } = syntheseDemandes(
+      lignes(
+        ticket({
+          titre: 'A',
+          statut: 'EN_COURS',
+          technicien: MAMADOU,
+          datePriseEnCharge: jours(2),
+        }),
+        ticket({
+          titre: 'B',
+          statut: 'EN_COURS',
+          technicien: MAMADOU,
+          datePriseEnCharge: jours(1),
+        }),
+      ),
+    );
+    assert.deepEqual(priseEnCharge, { service: 'VPN', technicien: MAMADOU, depuis: jours(1) });
+  });
+
+  it('n’a ni attente ni prise en charge quand rien n’est en cours', () => {
+    const synthese = syntheseDemandes([]);
+    assert.equal(synthese.enAttente.depuis, null);
+    assert.equal(synthese.aConfirmer.jusquau, null);
+    assert.equal(synthese.priseEnCharge, null);
   });
 });

@@ -3,6 +3,7 @@ import {
   attribuer,
   commenter,
   creer,
+  demandes,
   estimer,
   file,
   gestionnaires,
@@ -27,6 +28,8 @@ ticketRoutes.get('/', lister);
 ticketRoutes.get('/estimation', estimer);
 // « À traiter » du technicien (VIGIE-31), elle aussi avant '/:id'
 ticketRoutes.get('/ma-file', autoriser('GESTIONNAIRE', 'ADMIN'), file);
+// « Mes demandes » du client (VIGIE-18), elle aussi avant '/:id'
+ticketRoutes.get('/mes-demandes', autoriser('CLIENT'), demandes);
 // Suggestions de doublons pendant la saisie du titre (VIGIE-15), elle aussi avant '/:id'.
 // Réservée au CLIENT, qui déclare ses incidents : le support voit déjà tous les tickets.
 ticketRoutes.get('/similaires', autoriser('CLIENT'), similaires);

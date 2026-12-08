@@ -14,6 +14,15 @@ export const roomTicket = (id) => `ticket:${id}`;
 export const ROOM_SUPPORT = 'support';
 export const ROOM_PILOTAGE = 'pilotage';
 
+// Rooms personnelles des personnes qui voient le ticket dans « Mes demandes » (VIGIE-18) :
+// le demandeur, les suiveurs et les personnes en copie. Accepte des identifiants ou des documents
+// déjà « populés ».
+export function roomsConcernes(ticket) {
+  const personnes = [ticket.demandeur, ...(ticket.suiveurs ?? []), ...(ticket.enCopie ?? [])];
+  const ids = personnes.filter(Boolean).map((personne) => String(personne._id ?? personne));
+  return [...new Set(ids)].map(roomUtilisateur);
+}
+
 // Rooms rejointes dès la connexion, selon l'identité et le rôle lus dans le jeton
 export function roomsAutomatiques(utilisateur) {
   const rooms = [roomUtilisateur(utilisateur.id)];

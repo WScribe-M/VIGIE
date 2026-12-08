@@ -1,7 +1,13 @@
 import mongoose from 'mongoose';
 
 import { Ticket, User } from '../models/index.js';
-import { emettre, ROOM_PILOTAGE, ROOM_SUPPORT, roomTicket } from '../socket/index.js';
+import {
+  emettre,
+  ROOM_PILOTAGE,
+  ROOM_SUPPORT,
+  roomsConcernes,
+  roomTicket,
+} from '../socket/index.js';
 import { ErreurHttp } from '../utils/ErreurHttp.js';
 import { STATUTS_CLOS } from './statutService.js';
 import { lireTicket } from './ticketService.js';
@@ -22,8 +28,10 @@ function verifierId(id) {
   }
 }
 
+// Mêmes rooms que ticketService, dont « Mes demandes » des clients concernés (VIGIE-18)
 function signalerModification(ticket) {
-  emettre([roomTicket(ticket._id), ROOM_SUPPORT, ROOM_PILOTAGE], 'ticket:modifie', {
+  const rooms = [roomTicket(ticket._id), ROOM_SUPPORT, ROOM_PILOTAGE, ...roomsConcernes(ticket)];
+  emettre(rooms, 'ticket:modifie', {
     _id: String(ticket._id),
     statut: ticket.statut,
   });
@@ -101,7 +109,7 @@ export async function attribuerTechnicien(id, technicienId, utilisateur, mainten
     maintenant,
   );
   const ticket = await Ticket.findOneAndUpdate(filtre, miseAJour, { returnDocument: 'after' })
-    .select('_id statut')
+    .select('_id statut demandeur suiveurs enCopie')
     .lean();
   if (!ticket) {
     throw new ErreurHttp(409, 'Le ticket a été modifié entre-temps : rechargez-le');
@@ -140,7 +148,7 @@ export async function ajouterCommentaire(id, donnees, utilisateur, maintenant = 
     { $push: { commentaires: { auteur: utilisateur.id, texte, date: maintenant } } },
     { returnDocument: 'after' },
   )
-    .select('_id statut')
+    .select('_id statut demandeur suiveurs enCopie')
     .lean();
   if (!ticket) {
     // Même réponse pour un ticket inexistant ou invisible : on ne révèle pas les tickets des autres

@@ -3,7 +3,13 @@ import { config } from '../config/env.js';
 import { authentifierSocket, couperAExpiration } from './authSocket.js';
 import { quitterTicket, rejoindreTicket, roomsAutomatiques } from './rooms.js';
 
-export { ROOM_PILOTAGE, ROOM_SUPPORT, roomTicket, roomUtilisateur } from './rooms.js';
+export {
+  ROOM_PILOTAGE,
+  ROOM_SUPPORT,
+  roomsConcernes,
+  roomTicket,
+  roomUtilisateur,
+} from './rooms.js';
 
 let io = null;
 
