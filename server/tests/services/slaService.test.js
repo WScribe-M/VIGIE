@@ -197,6 +197,7 @@ describe('alertes SLA : orange à 75 %, rouge à 100 % (VIGIE-20)', () => {
 describe('echeanceApresAttente : le décompte reprend à la sortie de l’attente (VIGIE-20)', () => {
   const enAttente = (champs = {}) => ({
     statut: 'EN_ATTENTE_DEMANDEUR',
+    prioriteFinale: 'CRITIQUE',
     dateStatut: le(20, 11),
     echeanceSla: le(20, 14),
     niveauAlerteSla: 'ORANGE',
@@ -229,6 +230,40 @@ describe('echeanceApresAttente : le décompte reprend à la sortie de l’attent
       HORAIRES,
     );
     assert.deepEqual(resultat.echeanceSla, new Date(2026, 10, 24, 10, 0));
+  });
+
+  it('garde ROUGE si le ticket est encore en retard après l’attente : pas de seconde alerte', () => {
+    // Échéance 10 h, dépassée ; en attente de 11 h à 11 h 10, repris à 11 h 10 : échéance 10 h 10
+    const resultat = echeanceApresAttente(
+      enAttente({ dateStatut: le(20, 11), echeanceSla: le(20, 10), niveauAlerteSla: 'ROUGE' }),
+      le(20, 11, 10),
+      HORAIRES,
+    );
+    assert.deepEqual(resultat.echeanceSla, le(20, 10, 10));
+    assert.equal(resultat.niveauAlerteSla, 'ROUGE');
+    const repris = { statut: 'EN_COURS', prioriteFinale: 'CRITIQUE', ...resultat };
+    assert.equal(alerteAEnvoyer(repris, le(20, 11, 10), HORAIRES), null);
+  });
+
+  it('garde ORANGE si l’échéance repoussée est encore dans les 25 % restants', () => {
+    // Échéance 14 h, orange depuis 13 h ; attente de 13 h 10 à 13 h 20 : échéance 14 h 10, reste 50 min
+    const resultat = echeanceApresAttente(
+      enAttente({ dateStatut: le(20, 13, 10), echeanceSla: le(20, 14), niveauAlerteSla: 'ORANGE' }),
+      le(20, 13, 20),
+      HORAIRES,
+    );
+    assert.equal(resultat.niveauAlerteSla, 'ORANGE');
+  });
+
+  it('redescend au niveau réel si le niveau enregistré est plus haut que celui de la nouvelle échéance', () => {
+    // Niveau ROUGE enregistré alors que l'échéance (15 h) est loin : après 2 h d'attente, 17 h, 4 h restantes
+    const resultat = echeanceApresAttente(
+      enAttente({ dateStatut: le(20, 11), echeanceSla: le(20, 15), niveauAlerteSla: 'ROUGE' }),
+      le(20, 13),
+      HORAIRES,
+    );
+    assert.deepEqual(resultat.echeanceSla, le(20, 17));
+    assert.equal(resultat.niveauAlerteSla, 'AUCUNE');
   });
 
   it('ne change rien hors de l’attente ou sans échéance', () => {

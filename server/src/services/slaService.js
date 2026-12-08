@@ -1,4 +1,5 @@
 import { config } from '../config/env.js';
+import { NIVEAUX_ALERTE_SLA } from '../models/constantes.js';
 
 // Délai de résolution selon la priorité (cadrage 9.2), compté en heures ouvrées :
 // un « jour » est une journée de travail (9 h à 18 h par défaut), pas 24 heures.
@@ -117,32 +118,43 @@ export function niveauSla(ticket, maintenant = new Date(), horaires = config.sla
 // Niveau d'alerte enregistré sur le ticket (niveauAlerteSla), déduit du niveau affiché : l'alerte
 // orange et l'étiquette « Échéance proche » partent du même seuil (75 %), la rouge et « En retard »
 // de l'échéance. Un ticket suspendu, clos ou sans échéance n'alerte pas.
-const NIVEAU_ALERTE = { ECHEANCE_PROCHE: 'ORANGE', EN_RETARD: 'ROUGE' };
-const RANG_ALERTE = { AUCUNE: 0, ORANGE: 1, ROUGE: 2 };
+const [AUCUNE, ORANGE, ROUGE] = NIVEAUX_ALERTE_SLA;
+const NIVEAU_ALERTE = { ECHEANCE_PROCHE: ORANGE, EN_RETARD: ROUGE };
+// Du plus faible au plus fort : l'ordre de NIVEAUX_ALERTE_SLA
+const rang = (niveau) => NIVEAUX_ALERTE_SLA.indexOf(niveau);
 
 export function niveauAlerte(ticket, maintenant = new Date(), horaires = config.sla) {
-  return NIVEAU_ALERTE[niveauSla(ticket, maintenant, horaires)?.niveau] ?? 'AUCUNE';
+  return NIVEAU_ALERTE[niveauSla(ticket, maintenant, horaires)?.niveau] ?? AUCUNE;
 }
 
 // Alerte à envoyer maintenant pour ce ticket, ou null. On n'alerte qu'au passage à un niveau plus
 // élevé que celui déjà signalé : la tâche, qui repasse toutes les minutes, n'envoie rien en double.
 export function alerteAEnvoyer(ticket, maintenant = new Date(), horaires = config.sla) {
-  const actuel = ticket.niveauAlerteSla ?? 'AUCUNE';
+  const actuel = ticket.niveauAlerteSla ?? AUCUNE;
   const nouveau = niveauAlerte(ticket, maintenant, horaires);
-  return RANG_ALERTE[nouveau] > RANG_ALERTE[actuel] ? nouveau : null;
+  return rang(nouveau) > rang(actuel) ? nouveau : null;
 }
 
 // Sortie de « En attente du demandeur » (cadrage 9.2 et 9.10) : le décompte était suspendu, l'échéance
 // est repoussée du temps passé en attente. Ce temps est compté en minutes ouvrées, comme le délai : une
-// attente du vendredi 17 h au lundi 10 h ne fait pas perdre 65 heures, seulement 2 h. L'alerte déjà
-// envoyée ne vaut plus pour la nouvelle échéance. Renvoie les champs à écrire (vide si sans objet).
+// attente du vendredi 17 h au lundi 10 h ne fait pas perdre 65 heures, seulement 2 h.
+// L'attente se compte depuis dateStatut ; une requalification faite pendant l'attente remet dateStatut
+// à la requalification (preparerRequalification), car elle repart déjà d'un délai complet.
+// Niveau d'alerte : on garde le plus faible du niveau déjà envoyé et de celui de la nouvelle échéance.
+// Un ticket encore en retard après 10 min d'attente n'est donc pas alerté une seconde fois, et l'alerte
+// ne repart que si l'échéance repoussée repasse vraiment sous un seuil (cadrage 9.2).
+// Renvoie les champs à écrire (vide si sans objet).
 export function echeanceApresAttente(ticket, maintenant, horaires = config.sla) {
   if (ticket.statut !== 'EN_ATTENTE_DEMANDEUR' || !ticket.echeanceSla || !ticket.dateStatut) {
     return {};
   }
   const attente = minutesOuvreesEntre(ticket.dateStatut, maintenant, horaires);
+  const echeanceSla = ajouterMinutesOuvrees(ticket.echeanceSla, attente, horaires);
+  const reprise = { ...ticket, statut: 'EN_COURS', echeanceSla };
+  const dejaEnvoye = ticket.niveauAlerteSla ?? AUCUNE;
+  const aLaReprise = niveauAlerte(reprise, maintenant, horaires);
   return {
-    echeanceSla: ajouterMinutesOuvrees(ticket.echeanceSla, attente, horaires),
-    niveauAlerteSla: 'AUCUNE',
+    echeanceSla,
+    niveauAlerteSla: rang(aLaReprise) < rang(dejaEnvoye) ? aLaReprise : dejaEnvoye,
   };
 }

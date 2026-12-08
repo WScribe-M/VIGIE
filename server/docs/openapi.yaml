@@ -1399,6 +1399,16 @@ components:
               properties:
                 nom:
                   type: string
+            sla:
+              $ref: '#/components/schemas/NiveauSla'
+              description: >-
+                Alertes SLA seulement : niveau et temps restant (ou de retard) au moment de la
+                lecture, comme le badge de délai. Null si le ticket est clos ou suspendu depuis.
+        minutesParJour:
+          type: integer
+          description: >-
+            Alertes SLA seulement, longueur d'une journée ouvrée pour afficher « reste 1 j ».
+          example: 540
 
     CompteurNonLues:
       type: object

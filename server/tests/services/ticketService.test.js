@@ -10,6 +10,7 @@ const {
   estimerTicket,
   lireParametresListe,
   preparerReouverture,
+  preparerChangementStatut,
   preparerRequalification,
   preparerTicket,
   validerCreation,
@@ -381,5 +382,91 @@ describe('preparerReouverture (VIGIE-30)', () => {
 
   it('écrit seulement si le ticket est encore terminé depuis la même clôture', () => {
     assert.deepEqual(preparer().filtre, { statut: 'TERMINE', dateCloture: cloture });
+  });
+});
+
+describe('reprise après attente et requalification (VIGIE-20)', () => {
+  const GESTIONNAIRE = { id: '665a1f0c2b7e4a0000000002', role: 'GESTIONNAIRE' };
+  // Dates en heure locale : le 23/11/2026 est un lundi
+  const le = (heure, minute = 0) => new Date(2026, 10, 23, heure, minute);
+
+  it('une requalification pendant l’attente remet dateStatut à la requalification', () => {
+    const { miseAJour } = preparerRequalification(
+      { statut: 'EN_ATTENTE_DEMANDEUR', prioriteFinale: 'BASSE', dateStatut: le(9) },
+      { priorite: 'CRITIQUE', motif: 'Deux sites touchés, le CRM est inaccessible.' },
+      GESTIONNAIRE,
+      le(12),
+    );
+    assert.deepEqual(miseAJour.$set.dateStatut, le(12));
+  });
+
+  it('hors de l’attente, une requalification ne touche pas à dateStatut', () => {
+    const { miseAJour } = preparerRequalification(
+      { statut: 'EN_COURS', prioriteFinale: 'BASSE', dateStatut: le(9) },
+      { priorite: 'CRITIQUE', motif: 'Deux sites touchés, le CRM est inaccessible.' },
+      GESTIONNAIRE,
+      le(12),
+    );
+    assert.equal('dateStatut' in miseAJour.$set, false);
+  });
+
+  it('requalifié à 12 h pendant une attente commencée à 9 h, repris à 13 h : échéance 17 h, pas mardi', () => {
+    // Critique : 4 h ouvrées. Requalification à 12 h : échéance 16 h, dateStatut 12 h.
+    const requalification = preparerRequalification(
+      { statut: 'EN_ATTENTE_DEMANDEUR', prioriteFinale: 'BASSE', dateStatut: le(9) },
+      { priorite: 'CRITIQUE', motif: 'Deux sites touchés, le CRM est inaccessible.' },
+      GESTIONNAIRE,
+      le(12),
+    );
+    const { $set } = requalification.miseAJour;
+    assert.deepEqual($set.echeanceSla, le(16));
+    const ticket = {
+      statut: 'EN_ATTENTE_DEMANDEUR',
+      prioriteFinale: 'CRITIQUE',
+      dateStatut: $set.dateStatut,
+      echeanceSla: $set.echeanceSla,
+      niveauAlerteSla: $set.niveauAlerteSla,
+    };
+    const { miseAJour } = preparerChangementStatut(
+      ticket,
+      { statut: 'EN_COURS' },
+      GESTIONNAIRE,
+      le(13),
+    );
+    assert.deepEqual(miseAJour.$set.echeanceSla, le(17));
+  });
+
+  it('la reprise repousse l’échéance et la met dans l’état attendu (une requalification parallèle donne 409)', () => {
+    const actuel = {
+      statut: 'EN_ATTENTE_DEMANDEUR',
+      prioriteFinale: 'CRITIQUE',
+      dateStatut: le(10),
+      echeanceSla: le(14),
+      niveauAlerteSla: 'AUCUNE',
+    };
+    const { filtre, miseAJour } = preparerChangementStatut(
+      actuel,
+      { statut: 'EN_COURS' },
+      GESTIONNAIRE,
+      le(12),
+    );
+    assert.deepEqual(miseAJour.$set.echeanceSla, le(16));
+    assert.deepEqual(filtre, { statut: 'EN_ATTENTE_DEMANDEUR', echeanceSla: le(14) });
+  });
+
+  it('sans reprise (passage en Abandonné), l’échéance n’est ni modifiée ni dans le filtre', () => {
+    const { filtre, miseAJour } = preparerChangementStatut(
+      {
+        statut: 'EN_ATTENTE_DEMANDEUR',
+        prioriteFinale: 'HAUTE',
+        dateStatut: le(10),
+        echeanceSla: le(14),
+      },
+      { statut: 'ABANDONNE', motif: 'Le demandeur ne répond plus depuis une semaine.' },
+      GESTIONNAIRE,
+      le(12),
+    );
+    assert.equal('echeanceSla' in miseAJour.$set, false);
+    assert.deepEqual(filtre, { statut: 'EN_ATTENTE_DEMANDEUR' });
   });
 });

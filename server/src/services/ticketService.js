@@ -285,40 +285,52 @@ function entreeHistorique(utilisateur, champ, ancienneValeur, nouvelleValeur, da
   return { auteur: utilisateur.id, champ, ancienneValeur, nouvelleValeur, motif, date };
 }
 
-// Menu « Changer le statut » (GESTIONNAIRE, ADMIN) ; les règles sont dans statutService
-export async function changerStatut(id, donnees, utilisateur) {
-  if (!mongoose.isObjectIdOrHexString(id)) {
-    throw new ErreurHttp(404, 'Ticket introuvable');
-  }
-  const actuel = await Ticket.findById(id).select('statut dateStatut echeanceSla').lean();
-  if (!actuel) {
-    throw new ErreurHttp(404, 'Ticket introuvable');
-  }
+// Écriture d'un changement de statut du menu « Changer le statut ». Pure (ticket lu et date fournis)
+// pour être testée sans base de données ; les règles de transition sont dans statutService.
+export function preparerChangementStatut(actuel, donnees, utilisateur, maintenant) {
   const vers = donnees?.statut;
   const { motif, resolution } = verifierChangement(actuel.statut, vers, donnees ?? {});
 
-  const maintenant = new Date();
+  // Reprise du décompte : l'échéance est repoussée du temps passé en attente (VIGIE-20)
+  const reprise = vers === 'EN_COURS' ? echeanceApresAttente(actuel, maintenant) : {};
   const $set = {
     statut: vers,
     dateStatut: maintenant,
     // Remplie à la clôture : le délai de contestation de 15 jours part de cette date
     dateCloture: STATUTS_CLOS.includes(vers) ? maintenant : null,
-    // Reprise du décompte : l'échéance est repoussée du temps passé en attente (VIGIE-20)
-    ...(vers === 'EN_COURS' ? echeanceApresAttente(actuel, maintenant) : {}),
+    ...reprise,
   };
   if (resolution) {
     $set.resolution = { ...resolution, auteur: utilisateur.id, date: maintenant };
   }
-  await appliquerTransition(
-    id,
-    { statut: actuel.statut },
-    {
+  return {
+    // État attendu. Quand l'échéance est repoussée, elle en fait partie : une requalification faite
+    // entre la lecture et l'écriture ne doit pas être écrasée (409, le ticket est à recharger).
+    filtre: reprise.echeanceSla
+      ? { statut: actuel.statut, echeanceSla: actuel.echeanceSla }
+      : { statut: actuel.statut },
+    miseAJour: {
       $set,
       $push: {
         historique: entreeHistorique(utilisateur, 'statut', actuel.statut, vers, maintenant, motif),
       },
     },
-  );
+  };
+}
+
+// Menu « Changer le statut » (GESTIONNAIRE, ADMIN) ; les règles sont dans statutService
+export async function changerStatut(id, donnees, utilisateur) {
+  if (!mongoose.isObjectIdOrHexString(id)) {
+    throw new ErreurHttp(404, 'Ticket introuvable');
+  }
+  const actuel = await Ticket.findById(id)
+    .select('statut dateStatut echeanceSla prioriteFinale niveauAlerteSla')
+    .lean();
+  if (!actuel) {
+    throw new ErreurHttp(404, 'Ticket introuvable');
+  }
+  const { filtre, miseAJour } = preparerChangementStatut(actuel, donnees, utilisateur, new Date());
+  await appliquerTransition(id, filtre, miseAJour);
   return lireTicket(id, utilisateur);
 }
 
@@ -626,6 +638,9 @@ export function preparerRequalification(actuel, donnees, utilisateur, maintenant
         rangPriorite: RANG_PRIORITE[priorite],
         echeanceSla: calculerEcheance(maintenant, priorite),
         niveauAlerteSla: 'AUCUNE',
+        // Pendant l'attente du demandeur, le nouveau délai complet repart d'ici : l'attente d'avant ne
+        // doit plus compter à la reprise (echeanceApresAttente la lit depuis dateStatut, VIGIE-20)
+        ...(actuel.statut === 'EN_ATTENTE_DEMANDEUR' ? { dateStatut: maintenant } : {}),
       },
       $push: {
         historique: entreeHistorique(
