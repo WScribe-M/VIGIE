@@ -356,6 +356,8 @@ describe('preparerReouverture (VIGIE-30)', () => {
   it('remet dateCloture à null et compte une réouverture de plus', () => {
     const { $set, $inc } = preparer().miseAJour;
     assert.equal($set.dateCloture, null);
+    // Plus résolu : le temps de résolution sera recalculé à la prochaine clôture (VIGIE-24)
+    assert.equal($set.minutesResolution, null);
     assert.deepEqual($inc, { nbReouvertures: 1 });
   });
 
@@ -593,6 +595,28 @@ describe('reprise après attente et requalification (VIGIE-20)', () => {
     );
     assert.equal('echeanceSla' in miseAJour.$set, false);
     assert.deepEqual(filtre, { statut: 'EN_ATTENTE_DEMANDEUR' });
+  });
+
+  it('enregistre le temps de résolution en minutes ouvrées au passage à Terminé (VIGIE-24)', () => {
+    // Créé le vendredi 20/11 à 17 h, terminé le lundi 23/11 à 10 h : 1 h + 1 h ouvrées, sans le
+    // week-end ni la nuit
+    const { miseAJour } = preparerChangementStatut(
+      { statut: 'EN_COURS', prioriteFinale: 'HAUTE', createdAt: new Date(2026, 10, 20, 17, 0) },
+      { statut: 'TERMINE', cause: 'Certificat VPN expiré', solution: 'Certificat renouvelé' },
+      GESTIONNAIRE,
+      le(10),
+    );
+    assert.equal(miseAJour.$set.minutesResolution, 120);
+  });
+
+  it('un abandon n’a pas de temps de résolution (VIGIE-24)', () => {
+    const { miseAJour } = preparerChangementStatut(
+      { statut: 'EN_COURS', prioriteFinale: 'HAUTE', createdAt: new Date(2026, 10, 20, 17, 0) },
+      { statut: 'ABANDONNE', motif: 'Le demandeur ne répond plus depuis une semaine.' },
+      GESTIONNAIRE,
+      le(10),
+    );
+    assert.equal(miseAJour.$set.minutesResolution, null);
   });
 });
 

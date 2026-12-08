@@ -1,14 +1,12 @@
 import { Router } from 'express';
+import { delais } from '../controllers/pilotageController.js';
 import { autoriser } from '../middlewares/auth.js';
-import { compteursPilotage } from '../services/pilotageService.js';
 
 export const pilotageRoutes = Router();
 
-// VIGIE-32 : compteurs globaux, visibles au support et à la direction (LECTEUR inclus).
-pilotageRoutes.get(
-  '/compteurs',
-  autoriser('GESTIONNAIRE', 'LECTEUR', 'ADMIN'),
-  async (req, res) => {
-    res.json(await compteursPilotage());
-  },
-);
+// Le Pilotage est ouvert aux rôles qui le voient dans leur menu (client/src/auth/roles.js,
+// fiche 09) et dans la room Socket.io « pilotage » : jamais au CLIENT.
+const ROLES_PILOTAGE = ['GESTIONNAIRE', 'ADMIN', 'LECTEUR'];
+
+// Délais moyens par domaine technique (VIGIE-24)
+pilotageRoutes.get('/delais', autoriser(...ROLES_PILOTAGE), delais);

@@ -52,6 +52,23 @@ if (!(slaSeuilAlerte > 0 && slaSeuilAlerte < 1)) {
   throw new Error('SLA_WARNING_RATIO doit être un nombre entre 0 et 1 (exemple : 0.75)');
 }
 
+// Pièces jointes (VIGIE-35, cadrage 9.4) : taille par fichier, nombre par ticket, dossier de stockage
+function entierPositif(nom, defaut) {
+  const nombre = Number(process.env[nom] ?? defaut);
+  if (!Number.isSafeInteger(nombre) || nombre <= 0) {
+    throw new Error(`${nom} doit être un entier positif`);
+  }
+  return nombre;
+}
+const uploadTailleMaxMo = entierPositif('UPLOAD_MAX_SIZE_MB', 5);
+const uploadNombreMax = entierPositif('UPLOAD_MAX_FILES', 5);
+
+// Relances (VIGIE-21) : jours calendaires sans réponse avant de relancer le demandeur (3 par défaut)
+const relanceDelai = Number(process.env.REMINDER_DELAY_DAYS ?? 3);
+if (!Number.isInteger(relanceDelai) || relanceDelai < 1) {
+  throw new Error('REMINDER_DELAY_DAYS doit être un nombre entier de jours (minimum 1)');
+}
+
 export const config = {
   port: Number(process.env.PORT ?? 3000),
   clientUrl: process.env.CLIENT_URL ?? 'http://localhost:5173',
@@ -59,6 +76,12 @@ export const config = {
   jwtSecret: requis('JWT_SECRET'),
   jwtExpiresIn: process.env.JWT_EXPIRES_IN ?? '8h',
   bcryptCost,
+  upload: {
+    tailleMaxMo: uploadTailleMaxMo,
+    nombreMax: uploadNombreMax,
+    // Chemin stable, indépendant du dossier depuis lequel Node.js est lancé
+    dossier: path.resolve(racine, process.env.UPLOAD_DIR ?? 'uploads', 'tickets'),
+  },
   sla: {
     jours: slaJours,
     debut: slaDebut,
@@ -66,4 +89,5 @@ export const config = {
     seuilAlerte: slaSeuilAlerte,
     intervalleAlerteSecondes: slaIntervalle,
   },
+  relance: { delaiJours: relanceDelai },
 };

@@ -316,6 +316,22 @@ describe('droits sur /api/utilisateurs (VIGIE-37, sans base : les middlewares r�
   });
 });
 
+describe('droits sur /api/pilotage (VIGIE-24, sans base : les middlewares répondent avant)', () => {
+  it('exige un jeton (401)', async () => {
+    assert.equal((await appeler('/pilotage/delais')).status, 401);
+  });
+
+  it('les délais moyens sont fermés au CLIENT (403)', async () => {
+    const { creerJeton } = await import('../src/services/jetonService.js');
+    const { status } = await appeler('/pilotage/delais', {
+      headers: {
+        Authorization: `Bearer ${creerJeton({ _id: '665a1f0c2b7e4a0000000001', role: 'CLIENT' })}`,
+      },
+    });
+    assert.equal(status, 403);
+  });
+});
+
 describe('droits sur /api/notifications', () => {
   it('exige un jeton (401)', async () => {
     assert.equal((await appeler('/notifications')).status, 401);

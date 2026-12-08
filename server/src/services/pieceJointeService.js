@@ -1,33 +1,16 @@
 import { randomUUID } from 'node:crypto';
 import { mkdir, readFile, unlink } from 'node:fs/promises';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import multer from 'multer';
-import dotenv from 'dotenv';
+import { config } from '../config/env.js';
 import { ErreurHttp } from '../utils/ErreurHttp.js';
 
 // VIGIE-35 : les fichiers sont stockés sur disque, jamais dans MongoDB.
 // La base ne conserve que les informations nécessaires au téléchargement.
 
-// Charge uniquement les paramètres de l'upload, sans exiger une connexion MongoDB.
-const racineProjet = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
-dotenv.config({ path: path.join(racineProjet, '.env'), quiet: true });
-
-// Limites définies dans les critères d'acceptation de VIGIE-35.
-function entierPositif(nom, valeur) {
-  const nombre = Number(valeur);
-  if (!Number.isSafeInteger(nombre) || nombre <= 0) {
-    throw new Error(`${nom} doit être un entier positif`);
-  }
-  return nombre;
-}
-
-export const TAILLE_MAX_FICHIER =
-  entierPositif('UPLOAD_MAX_SIZE_MB', process.env.UPLOAD_MAX_SIZE_MB ?? '5') * 1024 * 1024;
-export const NOMBRE_MAX_FICHIERS = entierPositif(
-  'UPLOAD_MAX_FILES',
-  process.env.UPLOAD_MAX_FILES ?? '5',
-);
+// Limites des critères d'acceptation de VIGIE-35, réglables dans .env (UPLOAD_*, config/env.js)
+export const TAILLE_MAX_FICHIER = config.upload.tailleMaxMo * 1024 * 1024;
+export const NOMBRE_MAX_FICHIERS = config.upload.nombreMax;
 
 // Les types MIME sont vérifiés en plus de l'extension.
 // Certains navigateurs envoient application/octet-stream pour les fichiers .log.
@@ -43,12 +26,7 @@ export const TYPES_AUTORISES = {
   '.xlsx': ['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'],
 };
 
-// Chemin stable, indépendant du dossier depuis lequel Node.js est lancé.
-export const DOSSIER_PIECES_JOINTES = path.resolve(
-  racineProjet,
-  process.env.UPLOAD_DIR ?? 'uploads',
-  'tickets',
-);
+export const DOSSIER_PIECES_JOINTES = config.upload.dossier;
 
 // Vérification métier testable sans lancer Multer.
 export function verifierTypeFichier(nom, typeMime) {
@@ -64,15 +42,6 @@ export function verifierTypeFichier(nom, typeMime) {
   }
 
   return extension;
-}
-
-// Multer n'accepte un fichier que si son extension et son MIME correspondent.
-// L'identité et les droits sur le ticket seront vérifiés dans la route de lecture.
-// Répare uniquement les noms présentant les séquences de mojibake fréquentes.
-export function nomOriginalUtf8(nom) {
-  if (!/[ÃÂâ][\x80-\xbf]/u.test(nom)) return nom;
-  const converti = Buffer.from(nom, 'latin1').toString('utf8');
-  return converti.includes('\uFFFD') ? nom : converti;
 }
 
 function verifierSignature(nom, contenu) {
@@ -126,6 +95,10 @@ function verifierOfficeZip(contenu, entreeAttendue) {
   return noms.has('[Content_Types].xml') && noms.has(entreeAttendue);
 }
 
+// Caractères de contrôle normaux dans un texte : tabulation, sauts de ligne et de page, et ESC (27),
+// qui ouvre les codes couleur d'un journal copié depuis un terminal ([31mERREUR[0m)
+const CONTROLES_TOLERES = [9, 10, 12, 13, 27];
+
 // Les exports Excel Windows-1252 et les journaux UTF-16 sont des textes valides.
 // Ne rejeter que les octets de contrôle caractéristiques de données binaires.
 function verifierTexte(contenu) {
@@ -154,7 +127,7 @@ function verifierTexte(contenu) {
       if (texte.includes('\0')) return false;
       const controles = [...texte].filter((caractere) => {
         const code = caractere.codePointAt(0);
-        return (code < 32 && ![9, 10, 12, 13].includes(code)) || code === 127;
+        return (code < 32 && !CONTROLES_TOLERES.includes(code)) || code === 127;
       }).length;
       return controles <= Math.max(1, Math.floor(texte.length / 100));
     } catch {
@@ -166,7 +139,7 @@ function verifierTexte(contenu) {
   if (contenu.includes(0)) return false;
   let controles = 0;
   for (const octet of contenu) {
-    if ((octet < 32 && ![9, 10, 12, 13].includes(octet)) || octet === 127) {
+    if ((octet < 32 && !CONTROLES_TOLERES.includes(octet)) || octet === 127) {
       controles += 1;
     }
   }
@@ -188,10 +161,7 @@ const stockage = multer.diskStorage({
 
   filename(req, fichier, callback) {
     try {
-      const extension = verifierTypeFichier(
-        nomOriginalUtf8(fichier.originalname),
-        fichier.mimetype,
-      );
+      const extension = verifierTypeFichier(fichier.originalname, fichier.mimetype);
 
       // UUID : aucun nom fourni par l'utilisateur ne devient un chemin serveur.
       callback(null, `${randomUUID()}${extension}`);
@@ -203,6 +173,7 @@ const stockage = multer.diskStorage({
 
 const upload = multer({
   storage: stockage,
+  // Noms de fichiers décodés en UTF-8 : « écran.png » reste « écran.png »
   defParamCharset: 'utf8',
 
   limits: {
@@ -213,7 +184,7 @@ const upload = multer({
 
   fileFilter(req, fichier, callback) {
     try {
-      verifierTypeFichier(nomOriginalUtf8(fichier.originalname), fichier.mimetype);
+      verifierTypeFichier(fichier.originalname, fichier.mimetype);
       callback(null, true);
     } catch (erreur) {
       callback(erreur);
@@ -227,9 +198,6 @@ export function recevoirPiecesJointes(req, res, next) {
   upload(req, res, async (erreur) => {
     if (!erreur) {
       try {
-        for (const fichier of req.files ?? []) {
-          fichier.originalname = nomOriginalUtf8(fichier.originalname);
-        }
         await verifierContenuFichiers(req.files);
         next();
       } catch (verificationErreur) {
@@ -278,7 +246,7 @@ export function metadonneesPiecesJointes(fichiers = []) {
   }
 
   return fichiers.map((fichier) => {
-    verifierTypeFichier(nomOriginalUtf8(fichier.originalname), fichier.mimetype);
+    verifierTypeFichier(fichier.originalname, fichier.mimetype);
 
     if (fichier.size > TAILLE_MAX_FICHIER) {
       throw new ErreurHttp(
@@ -288,7 +256,7 @@ export function metadonneesPiecesJointes(fichiers = []) {
     }
 
     return {
-      nomOriginal: path.win32.basename(nomOriginalUtf8(fichier.originalname)),
+      nomOriginal: path.win32.basename(fichier.originalname),
       nomStocke: fichier.filename,
       typeMime: fichier.mimetype,
       taille: fichier.size,

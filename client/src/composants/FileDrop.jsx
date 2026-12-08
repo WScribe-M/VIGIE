@@ -2,8 +2,12 @@ import { Paperclip, Upload, X } from 'lucide-react';
 import { useId, useRef, useState } from 'react';
 import { IconButton } from './Button.jsx';
 import { TRAIT_ICONE } from '../styles/icones.js';
+import { formaterTaille } from '../utils/fichiers.js';
 import styles from './FileDrop.module.css';
 
+// Contrôle de confort avant l'envoi : le serveur refait toutes ces vérifications et fait foi.
+// Ces valeurs doivent suivre le cadrage 9.4 et les réglages UPLOAD_* du fichier .env : un
+// changement côté serveur se reporte ici.
 const EXTENSIONS = /\.(png|jpe?g|pdf|txt|log|csv|docx|xlsx)$/i;
 const ACCEPT = '.png,.jpg,.jpeg,.pdf,.txt,.log,.csv,.docx,.xlsx';
 const MAX_FICHIERS = 5;
@@ -84,7 +88,7 @@ export function FileDrop({ fichiers = [], onChange = () => {}, disabled = false 
               <Paperclip size={16} strokeWidth={TRAIT_ICONE} aria-hidden="true" />
               <span className={`${styles.nom} text-body-sm`}>{fichier.name}</span>
               <span className={`${styles.taille} text-body-sm`}>
-                {(fichier.size / 1024).toFixed(0)} Ko
+                {formaterTaille(fichier.size)}
               </span>
               <IconButton
                 icone={X}

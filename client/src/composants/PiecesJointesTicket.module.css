@@ -56,3 +56,12 @@
   margin: 0;
   color: var(--color-feedback-danger-fg);
 }
+
+/* Aperçu d'une image (VIGIE-53) : entière, sans dépasser la hauteur de l'écran */
+.image {
+  display: block;
+  max-width: 100%;
+  max-height: 70vh;
+  margin: 0 auto;
+  border-radius: var(--radius-md);
+}

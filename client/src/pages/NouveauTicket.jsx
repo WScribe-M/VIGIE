@@ -5,6 +5,7 @@ import {
   CircleAlert,
   CircleCheck,
   Info,
+  Paperclip,
   PenLine,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
@@ -32,6 +33,7 @@ import {
   LIBELLES_URGENCE,
 } from '../styles/libelles.js';
 import { formaterEcheance } from '../utils/dates.js';
+import { formaterTaille } from '../utils/fichiers.js';
 import styles from './NouveauTicket.module.css';
 
 // Création d'un ticket en deux étapes (docs/ecrans/03-creer-un-ticket.md, VIGIE-3).
@@ -515,6 +517,25 @@ export function NouveauTicket() {
                     </dd>
                     <dt>Description</dt>
                     <dd className={styles.recapDescription}>{champs.probleme}</dd>
+                    {/* Fiche 03 : chaque pièce jointe en ligne bordée Sable, rayon 10 */}
+                    {piecesJointes.length > 0 && (
+                      <>
+                        <dt>Pièces jointes</dt>
+                        <dd>
+                          <ul className={styles.recapFichiers}>
+                            {piecesJointes.map((fichier, index) => (
+                              <li key={`${fichier.name}-${fichier.size}-${index}`}>
+                                <Paperclip size={16} strokeWidth={TRAIT_ICONE} aria-hidden="true" />
+                                <span className={styles.recapNomFichier}>{fichier.name}</span>
+                                <span className="text-body-sm texte-secondaire">
+                                  · {formaterTaille(fichier.size)}
+                                </span>
+                              </li>
+                            ))}
+                          </ul>
+                        </dd>
+                      </>
+                    )}
                   </dl>
                   <p className={styles.note}>
                     La priorité n’est pas à choisir : elle est calculée à partir de l’impact et de
