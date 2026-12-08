@@ -7,6 +7,7 @@ import { specificationApi } from './docs/specificationApi.js';
 import { authentifier, interdireEcritureLecteur } from './middlewares/auth.js';
 import { authRoutes } from './routes/authRoutes.js';
 import { notificationRoutes } from './routes/notificationRoutes.js';
+import { pilotageRoutes } from './routes/pilotageRoutes.js';
 import { serviceRoutes } from './routes/serviceRoutes.js';
 import { ticketRoutes } from './routes/ticketRoutes.js';
 import { utilisateurRoutes } from './routes/utilisateurRoutes.js';
@@ -20,6 +21,7 @@ const ROUTES_PROTEGEES = {
   '/tickets': ticketRoutes,
   '/notifications': notificationRoutes,
   '/utilisateurs': utilisateurRoutes,
+  '/pilotage': pilotageRoutes,
 };
 
 export const app = express();
