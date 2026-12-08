@@ -93,7 +93,7 @@ Claude Code peut lancer des **sous-agents** : d'autres instances de l'IA qui tra
 
 - Chaque sous-agent avait des tests verts **seul**, mais les deux branches réunies cassaient l'application : VIGIE-9 fermait la liste des champs autorisés dans l'historique, VIGIE-15 y ajoutait une entrée « concerné ». Résultat : une erreur 500 à l'enregistrement. Le problème n'a été vu que par la fusion d'essai des deux branches, puis corrigé avant la pull request.
 - Un sous-agent a échoué en cours de route : le modèle demandé avait atteint sa limite de dépense. Il a été relancé avec un autre modèle (Opus).
-- Les comptes rendus des sous-agents arrivaient dans la conversation comme des messages, et le hook du journal les enregistrait comme des prompts de l'équipe (14 entrées). Le hook les ignore désormais et le journal a été nettoyé : [prompts.md](prompts.md) ne contient que des messages écrits par l'équipe.
+- Les comptes rendus des sous-agents arrivaient dans la conversation comme des messages, et le hook du journal les enregistrait comme des prompts de l’équipe (15 entrées). Le hook les ignore désormais et le journal a été nettoyé : [prompts.md](prompts.md) ne contient que des messages écrits par l'équipe.
 
 **Enseignement** : déléguer fait gagner du temps, mais la responsabilité ne se délègue pas. Le compte rendu d'un sous-agent est une affirmation à vérifier, pas un résultat acquis.
 
