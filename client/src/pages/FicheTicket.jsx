@@ -7,6 +7,7 @@ import {
   Flag,
   History,
   Layers,
+  RotateCcw,
   Ticket,
   User,
   UserRound,
@@ -19,6 +20,7 @@ import { MENU_PAR_ROLE } from '../auth/roles.js';
 import { Avatar } from '../composants/Avatar.jsx';
 import { Button } from '../composants/Button.jsx';
 import { Select, TextArea } from '../composants/Champs.jsx';
+import { CarteContestation, EncartRouvert } from '../composants/Contestation.jsx';
 import { EmptyState, ErrorState, Skeleton } from '../composants/Etats.jsx';
 import { HistoriqueTicket } from '../composants/HistoriqueTicket.jsx';
 import { MenuStatut } from '../composants/MenuStatut.jsx';
@@ -162,6 +164,17 @@ function ActionsSupport({ ticket, utilisateur, onAction, enCours }) {
           onChoisir={(statut) => onAction('statut', statut)}
         />
       )}
+      {/* Réouverture par le support (VIGIE-30) : à tout moment, avec un motif */}
+      {ticket.statut === 'TERMINE' && (
+        <Button
+          variante="secondaire"
+          icone={RotateCcw}
+          disabled={Boolean(enCours)}
+          onClick={() => onAction('reouverture')}
+        >
+          Rouvrir le ticket
+        </Button>
+      )}
       {!STATUTS_CLOS.includes(ticket.statut) && (
         <Button
           variante="secondaire"
@@ -184,7 +197,9 @@ export function FicheTicket() {
   const [erreur, setErreur] = useState(null); // 'introuvable' | 'reseau'
   const [erreurAction, setErreurAction] = useState(null);
   const [enCours, setEnCours] = useState(null); // action en cours : 'prise' | 'statut' | 'priorite'
-  const [modale, setModale] = useState(null); // 'TERMINE' | 'ABANDONNE' | 'PRIORITE'
+  const [modale, setModale] = useState(null); // 'TERMINE' | 'ABANDONNE' | 'PRIORITE' | 'REOUVERTURE'
+  // VIGIE-30 : le demandeur vient de contester, on lui confirme la réouverture (parcours 3)
+  const [contesteParMoi, setContesteParMoi] = useState(false);
   const [saisie, setSaisie] = useState({ cause: '', solution: '', motif: '', priorite: '' });
   const [erreursSaisie, setErreursSaisie] = useState({});
   // VIGIE-29 : commentaire en cours de saisie, et attribution à un technicien
@@ -282,6 +297,11 @@ export function FicheTicket() {
   function surAction(type, statut) {
     if (type === 'prise') {
       executer('prise', `/tickets/${id}/prise-en-charge`, { methode: 'POST' });
+    } else if (type === 'reouverture') {
+      setSaisie({ cause: '', solution: '', motif: '', priorite: '' });
+      setErreursSaisie({});
+      setErreurAction(null);
+      setModale('REOUVERTURE');
     } else if (type === 'priorite') {
       // La liste part de la priorité actuelle, comme sur la capture
       setSaisie({ cause: '', solution: '', motif: '', priorite: ticket.prioriteFinale });
@@ -332,6 +352,29 @@ export function FicheTicket() {
     if (reussi) setModale(null);
   }
 
+  // Contestation (demandeur) et réouverture (support) : même route, le serveur vérifie qui peut
+  // rouvrir et jusqu'à quand (VIGIE-30)
+  function rouvrir(motif) {
+    return executer('reouverture', `/tickets/${id}/reouverture`, {
+      methode: 'POST',
+      corps: { motif },
+    });
+  }
+
+  async function contester(motif) {
+    const reussi = await rouvrir(motif);
+    if (reussi) setContesteParMoi(true);
+    return reussi;
+  }
+
+  async function confirmerReouverture() {
+    if (saisie.motif.trim().length < MOTIF_MIN) {
+      setErreursSaisie({ motif: `Indiquez un motif (${MOTIF_MIN} caractères minimum).` });
+      return;
+    }
+    if (await rouvrir(saisie.motif.trim())) setModale(null);
+  }
+
   const modifierSaisie = (champ) => (event) => {
     setSaisie({ ...saisie, [champ]: event.target.value });
     setErreursSaisie({ ...erreursSaisie, [champ]: undefined });
@@ -369,6 +412,8 @@ export function FicheTicket() {
   } else {
     const parMoi = ticket.demandeur?._id === utilisateur.id;
     const abandonne = ticket.statut === 'ABANDONNE';
+    // Carte « Le problème est-il résolu ? » : le demandeur seul, pas les suiveurs (VIGIE-30)
+    const contestable = !support && parMoi && ticket.statut === 'TERMINE';
     contenu = (
       <div className={styles.page}>
         <div className={styles.entete}>
@@ -425,7 +470,8 @@ export function FicheTicket() {
           </section>
         )}
 
-        {erreurAction && !modale && (
+        {/* L'erreur d'une contestation s'affiche sous son motif, dans la carte */}
+        {erreurAction && !modale && !contestable && (
           <p className={styles.bandeau} role="alert">
             <CircleAlert size={18} strokeWidth={TRAIT_ICONE} aria-hidden="true" />
             {erreurAction}
@@ -439,6 +485,19 @@ export function FicheTicket() {
           </p>
         ) : (
           !support && <ProgressTracker {...suiviDuTicket(ticket)} />
+        )}
+
+        {/* Contestation (VIGIE-30, fiche 05 et parcours 3) : le demandeur seul, pas les suiveurs */}
+        {contestable && (
+          <CarteContestation
+            ticket={ticket}
+            onRouvrir={contester}
+            enCours={enCours === 'reouverture'}
+            erreur={erreurAction}
+          />
+        )}
+        {contesteParMoi && ticket.statut === 'EN_COURS' && (
+          <EncartRouvert technicien={ticket.technicien} />
         )}
 
         {/* Deux colonnes (fiches 05 et 06) : Informations à gauche pour le demandeur, historique
@@ -473,6 +532,11 @@ export function FicheTicket() {
                   {formaterDateHeure(ticket.echeanceSla)}
                 </Information>
               )}
+              {support && (
+                <Information icone={<RotateCcw {...ICONE_16} />} libelle="Réouvertures">
+                  <span className="chiffres">{ticket.nbReouvertures ?? 0}</span>
+                </Information>
+              )}
               <Information icone={<History {...ICONE_16} />} libelle="Dernière modification">
                 {formaterDateHeure(ticket.updatedAt)}
               </Information>
@@ -486,7 +550,11 @@ export function FicheTicket() {
             {/* Résolution structurée (VIGIE-44), visible du demandeur et du support */}
             {ticket.resolution && (
               <div className={styles.bloc}>
-                <h2 className={styles.libelleBloc}>Résolution</h2>
+                {/* Ticket rouvert (VIGIE-30) : la résolution est gardée jusqu'à la prochaine
+                  clôture, qui la remplace (cadrage 9.9) */}
+                <h2 className={styles.libelleBloc}>
+                  {ticket.statut === 'TERMINE' ? 'Résolution' : 'Résolution précédente'}
+                </h2>
                 <p className={styles.texteResolution}>
                   <strong>Cause :</strong> {ticket.resolution.cause}
                 </p>
@@ -634,6 +702,38 @@ export function FicheTicket() {
           obligatoire
           maxLength={TEXTE_MAX}
           placeholder="Demande annulée, doublon de VIG-0042…"
+          value={saisie.motif}
+          onChange={modifierSaisie('motif')}
+          erreur={erreursSaisie.motif}
+        />
+        {erreurAction && <p className={styles.erreurModale}>{erreurAction}</p>}
+      </Modal>
+
+      {/* Réouverture par le support (VIGIE-30) */}
+      <Modal
+        ouverte={modale === 'REOUVERTURE'}
+        titre="Rouvrir le ticket"
+        onFermer={() => setModale(null)}
+        actions={
+          <>
+            <Button variante="secondaire" onClick={() => setModale(null)}>
+              Annuler
+            </Button>
+            <Button chargement={enCours && 'Réouverture…'} onClick={confirmerReouverture}>
+              Rouvrir le ticket
+            </Button>
+          </>
+        }
+      >
+        <p>
+          Le ticket repasse En cours chez {nomComplet(ticket?.technicien) || 'son technicien'} et le
+          délai repart. Le demandeur verra le motif dans l’historique.
+        </p>
+        <TextArea
+          libelle="Motif"
+          obligatoire
+          maxLength={TEXTE_MAX}
+          placeholder="Expliquez la raison au demandeur…"
           value={saisie.motif}
           onChange={modifierSaisie('motif')}
           erreur={erreursSaisie.motif}

@@ -9,6 +9,7 @@ const {
   composerDescription,
   estimerTicket,
   lireParametresListe,
+  preparerReouverture,
   preparerRequalification,
   preparerTicket,
   validerCreation,
@@ -313,5 +314,72 @@ describe('lireParametresListe : filtres, recherche, tri et pagination (VIGIE-6)'
     refuseListe({ page: '0' }, /Page invalide/);
     refuseListe({ page: 'abc' }, /Page invalide/);
     refuseListe({ parPage: '-5' }, /Taille de page invalide/);
+  });
+});
+
+describe('preparerReouverture (VIGIE-30)', () => {
+  const DEMANDEUR = { id: '665a1f0c2b7e4a0000000001', role: 'CLIENT' };
+  const GESTIONNAIRE = { id: '665a1f0c2b7e4a0000000002', role: 'GESTIONNAIRE' };
+  const MOTIF = 'L’envoi échoue toujours vers l’extérieur.';
+  const cloture = new Date(2026, 10, 18, 9, 30);
+  const maintenant = new Date(2026, 10, 20, 16, 0); // vendredi 16 h
+  const actuel = {
+    statut: 'TERMINE',
+    demandeur: DEMANDEUR.id,
+    technicien: GESTIONNAIRE.id,
+    prioriteFinale: 'CRITIQUE',
+    dateCloture: cloture,
+  };
+  const preparer = (utilisateur = DEMANDEUR) =>
+    preparerReouverture(actuel, { motif: MOTIF }, utilisateur, maintenant);
+
+  it('repasse le ticket En cours sans changer de technicien', () => {
+    const { $set } = preparer().miseAJour;
+    assert.equal($set.statut, 'EN_COURS');
+    assert.deepEqual($set.dateStatut, maintenant);
+    assert.equal('technicien' in $set, false);
+    assert.equal('datePriseEnCharge' in $set, false);
+  });
+
+  it('remet dateCloture à null et compte une réouverture de plus', () => {
+    const { $set, $inc } = preparer().miseAJour;
+    assert.equal($set.dateCloture, null);
+    assert.deepEqual($inc, { nbReouvertures: 1 });
+  });
+
+  it('recalcule l’échéance à partir de la réouverture', () => {
+    const { $set } = preparer().miseAJour;
+    // Critique = 4 h ouvrées : 2 h vendredi (16 h → 18 h), puis 2 h lundi (9 h → 11 h)
+    assert.deepEqual($set.echeanceSla, new Date(2026, 10, 23, 11, 0));
+    assert.equal($set.niveauAlerteSla, 'AUCUNE');
+  });
+
+  it('trace Terminé → En cours avec le motif et son auteur', () => {
+    const { historique } = preparer().miseAJour.$push;
+    assert.equal(historique.champ, 'statut');
+    assert.equal(historique.ancienneValeur, 'TERMINE');
+    assert.equal(historique.nouvelleValeur, 'EN_COURS');
+    assert.equal(historique.motif, MOTIF);
+    assert.equal(historique.auteur, DEMANDEUR.id);
+  });
+
+  it('ajoute le motif d’une contestation aux échanges', () => {
+    const { contestation, miseAJour } = preparer();
+    assert.equal(contestation, true);
+    assert.deepEqual(miseAJour.$push.commentaires, {
+      auteur: DEMANDEUR.id,
+      texte: MOTIF,
+      date: maintenant,
+    });
+  });
+
+  it('n’ajoute pas de commentaire pour une réouverture par le support', () => {
+    const { contestation, miseAJour } = preparer(GESTIONNAIRE);
+    assert.equal(contestation, false);
+    assert.equal('commentaires' in miseAJour.$push, false);
+  });
+
+  it('écrit seulement si le ticket est encore terminé depuis la même clôture', () => {
+    assert.deepEqual(preparer().filtre, { statut: 'TERMINE', dateCloture: cloture });
   });
 });

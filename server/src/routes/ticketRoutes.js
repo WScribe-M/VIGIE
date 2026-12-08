@@ -13,6 +13,7 @@ import {
   prendre,
   rejoindre,
   requalifier,
+  rouvrir,
   similaires,
 } from '../controllers/ticketController.js';
 import { autoriser } from '../middlewares/auth.js';
@@ -44,6 +45,11 @@ ticketRoutes.patch('/:id/domaine', autoriser('GESTIONNAIRE', 'ADMIN'), modifierD
 // action est tracée dans l'historique avec son auteur
 ticketRoutes.post('/:id/prise-en-charge', autoriser('GESTIONNAIRE', 'ADMIN'), prendre);
 ticketRoutes.patch('/:id/statut', autoriser('GESTIONNAIRE', 'ADMIN'), modifierStatut);
+
+// Réouverture d'un ticket terminé (VIGIE-30) : contestation par le demandeur dans les 15 jours, ou
+// réouverture par le support. Le service vérifie le demandeur et le délai ; le LECTEUR est bloqué
+// en écriture par ROUTES_PROTEGEES (app.js)
+ticketRoutes.post('/:id/reouverture', autoriser('CLIENT', 'GESTIONNAIRE', 'ADMIN'), rouvrir);
 
 // Requalification de la priorité (VIGIE-5) : le support seul, jamais le demandeur
 ticketRoutes.patch('/:id/priorite', autoriser('GESTIONNAIRE', 'ADMIN'), requalifier);

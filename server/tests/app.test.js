@@ -216,6 +216,22 @@ describe('droits sur /api/tickets (sans base : les middlewares répondent avant)
     assert.equal(vide.status, 400);
   });
 
+  it('le LECTEUR ne rouvre pas un ticket (403) ; un identifiant mal formé répond 404', async () => {
+    const corps = JSON.stringify({ motif: 'L’envoi échoue toujours.' });
+    const lecteur = await appeler(`/tickets/${ID}/reouverture`, {
+      method: 'POST',
+      headers: await entetes('LECTEUR'),
+      body: corps,
+    });
+    assert.equal(lecteur.status, 403);
+    const malForme = await appeler('/tickets/abc/reouverture', {
+      method: 'POST',
+      headers: await entetes('CLIENT'),
+      body: corps,
+    });
+    assert.equal(malForme.status, 404);
+  });
+
   it('une création invalide répond 400 sans toucher à la base', async () => {
     const { status, corps } = await appeler('/tickets', {
       method: 'POST',

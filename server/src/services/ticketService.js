@@ -15,9 +15,16 @@ import { masquerConcernes, preparerHistorique } from './historiqueService.js';
 import { formaterNumero, lireNumero, prochainNumeroTicket } from './numeroService.js';
 import { calculerPriorite, verifierRequalification } from './prioriteService.js';
 import { deduireDomaine } from './serviceService.js';
-import { notifierNouveauTicket } from './notificationService.js';
+import { notifierNouveauTicket, notifierTechnicien } from './notificationService.js';
 import { calculerEcheance, niveauSla } from './slaService.js';
-import { STATUTS_CLOS, transitionsDuMenu, verifierChangement } from './statutService.js';
+import {
+  dateLimiteContestation,
+  peutContester,
+  STATUTS_CLOS,
+  transitionsDuMenu,
+  verifierChangement,
+  verifierReouverture,
+} from './statutService.js';
 import { filtreTicketsVisibles, peutVoirTicket } from './visibiliteService.js';
 
 // Longueur maximale du titre : celle du compteur du formulaire (docs/ecrans/03-creer-un-ticket.md)
@@ -39,7 +46,7 @@ const CHAMPS_CREATION = ['titre', 'description', 'service', 'impact', 'urgence']
 // Ni commentaires ni pièces jointes : chaque story les ajoutera avec ses droits. L'historique
 // (VIGIE-9) n'est lu que par lireTicket, jamais dans une liste.
 const CHAMPS_FICHE =
-  'numero titre description service domaine impact urgence prioriteCalculee prioriteFinale statut dateStatut echeanceSla demandeur technicien createdAt updatedAt dateCloture datePriseEnCharge vuParSupportLe resolution';
+  'numero titre description service domaine impact urgence prioriteCalculee prioriteFinale statut dateStatut echeanceSla demandeur technicien createdAt updatedAt dateCloture datePriseEnCharge vuParSupportLe resolution nbReouvertures';
 // Rôles du support : ils font avancer les tickets (une seule équipe, cadrage 3.1)
 const ROLES_SUPPORT = ['GESTIONNAIRE', 'ADMIN'];
 const CHAMPS_LISTE = 'numero titre service statut prioriteFinale echeanceSla createdAt';
@@ -235,6 +242,14 @@ export async function lireTicket(id, utilisateur) {
   // Statuts du menu « Changer le statut », calculés ici pour ne pas recopier la règle côté client
   if (ROLES_SUPPORT.includes(utilisateur.role)) {
     ticket.transitionsPossibles = transitionsDuMenu(ticket.statut);
+  }
+  // Contestation (VIGIE-30) : le client ne recalcule pas le délai de 15 jours, on lui dit si le
+  // bouton « Contester » est proposé et jusqu'à quand
+  if (ticket.statut === 'TERMINE') {
+    ticket.contestation = {
+      possible: peutContester(ticket, utilisateur),
+      jusquau: dateLimiteContestation(ticket.dateCloture),
+    };
   }
 
   // Historique (VIGIE-9), affiché sur la fiche par ordre chronologique. Tous ceux qui voient le
@@ -635,5 +650,74 @@ export async function requalifierPriorite(id, donnees, utilisateur) {
   }
   const { filtre, miseAJour } = preparerRequalification(actuel, donnees, utilisateur, new Date());
   await appliquerTransition(id, filtre, miseAJour);
+  return lireTicket(id, utilisateur);
+}
+
+// Réouverture d'un ticket terminé (VIGIE-30, cadrage 3.1) : contestation par le demandeur dans les
+// 15 jours, ou réouverture par le support à tout moment. Construit l'écriture à faire ; pure (ticket
+// lu et date fournis) pour être testée sans base de données.
+// - le ticket repasse EN_COURS chez le même technicien (technicien et datePriseEnCharge inchangés) ;
+// - dateCloture revient à null : le délai de 15 jours repartira de la prochaine clôture (cadrage 9.11) ;
+// - l'échéance repart de la réouverture, avec le délai complet de la priorité, comme pour une
+//   requalification (cadrage 9.2) ; l'alerte SLA déjà envoyée ne vaut plus ;
+// - la résolution reste enregistrée (elle n'est affichée qu'à un ticket terminé) : la clôture
+//   suivante la redemande et la remplace (cadrage 9.9) ;
+// - le motif de la contestation est aussi ajouté aux échanges (parcours 3 : « Votre motif a été
+//   ajouté aux échanges »), pour que le technicien le lise avec la conversation.
+export function preparerReouverture(actuel, donnees, utilisateur, maintenant) {
+  const motif = verifierReouverture(actuel, donnees, utilisateur, maintenant);
+  const contestation = utilisateur.role === 'CLIENT';
+  const $push = {
+    historique: entreeHistorique(utilisateur, 'statut', 'TERMINE', 'EN_COURS', maintenant, motif),
+  };
+  if (contestation) {
+    $push.commentaires = { auteur: utilisateur.id, texte: motif, date: maintenant };
+  }
+  return {
+    contestation,
+    // État attendu : si le ticket a déjà été rouvert (et peut-être reclos) entre-temps, rien n'est
+    // écrit (409) ; une double soumission ne compte pas deux réouvertures
+    filtre: { statut: 'TERMINE', dateCloture: actuel.dateCloture },
+    miseAJour: {
+      $set: {
+        statut: 'EN_COURS',
+        dateStatut: maintenant,
+        dateCloture: null,
+        echeanceSla: calculerEcheance(maintenant, actuel.prioriteFinale),
+        niveauAlerteSla: 'AUCUNE',
+      },
+      $inc: { nbReouvertures: 1 },
+      $push,
+    },
+  };
+}
+
+// « Contester » (demandeur) ou « Rouvrir le ticket » (support). Le technicien est prévenu, sauf
+// s'il rouvre lui-même son ticket.
+export async function rouvrirTicket(id, donnees, utilisateur) {
+  if (!mongoose.isObjectIdOrHexString(id)) {
+    throw new ErreurHttp(404, 'Ticket introuvable');
+  }
+  const actuel = await Ticket.findById(id)
+    .select('statut demandeur suiveurs enCopie technicien prioriteFinale dateCloture')
+    .lean();
+  // Un ticket invisible répond comme un ticket inexistant
+  if (!actuel || !peutVoirTicket(utilisateur, actuel)) {
+    throw new ErreurHttp(404, 'Ticket introuvable');
+  }
+  const { contestation, filtre, miseAJour } = preparerReouverture(
+    actuel,
+    donnees,
+    utilisateur,
+    new Date(),
+  );
+  await appliquerTransition(id, filtre, miseAJour);
+  if (actuel.technicien && String(actuel.technicien) !== String(utilisateur.id)) {
+    await notifierTechnicien(
+      id,
+      actuel.technicien,
+      contestation ? 'TICKET_CONTESTE' : 'CHANGEMENT_STATUT',
+    );
+  }
   return lireTicket(id, utilisateur);
 }

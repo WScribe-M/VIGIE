@@ -19,6 +19,7 @@ import { Avatar } from '../composants/Avatar.jsx';
 import { Button, IconButton } from '../composants/Button.jsx';
 import { Select, TextArea, TextField } from '../composants/Champs.jsx';
 import { ChoiceGroup } from '../composants/ChoiceCard.jsx';
+import { CarteContestation, EncartRouvert } from '../composants/Contestation.jsx';
 import { DelayEstimate } from '../composants/DelayEstimate.jsx';
 import { DuplicatePanel } from '../composants/DuplicatePanel.jsx';
 import { EmptyState, ErrorState, Skeleton } from '../composants/Etats.jsx';
@@ -282,6 +283,15 @@ function Bloc({ titre, note, children }) {
     </section>
   );
 }
+
+// Contestation (VIGIE-30) : ticket terminé, contestable encore 15 jours
+const CONTESTATION_DEMO = {
+  contestation: { possible: true, jusquau: '2026-11-29T09:30:00Z' },
+  resolution: {
+    solution: 'Boîte aux lettres réindexée, envoi rétabli.',
+    auteur: { prenom: 'Karim', nom: 'Benali' },
+  },
+};
 
 const OPTIONS_IMPACT = Object.keys(LIBELLES_IMPACT).map((valeur) => ({
   valeur,
@@ -702,6 +712,18 @@ export function Styleguide() {
           jalons={JALONS_DEMO}
           message="Le support attend votre réponse. Le délai reprendra dès que vous aurez répondu."
         />
+      </Bloc>
+
+      <Bloc
+        titre="Contestation"
+        note="Demandeur seul · 15 jours après la clôture · motif de 10 caractères minimum"
+      >
+        <CarteContestation ticket={CONTESTATION_DEMO} onRouvrir={async () => false} />
+        <CarteContestation
+          ticket={{ ...CONTESTATION_DEMO, contestation: { possible: false } }}
+          onRouvrir={async () => false}
+        />
+        <EncartRouvert technicien={{ prenom: 'Karim', nom: 'Benali' }} />
       </Bloc>
 
       <Bloc

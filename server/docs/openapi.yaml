@@ -817,9 +817,9 @@ paths:
         Transitions du cadrage (3.1) : `NOUVEAU` → `ABANDONNE` ; `EN_COURS` →
         `EN_ATTENTE_DEMANDEUR`, `TERMINE`, `ABANDONNE` ; `EN_ATTENTE_DEMANDEUR` → `EN_COURS`,
         `TERMINE`, `ABANDONNE`. Aucun retour vers `NOUVEAU`, `ABANDONNE` est définitif.
-        `NOUVEAU` → `EN_COURS` passe par la prise en charge, `TERMINE` → `EN_COURS` par la
-        contestation (VIGIE-30). Abandon : `motif` obligatoire. Terminé : `cause` et `solution`
-        obligatoires (500 caractères au plus, cadrage 9.9). Met à jour `dateStatut`, remplit
+        `NOUVEAU` → `EN_COURS` passe par la prise en charge, `TERMINE` → `EN_COURS` par
+        `POST /tickets/{id}/reouverture` (VIGIE-30). Abandon : `motif` obligatoire. Terminé : `cause`
+        et `solution` obligatoires (500 caractères au plus, cadrage 9.9). Met à jour `dateStatut`, remplit
         `dateCloture` à la clôture, ajoute une entrée d'historique et émet `ticket:modifie`.
       parameters:
         - $ref: '#/components/parameters/IdTicket'
@@ -875,6 +875,73 @@ paths:
               example:
                 message: 'Le ticket a été modifié entre-temps : rechargez-le'
 
+  /tickets/{id}/reouverture:
+    post:
+      tags: [Tickets]
+      summary: Contester ou rouvrir un ticket terminé (CLIENT demandeur, GESTIONNAIRE, ADMIN)
+      description: >-
+        Contestation par le **demandeur** (un suiveur ne peut pas contester) pendant **15 jours**
+        après la dernière clôture (`dateCloture`), ou réouverture par le support à tout moment. Le
+        ticket repasse `EN_COURS` chez le même technicien, qui est notifié (`TICKET_CONTESTE` pour
+        une contestation, `CHANGEMENT_STATUT` pour une réouverture par un collègue). `dateCloture`
+        revient à `null`, `nbReouvertures` augmente de 1, l'échéance SLA repart de la réouverture
+        avec le délai complet de la priorité et l'alerte SLA repart de zéro. Motif obligatoire, de 10
+        à 500 caractères, tracé dans l'historique (Terminé → En cours) ; le motif d'une contestation
+        est aussi ajouté aux commentaires. Émet `ticket:modifie`. Impossible sur un ticket
+        `ABANDONNE`, définitif.
+      parameters:
+        - $ref: '#/components/parameters/IdTicket'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [motif]
+              properties:
+                motif:
+                  type: string
+                  minLength: 10
+                  maxLength: 500
+                  description: Ce qui ne fonctionne toujours pas, ou la raison de la réouverture.
+                  example: L'envoi échoue toujours vers l'extérieur.
+      responses:
+        '200':
+          description: Ticket rouvert, avec sa nouvelle échéance.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Ticket'
+        '400':
+          description: Motif absent, trop court ou trop long.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erreur'
+              example:
+                message: Indiquez ce qui ne fonctionne toujours pas (10 caractères minimum).
+        '401':
+          $ref: '#/components/responses/NonAuthentifie'
+        '403':
+          description: >-
+            LECTEUR, client qui n'est pas le demandeur, ou délai de contestation de 15 jours dépassé.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erreur'
+              example:
+                message: 'Le délai de contestation de 15 jours est dépassé : créez un nouveau ticket'
+        '404':
+          $ref: '#/components/responses/Introuvable'
+        '409':
+          description: >-
+            Ticket pas terminé (en cours, abandonné…), ou déjà rouvert entre la lecture et l'écriture.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erreur'
+              example:
+                message: Seul un ticket terminé peut être rouvert
   /tickets/{id}/priorite:
     patch:
       tags: [Tickets]
@@ -1515,7 +1582,12 @@ components:
               type: string
               format: date-time
               nullable: true
-              description: Passage à `TERMINE` ou `ABANDONNE`.
+              description: >-
+                Passage à `TERMINE` ou `ABANDONNE` ; remise à `null` à la réouverture (VIGIE-30).
+            nbReouvertures:
+              type: integer
+              minimum: 0
+              description: Nombre de contestations et de réouvertures (VIGIE-30).
             resolution:
               type: object
               nullable: true
@@ -1555,3 +1627,14 @@ components:
                 GESTIONNAIRE et à l'ADMIN.
               items:
                 $ref: '#/components/schemas/Statut'
+            contestation:
+              type: object
+              description: >-
+                Ticket `TERMINE` seulement (VIGIE-30). `possible` : le bouton « Contester » est
+                proposé (demandeur, dans les 15 jours) ; `jusquau` : fin du délai de contestation.
+              properties:
+                possible:
+                  type: boolean
+                jusquau:
+                  type: string
+                  format: date-time
