@@ -21,6 +21,11 @@ export function formaterEcheance(valeur) {
   return `le ${JOUR_MOIS.format(date)} à ${heure(date)}`;
 }
 
+// Jour et mois : « 29/11 » (fiche 05 : « Vous pouvez contester jusqu’au 29/11 »)
+export function formaterJourMois(valeur) {
+  return JOUR_MOIS.format(new Date(valeur));
+}
+
 // Métadonnée : « 17 nov. 2026, 10:24 »
 export function formaterDateHeure(valeur) {
   return DATE_HEURE.format(new Date(valeur));

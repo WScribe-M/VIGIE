@@ -15,7 +15,7 @@ export const TRANSITIONS = {
 // ils posent d'autres champs (technicien, réouverture) avec leurs propres règles.
 const AUTRES_ACTIONS = {
   'NOUVEAU>EN_COURS': 'Utilisez « Prendre en charge »',
-  'TERMINE>EN_COURS': 'La réouverture passe par la contestation (VIGIE-30)',
+  'TERMINE>EN_COURS': 'Utilisez « Rouvrir le ticket »',
 };
 
 export const STATUTS_CLOS = ['TERMINE', 'ABANDONNE'];
@@ -67,4 +67,58 @@ export function verifierChangement(depuis, vers, donnees = {}) {
       solution: texte(donnees.solution, 'Solution', true),
     },
   };
+}
+
+// Contestation (VIGIE-30, cadrage 3.1) : le demandeur peut rouvrir un ticket terminé pendant
+// 15 jours, comptés depuis la dernière clôture (dateCloture, cadrage 9.11). Passé ce délai, il crée
+// un nouveau ticket ; le support peut toujours rouvrir, avec un motif.
+export const DELAI_CONTESTATION_JOURS = 15;
+const MS_PAR_JOUR = 24 * 60 * 60 * 1000;
+// Même minimum que le motif de requalification (fiche 05, parcours 3)
+export const MOTIF_REOUVERTURE_MIN = 10;
+const MESSAGE_MOTIF_REOUVERTURE = `Indiquez ce qui ne fonctionne toujours pas (${MOTIF_REOUVERTURE_MIN} caractères minimum).`;
+
+// Dernier instant où le demandeur peut encore contester (jours calendaires, pas ouvrés)
+export function dateLimiteContestation(dateCloture) {
+  if (!dateCloture) return null;
+  return new Date(new Date(dateCloture).getTime() + DELAI_CONTESTATION_JOURS * MS_PAR_JOUR);
+}
+
+// Le bouton « Contester » est-il proposé à cet utilisateur ? Le demandeur seul (pas un suiveur),
+// sur un ticket terminé, dans le délai. Calculé par le serveur, qui seul fait foi.
+export function peutContester(ticket, utilisateur, maintenant = new Date()) {
+  if (utilisateur.role !== 'CLIENT' || ticket.statut !== 'TERMINE') return false;
+  const demandeur = ticket.demandeur?._id ?? ticket.demandeur;
+  if (String(demandeur) !== String(utilisateur.id)) return false;
+  const limite = dateLimiteContestation(ticket.dateCloture);
+  return Boolean(limite) && maintenant <= limite;
+}
+
+// Vérifie une réouverture et renvoie le motif nettoyé. Le demandeur conteste dans le délai, le
+// support rouvre à tout moment ; seul un ticket TERMINE se rouvre (ABANDONNE est définitif).
+export function verifierReouverture(ticket, donnees, utilisateur, maintenant = new Date()) {
+  if (ticket.statut !== 'TERMINE') {
+    throw new ErreurHttp(409, 'Seul un ticket terminé peut être rouvert');
+  }
+  if (utilisateur.role === 'CLIENT' && !peutContester(ticket, utilisateur, maintenant)) {
+    const demandeur = ticket.demandeur?._id ?? ticket.demandeur;
+    throw new ErreurHttp(
+      403,
+      String(demandeur) === String(utilisateur.id)
+        ? `Le délai de contestation de ${DELAI_CONTESTATION_JOURS} jours est dépassé : créez un nouveau ticket`
+        : 'Seul le demandeur peut contester ce ticket',
+    );
+  }
+  const motif = donnees?.motif;
+  if (motif !== undefined && motif !== null && typeof motif !== 'string') {
+    throw new ErreurHttp(400, 'Motif : texte attendu');
+  }
+  const propre = (motif ?? '').trim();
+  if (propre.length < MOTIF_REOUVERTURE_MIN) {
+    throw new ErreurHttp(400, MESSAGE_MOTIF_REOUVERTURE);
+  }
+  if (propre.length > TEXTE_MAX) {
+    throw new ErreurHttp(400, `Motif : ${TEXTE_MAX} caractères au maximum`);
+  }
+  return propre;
 }
