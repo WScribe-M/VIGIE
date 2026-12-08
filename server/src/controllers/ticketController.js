@@ -8,6 +8,7 @@ import {
   lireTicket,
   listerTickets,
   maFile,
+  mesDemandes,
   marquerDoublon,
   prendreEnCharge,
   requalifierPriorite,
@@ -81,6 +82,10 @@ export async function commenter(req, res) {
 
 export async function gestionnaires(req, res) {
   res.json(await listerGestionnaires());
+}
+
+export async function demandes(req, res) {
+  res.json(await mesDemandes(req.utilisateur));
 }
 
 export async function principauxPossibles(req, res) {

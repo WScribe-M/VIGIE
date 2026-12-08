@@ -7,6 +7,7 @@ export {
   ROOM_ADMINISTRATION,
   ROOM_PILOTAGE,
   ROOM_SUPPORT,
+  roomsConcernes,
   roomTicket,
   roomUtilisateur,
 } from './rooms.js';

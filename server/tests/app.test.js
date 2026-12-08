@@ -152,6 +152,13 @@ describe('droits sur /api/tickets (sans base : les middlewares répondent avant)
     }
   });
 
+  it('« Mes demandes » est réservée au CLIENT (403 pour le support et le LECTEUR)', async () => {
+    for (const role of ['GESTIONNAIRE', 'ADMIN', 'LECTEUR']) {
+      const { status } = await appeler('/tickets/mes-demandes', { headers: await entetes(role) });
+      assert.equal(status, 403, role);
+    }
+  });
+
   it('seul le support marque un doublon (403 pour CLIENT et LECTEUR)', async () => {
     for (const role of ['CLIENT', 'LECTEUR']) {
       const recherche = await appeler(`/tickets/${ID}/principaux`, {

@@ -665,6 +665,78 @@ paths:
         '401':
           $ref: '#/components/responses/NonAuthentifie'
 
+  /tickets/mes-demandes:
+    get:
+      tags: [Tickets]
+      summary: « Mes demandes », accueil du client (CLIENT)
+      description: >-
+        Cartes de synthèse sur les tickets dont le client est le demandeur : **en cours**
+        (`NOUVEAU` et `EN_COURS`), **attendent ma réponse** (`EN_ATTENTE_DEMANDEUR`, avec
+        l'attente la plus ancienne), **terminés à confirmer** (`TERMINE` encore contestables, 15
+        jours après la clôture, avec la limite la plus proche), et la prise en charge la plus récente
+        pour la phrase d'accueil. Puis deux listes de 50 lignes au plus, les plus récemment modifiées
+        d'abord : **mes tickets récents** et **tickets que je suis** (signalés par d'autres, suivis ou
+        en copie). Les identifiants des suiveurs ne sont jamais renvoyés, seulement leur nombre. La
+        page se recharge sur `ticket:cree`, `ticket:modifie` et `suiveur:ajoute`, émis dans la
+        room `user:<id>` du demandeur, des suiveurs et des personnes en copie.
+      responses:
+        '200':
+          description: Synthèse et listes.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  synthese:
+                    type: object
+                    properties:
+                      enCours:
+                        $ref: '#/components/schemas/CarteSynthese'
+                      enAttente:
+                        allOf:
+                          - $ref: '#/components/schemas/CarteSynthese'
+                          - type: object
+                            properties:
+                              depuis:
+                                type: string
+                                format: date-time
+                                nullable: true
+                                description: Début de l'attente la plus ancienne.
+                      aConfirmer:
+                        allOf:
+                          - $ref: '#/components/schemas/CarteSynthese'
+                          - type: object
+                            properties:
+                              jusquau:
+                                type: string
+                                format: date-time
+                                nullable: true
+                                description: Fin de contestation la plus proche.
+                      priseEnCharge:
+                        type: object
+                        nullable: true
+                        properties:
+                          service:
+                            type: string
+                            example: VPN
+                          technicien:
+                            $ref: '#/components/schemas/Personne'
+                          depuis:
+                            type: string
+                            format: date-time
+                  recents:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/LigneDemande'
+                  suivis:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/LigneDemande'
+        '401':
+          $ref: '#/components/responses/NonAuthentifie'
+        '403':
+          $ref: '#/components/responses/Interdit'
+
   /tickets/ma-file:
     get:
       tags: [Tickets]
@@ -1742,6 +1814,68 @@ components:
           description: Le demandeur et les suiveurs.
         sla:
           $ref: '#/components/schemas/NiveauSla'
+
+    CarteSynthese:
+      type: object
+      properties:
+        nombre:
+          type: integer
+        titres:
+          type: array
+          description: Trois titres au plus, cités dans le détail de la carte.
+          items:
+            type: string
+
+    LigneDemande:
+      type: object
+      properties:
+        _id:
+          type: string
+        reference:
+          type: string
+          example: VIG-0042
+        titre:
+          type: string
+        service:
+          type: object
+          properties:
+            nom:
+              type: string
+        statut:
+          $ref: '#/components/schemas/Statut'
+        dateStatut:
+          type: string
+          format: date-time
+        echeanceSla:
+          type: string
+          format: date-time
+        dateCloture:
+          type: string
+          format: date-time
+          nullable: true
+        datePriseEnCharge:
+          type: string
+          format: date-time
+          nullable: true
+        updatedAt:
+          type: string
+          format: date-time
+        demandeur:
+          $ref: '#/components/schemas/Personne'
+        technicien:
+          $ref: '#/components/schemas/Personne'
+        concernes:
+          type: integer
+          description: Le demandeur et les suiveurs.
+        contestation:
+          type: object
+          description: Ticket `TERMINE` seulement (VIGIE-30).
+          properties:
+            possible:
+              type: boolean
+            jusquau:
+              type: string
+              format: date-time
 
     SuggestionDoublon:
       type: object
