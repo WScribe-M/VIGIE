@@ -4,9 +4,7 @@ import { formaterDureeMoyenne } from '../utils/dates.js';
 import { EmptyState, ErrorState, Skeleton } from './Etats.jsx';
 import styles from './DelaisParDomaine.module.css';
 
-// Les deux délais, chacun sa colonne, sa couleur (--color-chart-*) et son échelle : une résolution
-// se compte en heures, une prise en charge en minutes ; sur une échelle commune, les barres de prise
-// en charge seraient invisibles.
+// Les deux délais, chacun sa couleur (--color-chart-*), côte à côte dans chaque domaine
 const SERIES = [
   { cle: 'priseEnCharge', libelle: 'Prise en charge', classe: 'priseEnCharge' },
   { cle: 'resolution', libelle: 'Résolution', classe: 'resolution' },
@@ -16,7 +14,8 @@ const pluriel = (nombre, mot) => `${nombre} ${mot}${nombre > 1 ? 's' : ''}`;
 
 /**
  * Graphique « Délais moyens par domaine » du Pilotage (VIGIE-24, docs/ecrans/composants.md, Charts) :
- * barres horizontales, une ligne par domaine, une colonne par délai.
+ * barres verticales groupées, une colonne par domaine, deux barres (prise en charge, résolution) sur
+ * une même échelle (modèle B choisi le 08/12).
  *
  * Le composant n'appelle pas l'API : la page (VIGIE-32) charge GET /api/pilotage/delais et lui
  * passe le résultat. Temps réel : la page recharge sur les événements de la room `pilotage`
@@ -56,10 +55,9 @@ export function DelaisParDomaine({
         <Skeleton largeur="45%" hauteur={18} />
         <div className={styles.squelettes}>
           {Object.keys(LIBELLES_DOMAINE).map((domaine) => (
-            <div key={domaine} className={styles.ligneSquelette}>
-              <Skeleton largeur="70%" hauteur={10} />
-              <Skeleton hauteur={10} />
-              <Skeleton hauteur={10} />
+            <div key={domaine} className={styles.groupeSquelette}>
+              <Skeleton largeur="18px" hauteur={64} />
+              <Skeleton largeur="18px" hauteur={140} />
             </div>
           ))}
         </div>
@@ -81,13 +79,14 @@ export function DelaisParDomaine({
     );
   }
 
-  // Longueur maximale de chaque colonne : la plus grande moyenne du délai
-  const maximum = Object.fromEntries(
-    SERIES.map(({ cle }) => [
-      cle,
-      Math.max(1, ...domaines.map((ligne) => ligne[cle].moyenneMinutes ?? 0)),
-    ]),
+  // Une seule échelle pour les deux délais (décision du 08/12, modèle B) : la plus grande moyenne.
+  // On voit ainsi d'un coup d'œil combien la résolution prend de plus que la prise en charge.
+  const maximum = Math.max(
+    1,
+    ...domaines.flatMap((ligne) => SERIES.map(({ cle }) => ligne[cle].moyenneMinutes ?? 0)),
   );
+  const duree = (minutes) =>
+    minutes === null ? '—' : formaterDureeMoyenne(minutes, minutesParJour);
 
   return (
     <section className={styles.carte} aria-labelledby="delais-par-domaine">
@@ -95,15 +94,59 @@ export function DelaisParDomaine({
         Délais moyens par domaine
       </h2>
 
-      <table className={styles.tableau}>
+      {/* Légende : un graphique à deux séries en a toujours une (la couleur ne suffit pas) */}
+      <ul className={styles.legende} aria-hidden="true">
+        {SERIES.map(({ cle, libelle, classe }) => (
+          <li key={cle}>
+            <span className={`${styles.pastille} ${styles[classe]}`} />
+            {libelle}
+          </li>
+        ))}
+      </ul>
+
+      {/* Graphique : barres verticales groupées, une colonne par domaine. Masqué aux lecteurs
+          d'écran, qui lisent le tableau ci-dessous à la place. */}
+      <div className={styles.graphique} aria-hidden="true">
+        {domaines.map((ligne) => (
+          <div key={ligne.domaine} className={styles.groupe}>
+            <div className={styles.barres}>
+              {SERIES.map(({ cle, libelle, classe }) => {
+                const { moyenneMinutes, nbTickets } = ligne[cle];
+                const hauteur = ((moyenneMinutes ?? 0) / maximum) * 100;
+                return (
+                  <div
+                    key={cle}
+                    className={styles.emplacement}
+                    title={
+                      moyenneMinutes === null
+                        ? `${libelle} : aucun ticket`
+                        : `${libelle} : ${duree(moyenneMinutes)} en moyenne sur ${pluriel(nbTickets, 'ticket')}`
+                    }
+                  >
+                    <span className={`${styles.valeur} chiffres`}>{duree(moyenneMinutes)}</span>
+                    <span
+                      className={`${styles.barre} ${styles[classe]}`}
+                      // La place de la valeur (20 px) est retirée : la plus grande barre tient sous elle
+                      style={{ height: `calc((100% - 20px) * ${hauteur / 100})` }}
+                    />
+                  </div>
+                );
+              })}
+            </div>
+            <span className={styles.domaine} title={LIBELLES_DOMAINE[ligne.domaine]}>
+              {LIBELLES_DOMAINE[ligne.domaine] ?? ligne.domaine}
+            </span>
+          </div>
+        ))}
+      </div>
+
+      <table className="visuellement-cache">
+        <caption>Délais moyens par domaine, en heures ouvrées</caption>
         <thead>
           <tr>
-            <th scope="col" className="visuellement-cache">
-              Domaine
-            </th>
-            {SERIES.map(({ cle, libelle, classe }) => (
-              <th key={cle} scope="col" className={styles.serie}>
-                <span className={`${styles.pastille} ${styles[classe]}`} aria-hidden="true" />
+            <th scope="col">Domaine</th>
+            {SERIES.map(({ cle, libelle }) => (
+              <th key={cle} scope="col">
                 {libelle}
               </th>
             ))}
@@ -112,29 +155,14 @@ export function DelaisParDomaine({
         <tbody>
           {domaines.map((ligne) => (
             <tr key={ligne.domaine}>
-              <th scope="row" className={styles.domaine}>
-                {LIBELLES_DOMAINE[ligne.domaine] ?? ligne.domaine}
-              </th>
-              {SERIES.map(({ cle, classe }) => {
+              <th scope="row">{LIBELLES_DOMAINE[ligne.domaine] ?? ligne.domaine}</th>
+              {SERIES.map(({ cle }) => {
                 const { moyenneMinutes, nbTickets } = ligne[cle];
-                const sansDonnee = moyenneMinutes === null;
-                const largeur = sansDonnee ? 0 : (moyenneMinutes / maximum[cle]) * 100;
                 return (
                   <td key={cle}>
-                    <span className={styles.mesure}>
-                      <span className={styles.piste} aria-hidden="true">
-                        <span
-                          className={`${styles.barre} ${styles[classe]}`}
-                          style={{ width: `${largeur}%` }}
-                        />
-                      </span>
-                      <span className={`${styles.valeur} chiffres`}>
-                        {sansDonnee ? '—' : formaterDureeMoyenne(moyenneMinutes, minutesParJour)}
-                      </span>
-                      <span className="visuellement-cache">
-                        {sansDonnee ? 'aucun ticket' : `sur ${pluriel(nbTickets, 'ticket')}`}
-                      </span>
-                    </span>
+                    {moyenneMinutes === null
+                      ? 'aucun ticket'
+                      : `${duree(moyenneMinutes)} sur ${pluriel(nbTickets, 'ticket')}`}
                   </td>
                 );
               })}

@@ -326,12 +326,13 @@ const JALONS_DEMO = [
 ];
 
 // Le menu et la modale ont besoin d'un état pour être manipulés sur la page
-// Délais moyens par domaine (VIGIE-24) : réponse de GET /api/pilotage/delais, en minutes
+// Délais moyens par domaine (VIGIE-24) : réponse de GET /api/pilotage/delais, en minutes ouvrées
+// (ordres de grandeur du seed de démonstration ; journée ouvrée de 540 min)
 const DELAIS_DEMO = [
-  { domaine: 'RESEAU', pec: [24, 16], res: [400, 12] },
-  { domaine: 'INFRASTRUCTURE', pec: [41, 9], res: [1630, 7] },
-  { domaine: 'APPLICATIF', pec: [18, 11], res: [305, 10] },
-  { domaine: 'BASE_DE_DONNEES', pec: [65, 3], res: [null, 0] },
+  { domaine: 'RESEAU', pec: [602, 59], res: [1475, 51] },
+  { domaine: 'INFRASTRUCTURE', pec: [523, 114], res: [1364, 96] },
+  { domaine: 'APPLICATIF', pec: [473, 118], res: [1235, 101] },
+  { domaine: 'BASE_DE_DONNEES', pec: [95, 3], res: [null, 0] },
   { domaine: 'A_QUALIFIER', pec: [null, 0], res: [null, 0] },
 ].map(({ domaine, pec, res }) => ({
   domaine,
@@ -845,7 +846,7 @@ export function Styleguide() {
 
       <Bloc
         titre="Délais moyens par domaine"
-        note="Pilotage (VIGIE-24) · une échelle par délai · --color-chart-1 et -2 · légende textuelle"
+        note="Pilotage (VIGIE-24) · barres verticales groupées, une échelle commune · --color-chart-1 et -2 · légende"
       >
         <DemoDelais />
       </Bloc>
