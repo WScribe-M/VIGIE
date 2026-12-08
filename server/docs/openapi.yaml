@@ -418,7 +418,7 @@ paths:
             enum: [creation, echeance, priorite, statut]
             default: creation
           description: >-
-            `echeance` (échéance SLA), `priorite` (priorité finale, puis échéance), `statut`
+            `echeance` (échéance SLA ; les tickets en délai d’abord, puis ceux en attente du demandeur, puis les clos, quel que soit le sens), `priorite` (priorité finale, puis échéance), `statut`
             (ordre alphabétique des libellés), `creation` (date de création).
         - in: query
           name: ordre
@@ -449,17 +449,7 @@ paths:
             application/json:
               schema:
                 type: object
-                required:
-                  [
-                    tickets,
-                    total,
-                    page,
-                    parPage,
-                    totalPages,
-                    compteurs,
-                    totalTousStatuts,
-                    minutesParJour,
-                  ]
+                required: [tickets, total, page, parPage, totalPages, minutesParJour]
                 properties:
                   tickets:
                     type: array
@@ -874,6 +864,115 @@ paths:
                 $ref: '#/components/schemas/Erreur'
               example:
                 message: 'Le ticket a été modifié entre-temps : rechargez-le'
+
+  /tickets/{id}/principaux:
+    get:
+      tags: [Tickets]
+      summary: Tickets proposés comme principal d'un doublon (GESTIONNAIRE, ADMIN)
+      description: >-
+        Fenêtre « Marquer comme doublon » (VIGIE-16). Tickets **ouverts**, autres que celui-ci, 5 au
+        plus. Sans `q` : ceux dont le titre ressemble à celui du ticket (recherche textuelle de
+        VIGIE-15, sans la restriction d'affichage du cadrage 9.3). Avec `q` : un numéro
+        (« VIG-0024 », « 24 ») ou des mots du titre.
+      parameters:
+        - $ref: '#/components/parameters/IdTicket'
+        - name: q
+          in: query
+          required: false
+          schema:
+            type: string
+            maxLength: 120
+      responses:
+        '200':
+          description: Tickets proposés, les plus proches d'abord.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    _id:
+                      type: string
+                    reference:
+                      type: string
+                      example: VIG-0024
+                    titre:
+                      type: string
+                    statut:
+                      $ref: '#/components/schemas/Statut'
+                    technicien:
+                      $ref: '#/components/schemas/Personne'
+                    concernes:
+                      type: integer
+                      description: Le demandeur et les suiveurs.
+        '400':
+          description: Recherche invalide.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erreur'
+        '401':
+          $ref: '#/components/responses/NonAuthentifie'
+        '403':
+          $ref: '#/components/responses/Interdit'
+        '404':
+          $ref: '#/components/responses/Introuvable'
+
+  /tickets/{id}/doublon:
+    post:
+      tags: [Tickets]
+      summary: Marquer un ticket comme doublon d'un autre (GESTIONNAIRE, ADMIN)
+      description: >-
+        Le ticket passe `ABANDONNE` (motif « rattaché à VIG-0024 (doublon) », `dateCloture`
+        remplie) avec un lien `doublonDe` vers le ticket principal. Son demandeur et ses suiveurs
+        deviennent suiveurs du principal et reçoivent une notification `TICKET_RATTACHE`. Tracé
+        dans les deux historiques (statut sur le doublon, entrée `doublon` sur le principal, qui
+        compte dans les doublons évités). Émet `ticket:modifie` pour les deux tickets. Le ticket
+        et le principal doivent être ouverts.
+      parameters:
+        - $ref: '#/components/parameters/IdTicket'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [principalId]
+              properties:
+                principalId:
+                  type: string
+                  description: Identifiant du ticket principal.
+      responses:
+        '200':
+          description: Ticket rattaché (le doublon, désormais abandonné).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Ticket'
+        '400':
+          description: Principal absent, invalide, introuvable, ou identique au ticket.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erreur'
+              example:
+                message: Un ticket ne peut pas être le doublon de lui-même
+        '401':
+          $ref: '#/components/responses/NonAuthentifie'
+        '403':
+          $ref: '#/components/responses/Interdit'
+        '404':
+          $ref: '#/components/responses/Introuvable'
+        '409':
+          description: >-
+            Ticket déjà clos, principal clos, ou ticket modifié entre la lecture et l'écriture.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erreur'
+              example:
+                message: 'Le ticket principal est clos : choisissez un ticket ouvert'
 
   /tickets/{id}/reouverture:
     post:
@@ -1314,9 +1413,10 @@ components:
       type: string
       description: >-
         Ce qui a changé (statut, assignation, priorité, domaine), ou « concerne » quand un client
-        se déclare concerné (VIGIE-15). Pour un CLIENT, auteur et nouvelleValeur des entrées
+        se déclare concerné (VIGIE-15), ou « doublon » sur le ticket principal quand le support y
+        rattache un doublon (VIGIE-16 ; nouvelleValeur = sa référence, VIG-0026). Pour un CLIENT, auteur et nouvelleValeur des entrées
         « concerne » des autres personnes sont null.
-      enum: [statut, technicien, priorite, domaine, concerne]
+      enum: [statut, technicien, priorite, domaine, concerne, doublon]
 
     EntreeHistorique:
       type: object
@@ -1352,6 +1452,7 @@ components:
       enum:
         [
           NOUVEAU_TICKET,
+          TICKET_RATTACHE,
           TICKET_MIS_A_JOUR,
           CHANGEMENT_STATUT,
           NOUVEAU_COMMENTAIRE,
@@ -1588,6 +1689,29 @@ components:
               type: integer
               minimum: 0
               description: Nombre de contestations et de réouvertures (VIGIE-30).
+            doublonDe:
+              type: object
+              nullable: true
+              description: Ticket principal, si ce ticket a été marqué comme doublon (VIGIE-16).
+              properties:
+                _id:
+                  type: string
+                reference:
+                  type: string
+                  example: VIG-0024
+            doublons:
+              type: array
+              description: >-
+                Doublons rattachés à ce ticket (VIGIE-16). Renvoyé seulement au GESTIONNAIRE et à
+                l'ADMIN.
+              items:
+                type: object
+                properties:
+                  _id:
+                    type: string
+                  reference:
+                    type: string
+                    example: VIG-0026
             resolution:
               type: object
               nullable: true
