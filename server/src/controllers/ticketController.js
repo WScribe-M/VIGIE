@@ -2,12 +2,14 @@ import { chercherSimilaires, rejoindreTicket } from '../services/doublonService.
 import { trouverPieceJointe } from '../services/telechargementPieceJointeService.js';
 import {
   changerStatut,
+  chercherPrincipaux,
   corrigerDomaine,
   creerTicket,
   estimerTicket,
   lireTicket,
   listerTickets,
   maFile,
+  marquerDoublon,
   prendreEnCharge,
   requalifierPriorite,
   rouvrirTicket,
@@ -133,4 +135,12 @@ export async function telechargerPieceJointe(req, res) {
       res.status(404).json({ message: 'Téléchargement impossible' });
     }
   });
+}
+
+export async function principauxPossibles(req, res) {
+  res.json(await chercherPrincipaux(req.params.id, req.query.q));
+}
+
+export async function rattacher(req, res) {
+  res.json(await marquerDoublon(req.params.id, req.body, req.utilisateur));
 }

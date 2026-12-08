@@ -19,6 +19,7 @@ import { Avatar } from '../composants/Avatar.jsx';
 import { Button, IconButton } from '../composants/Button.jsx';
 import { Select, TextArea, TextField } from '../composants/Champs.jsx';
 import { ChoiceGroup } from '../composants/ChoiceCard.jsx';
+import { CarteContestation, EncartRouvert } from '../composants/Contestation.jsx';
 import { DelayEstimate } from '../composants/DelayEstimate.jsx';
 import { DuplicatePanel } from '../composants/DuplicatePanel.jsx';
 import { FileDrop } from '../composants/FileDrop.jsx';
@@ -26,7 +27,9 @@ import { EmptyState, ErrorState, Skeleton } from '../composants/Etats.jsx';
 import { HistoriqueTicket } from '../composants/HistoriqueTicket.jsx';
 import { MenuStatut } from '../composants/MenuStatut.jsx';
 import { Modal } from '../composants/Modal.jsx';
+import { Pagination } from '../composants/Pagination.jsx';
 import { PriorityBadge } from '../composants/PriorityBadge.jsx';
+import { PuceFiltre } from '../composants/PuceFiltre.jsx';
 import { ProgressTracker } from '../composants/ProgressTracker.jsx';
 import { Sidebar } from '../composants/Sidebar.jsx';
 import { SlaBadge } from '../composants/SlaBadge.jsx';
@@ -282,6 +285,15 @@ function Bloc({ titre, note, children }) {
   );
 }
 
+// Contestation (VIGIE-30) : ticket terminé, contestable encore 15 jours
+const CONTESTATION_DEMO = {
+  contestation: { possible: true, jusquau: '2026-11-29T09:30:00Z' },
+  resolution: {
+    solution: 'Boîte aux lettres réindexée, envoi rétabli.',
+    auteur: { prenom: 'Karim', nom: 'Benali' },
+  },
+};
+
 const OPTIONS_IMPACT = Object.keys(LIBELLES_IMPACT).map((valeur) => ({
   valeur,
   titre: LIBELLES_IMPACT[valeur],
@@ -420,6 +432,40 @@ function DemoOnglets() {
       <Tabs libelle="Fiche ticket" onglets={ONGLETS_FICHE} valeur={fiche} onChange={setFiche}>
         <p className="text-body-sm texte-secondaire">Sans icône : fiche ticket</p>
       </Tabs>
+    </div>
+  );
+}
+
+function DemoFiltres() {
+  const [priorite, setPriorite] = useState(['HAUTE', 'CRITIQUE']);
+  const [domaine, setDomaine] = useState([]);
+  const [page, setPage] = useState(2);
+  return (
+    <div className={styles.colonneDemo}>
+      <div className={styles.rangeeDemo}>
+        <PuceFiltre
+          libelle="Priorité"
+          valeurs={priorite}
+          onChange={setPriorite}
+          options={Object.entries(LIBELLES_PRIORITE).map(([valeur, libelle]) => ({
+            valeur,
+            libelle,
+          }))}
+        />
+        <PuceFiltre
+          libelle="Domaine"
+          valeurs={domaine}
+          onChange={setDomaine}
+          options={[{ valeur: 'RESEAU', libelle: 'Réseau' }]}
+        />
+      </div>
+      <Pagination
+        page={page}
+        parPage={10}
+        total={45}
+        onChange={setPage}
+        onChangeParPage={() => {}}
+      />
     </div>
   );
 }
@@ -627,6 +673,10 @@ export function Styleguide() {
         <DemoOnglets />
       </Bloc>
 
+      <Bloc titre="Filtres et pagination" note="Puce active : bordure Pétrole · pied de tableau">
+        <DemoFiltres />
+      </Bloc>
+
       <Bloc titre="Champs" note="Libellé au-dessus · 40 px (44 dans les formulaires de création)">
         <div className={styles.colonneDemo}>
           <TextField
@@ -667,6 +717,18 @@ export function Styleguide() {
           jalons={JALONS_DEMO}
           message="Le support attend votre réponse. Le délai reprendra dès que vous aurez répondu."
         />
+      </Bloc>
+
+      <Bloc
+        titre="Contestation"
+        note="Demandeur seul · 15 jours après la clôture · motif de 10 caractères minimum"
+      >
+        <CarteContestation ticket={CONTESTATION_DEMO} onRouvrir={async () => false} />
+        <CarteContestation
+          ticket={{ ...CONTESTATION_DEMO, contestation: { possible: false } }}
+          onRouvrir={async () => false}
+        />
+        <EncartRouvert technicien={{ prenom: 'Karim', nom: 'Benali' }} />
       </Bloc>
 
       <Bloc

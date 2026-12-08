@@ -11,6 +11,8 @@ import {
   modifierDomaine,
   modifierStatut,
   prendre,
+  principauxPossibles,
+  rattacher,
   rejoindre,
   requalifier,
   rouvrir,
@@ -56,7 +58,15 @@ ticketRoutes.patch('/:id/domaine', autoriser('GESTIONNAIRE', 'ADMIN'), modifierD
 ticketRoutes.post('/:id/prise-en-charge', autoriser('GESTIONNAIRE', 'ADMIN'), prendre);
 ticketRoutes.patch('/:id/statut', autoriser('GESTIONNAIRE', 'ADMIN'), modifierStatut);
 
-// Requalification (VIGIE-5) : réservée au support.
+// Réouverture d'un ticket terminé (VIGIE-30) : contestation par le demandeur dans les 15 jours, ou
+// réouverture par le support. Le service vérifie le demandeur et le délai ; le LECTEUR est bloqué
+// en écriture par ROUTES_PROTEGEES (app.js)
+// Doublon marqué par le support (VIGIE-16) : tickets ouverts proposés comme principal, puis
+// rattachement. Le support seul : le client, lui, se déclare concerné à la saisie (VIGIE-15)
+ticketRoutes.get('/:id/principaux', autoriser('GESTIONNAIRE', 'ADMIN'), principauxPossibles);
+ticketRoutes.post('/:id/doublon', autoriser('GESTIONNAIRE', 'ADMIN'), rattacher);
+
+// Requalification de la priorité (VIGIE-5) : le support seul, jamais le demandeur
 ticketRoutes.patch('/:id/priorite', autoriser('GESTIONNAIRE', 'ADMIN'), requalifier);
 
 // Contestation du demandeur et réouverture par le support (VIGIE-30).

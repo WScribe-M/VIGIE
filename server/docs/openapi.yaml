@@ -394,20 +394,116 @@ paths:
           $ref: '#/components/responses/Interdit'
     get:
       tags: [Tickets]
-      summary: Tickets visibles, les plus récents d'abord
+      summary: Liste des tickets visibles (tri, recherche, filtres, pagination)
       description: >-
         Un `CLIENT` reçoit les tickets dont il est demandeur, suiveur ou en copie (« Mes
-        demandes ») ; les autres rôles reçoivent tous les tickets. Liste minimale de VIGIE-3 : les
-        50 plus récents, sans filtre ni pagination (VIGIE-6).
+        demandes ») ; les autres rôles reçoivent tous les tickets. La visibilité s'applique toujours,
+        quels que soient les filtres. Filtres combinés par « et » ; plusieurs valeurs d'un même
+        filtre se séparent par une virgule (`priorite=HAUTE,CRITIQUE`) et s'additionnent par « ou ».
+        La recherche `q` accepte un numéro (« VIG-0042 », « vig42 », « 42 »), un morceau du titre ou
+        un morceau du nom du service. Par défaut : les plus récents d'abord, 10 par page.
+      parameters:
+        - in: query
+          name: q
+          schema:
+            type: string
+            maxLength: 100
+          description: Recherche par numéro, titre ou nom de service.
+        - in: query
+          name: statut
+          schema:
+            type: string
+          description: Un ou plusieurs statuts, séparés par une virgule (`NOUVEAU`, `EN_COURS`, `EN_ATTENTE_DEMANDEUR`, `TERMINE`, `ABANDONNE`).
+        - in: query
+          name: priorite
+          schema:
+            type: string
+          description: Une ou plusieurs priorités finales, séparées par une virgule (`BASSE`, `MOYENNE`, `HAUTE`, `CRITIQUE`).
+        - in: query
+          name: domaine
+          schema:
+            type: string
+          description: Un ou plusieurs domaines, séparés par une virgule (`RESEAU`, `INFRASTRUCTURE`, `APPLICATIF`, `BASE_DE_DONNEES`, `A_QUALIFIER`).
+        - in: query
+          name: technicien
+          schema:
+            type: string
+          description: Un ou plusieurs identifiants de technicien, séparés par une virgule.
+        - in: query
+          name: service
+          schema:
+            type: string
+          description: Un ou plusieurs identifiants de service, séparés par une virgule.
+        - in: query
+          name: tri
+          schema:
+            type: string
+            enum: [creation, echeance, priorite, statut]
+            default: creation
+          description: >-
+            `echeance` (échéance SLA ; les tickets en délai d’abord, puis ceux en attente du demandeur, puis les clos, quel que soit le sens), `priorite` (priorité finale, puis échéance), `statut`
+            (ordre alphabétique des libellés), `creation` (date de création).
+        - in: query
+          name: ordre
+          schema:
+            type: string
+            enum: [asc, desc]
+          description: >-
+            Sens du tri. Par défaut : `asc` pour l'échéance et le statut, `desc` pour la priorité
+            (la plus haute d'abord) et la création (la plus récente d'abord).
+        - in: query
+          name: page
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - in: query
+          name: parPage
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 10
+          description: Taille de page ; au-delà de 50, ramenée à 50.
       responses:
         '200':
-          description: Tickets visibles.
+          description: Une page de tickets visibles, avec le total correspondant aux filtres.
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/TicketResume'
+                type: object
+                required: [tickets, total, page, parPage, totalPages, minutesParJour]
+                properties:
+                  tickets:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/TicketResume'
+                  total:
+                    type: integer
+                    description: Nombre de tickets visibles qui correspondent aux filtres, toutes pages confondues.
+                    example: 45
+                  page:
+                    type: integer
+                    example: 1
+                  parPage:
+                    type: integer
+                    example: 10
+                  totalPages:
+                    type: integer
+                    description: Au moins 1, même sans résultat.
+                    example: 5
+                  minutesParJour:
+                    type: integer
+                    description: Longueur d'une journée ouvrée, pour afficher « reste 1 j ».
+                    example: 540
+        '400':
+          description: Filtre, tri, ordre ou pagination invalide.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erreur'
+              example:
+                message: Priorité invalide
         '401':
           $ref: '#/components/responses/NonAuthentifie'
 
@@ -558,10 +654,11 @@ paths:
   /tickets/gestionnaires:
     get:
       tags: [Tickets]
-      summary: Gestionnaires actifs, pour l'attribution (GESTIONNAIRE, ADMIN)
+      summary: Gestionnaires actifs, pour l'attribution et le filtre Technicien (GESTIONNAIRE, ADMIN, LECTEUR)
       description: >-
         Liste proposée dans « Technicien responsable » sur la fiche (VIGIE-29), triée par nom puis
-        prénom. Seuls les comptes `GESTIONNAIRE` actifs peuvent recevoir un ticket.
+        prénom. Seuls les comptes `GESTIONNAIRE` actifs peuvent recevoir un ticket. Le `LECTEUR` la lit aussi,
+        pour le filtre « Technicien » de la liste des tickets (VIGIE-6).
       responses:
         '200':
           description: Gestionnaires actifs.
@@ -733,9 +830,9 @@ paths:
         Transitions du cadrage (3.1) : `NOUVEAU` → `ABANDONNE` ; `EN_COURS` →
         `EN_ATTENTE_DEMANDEUR`, `TERMINE`, `ABANDONNE` ; `EN_ATTENTE_DEMANDEUR` → `EN_COURS`,
         `TERMINE`, `ABANDONNE`. Aucun retour vers `NOUVEAU`, `ABANDONNE` est définitif.
-        `NOUVEAU` → `EN_COURS` passe par la prise en charge, `TERMINE` → `EN_COURS` par la
-        contestation (VIGIE-30). Abandon : `motif` obligatoire. Terminé : `cause` et `solution`
-        obligatoires (500 caractères au plus, cadrage 9.9). Met à jour `dateStatut`, remplit
+        `NOUVEAU` → `EN_COURS` passe par la prise en charge, `TERMINE` → `EN_COURS` par
+        `POST /tickets/{id}/reouverture` (VIGIE-30). Abandon : `motif` obligatoire. Terminé : `cause`
+        et `solution` obligatoires (500 caractères au plus, cadrage 9.9). Met à jour `dateStatut`, remplit
         `dateCloture` à la clôture, ajoute une entrée d'historique et émet `ticket:modifie`.
       parameters:
         - $ref: '#/components/parameters/IdTicket'
@@ -791,6 +888,182 @@ paths:
               example:
                 message: 'Le ticket a été modifié entre-temps : rechargez-le'
 
+  /tickets/{id}/principaux:
+    get:
+      tags: [Tickets]
+      summary: Tickets proposés comme principal d'un doublon (GESTIONNAIRE, ADMIN)
+      description: >-
+        Fenêtre « Marquer comme doublon » (VIGIE-16). Tickets **ouverts**, autres que celui-ci, 5 au
+        plus. Sans `q` : ceux dont le titre ressemble à celui du ticket (recherche textuelle de
+        VIGIE-15, sans la restriction d'affichage du cadrage 9.3). Avec `q` : un numéro
+        (« VIG-0024 », « 24 ») ou des mots du titre.
+      parameters:
+        - $ref: '#/components/parameters/IdTicket'
+        - name: q
+          in: query
+          required: false
+          schema:
+            type: string
+            maxLength: 120
+      responses:
+        '200':
+          description: Tickets proposés, les plus proches d'abord.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    _id:
+                      type: string
+                    reference:
+                      type: string
+                      example: VIG-0024
+                    titre:
+                      type: string
+                    statut:
+                      $ref: '#/components/schemas/Statut'
+                    technicien:
+                      $ref: '#/components/schemas/Personne'
+                    concernes:
+                      type: integer
+                      description: Le demandeur et les suiveurs.
+        '400':
+          description: Recherche invalide.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erreur'
+        '401':
+          $ref: '#/components/responses/NonAuthentifie'
+        '403':
+          $ref: '#/components/responses/Interdit'
+        '404':
+          $ref: '#/components/responses/Introuvable'
+
+  /tickets/{id}/doublon:
+    post:
+      tags: [Tickets]
+      summary: Marquer un ticket comme doublon d'un autre (GESTIONNAIRE, ADMIN)
+      description: >-
+        Le ticket passe `ABANDONNE` (motif « rattaché à VIG-0024 (doublon) », `dateCloture`
+        remplie) avec un lien `doublonDe` vers le ticket principal. Son demandeur et ses suiveurs
+        deviennent suiveurs du principal et reçoivent une notification `TICKET_RATTACHE`. Tracé
+        dans les deux historiques (statut sur le doublon, entrée `doublon` sur le principal, qui
+        compte dans les doublons évités). Émet `ticket:modifie` pour les deux tickets. Le ticket
+        et le principal doivent être ouverts.
+      parameters:
+        - $ref: '#/components/parameters/IdTicket'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [principalId]
+              properties:
+                principalId:
+                  type: string
+                  description: Identifiant du ticket principal.
+      responses:
+        '200':
+          description: Ticket rattaché (le doublon, désormais abandonné).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Ticket'
+        '400':
+          description: Principal absent, invalide, introuvable, ou identique au ticket.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erreur'
+              example:
+                message: Un ticket ne peut pas être le doublon de lui-même
+        '401':
+          $ref: '#/components/responses/NonAuthentifie'
+        '403':
+          $ref: '#/components/responses/Interdit'
+        '404':
+          $ref: '#/components/responses/Introuvable'
+        '409':
+          description: >-
+            Ticket déjà clos, principal clos, ou ticket modifié entre la lecture et l'écriture.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erreur'
+              example:
+                message: 'Le ticket principal est clos : choisissez un ticket ouvert'
+
+  /tickets/{id}/reouverture:
+    post:
+      tags: [Tickets]
+      summary: Contester ou rouvrir un ticket terminé (CLIENT demandeur, GESTIONNAIRE, ADMIN)
+      description: >-
+        Contestation par le **demandeur** (un suiveur ne peut pas contester) pendant **15 jours**
+        après la dernière clôture (`dateCloture`), ou réouverture par le support à tout moment. Le
+        ticket repasse `EN_COURS` chez le même technicien, qui est notifié (`TICKET_CONTESTE` pour
+        une contestation, `CHANGEMENT_STATUT` pour une réouverture par un collègue). `dateCloture`
+        revient à `null`, `nbReouvertures` augmente de 1, l'échéance SLA repart de la réouverture
+        avec le délai complet de la priorité et l'alerte SLA repart de zéro. Motif obligatoire, de 10
+        à 500 caractères, tracé dans l'historique (Terminé → En cours) ; le motif d'une contestation
+        est aussi ajouté aux commentaires. Émet `ticket:modifie`. Impossible sur un ticket
+        `ABANDONNE`, définitif.
+      parameters:
+        - $ref: '#/components/parameters/IdTicket'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [motif]
+              properties:
+                motif:
+                  type: string
+                  minLength: 10
+                  maxLength: 500
+                  description: Ce qui ne fonctionne toujours pas, ou la raison de la réouverture.
+                  example: L'envoi échoue toujours vers l'extérieur.
+      responses:
+        '200':
+          description: Ticket rouvert, avec sa nouvelle échéance.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Ticket'
+        '400':
+          description: Motif absent, trop court ou trop long.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erreur'
+              example:
+                message: Indiquez ce qui ne fonctionne toujours pas (10 caractères minimum).
+        '401':
+          $ref: '#/components/responses/NonAuthentifie'
+        '403':
+          description: >-
+            LECTEUR, client qui n'est pas le demandeur, ou délai de contestation de 15 jours dépassé.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erreur'
+              example:
+                message: 'Le délai de contestation de 15 jours est dépassé : créez un nouveau ticket'
+        '404':
+          $ref: '#/components/responses/Introuvable'
+        '409':
+          description: >-
+            Ticket pas terminé (en cours, abandonné…), ou déjà rouvert entre la lecture et l'écriture.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erreur'
+              example:
+                message: Seul un ticket terminé peut être rouvert
   /tickets/{id}/priorite:
     patch:
       tags: [Tickets]
@@ -1193,9 +1466,10 @@ components:
       type: string
       description: >-
         Ce qui a changé (statut, assignation, priorité, domaine), ou « concerne » quand un client
-        se déclare concerné (VIGIE-15). Pour un CLIENT, auteur et nouvelleValeur des entrées
+        se déclare concerné (VIGIE-15), ou « doublon » sur le ticket principal quand le support y
+        rattache un doublon (VIGIE-16 ; nouvelleValeur = sa référence, VIG-0026). Pour un CLIENT, auteur et nouvelleValeur des entrées
         « concerne » des autres personnes sont null.
-      enum: [statut, technicien, priorite, domaine, concerne]
+      enum: [statut, technicien, priorite, domaine, concerne, doublon]
 
     EntreeHistorique:
       type: object
@@ -1231,6 +1505,7 @@ components:
       enum:
         [
           NOUVEAU_TICKET,
+          TICKET_RATTACHE,
           TICKET_MIS_A_JOUR,
           CHANGEMENT_STATUT,
           NOUVEAU_COMMENTAIRE,
@@ -1248,6 +1523,13 @@ components:
           type: string
         type:
           $ref: '#/components/schemas/TypeNotification'
+        niveau:
+          type: string
+          enum: [ORANGE, ROUGE]
+          description: >-
+            Alerte SLA seulement (VIGIE-20) : `ORANGE` quand 75 % du délai est écoulé, `ROUGE` quand
+            l'échéance est dépassée. Envoyée au technicien du ticket, ou à tous les gestionnaires
+            actifs s'il n'est pas assigné.
         lu:
           type: boolean
         date:
@@ -1271,6 +1553,16 @@ components:
               properties:
                 nom:
                   type: string
+            sla:
+              $ref: '#/components/schemas/NiveauSla'
+              description: >-
+                Alertes SLA seulement : niveau et temps restant (ou de retard) au moment de la
+                lecture, comme le badge de délai. Null si le ticket est clos ou suspendu depuis.
+        minutesParJour:
+          type: integer
+          description: >-
+            Alertes SLA seulement, longueur d'une journée ouvrée pour afficher « reste 1 j ».
+          example: 540
 
     CompteurNonLues:
       type: object
@@ -1384,6 +1676,24 @@ components:
           type: string
           format: date-time
           description: Date d'ouverture.
+        domaine:
+          $ref: '#/components/schemas/Domaine'
+          description: Absent pour un `CLIENT`.
+        updatedAt:
+          type: string
+          format: date-time
+          description: Dernière mise à jour. Absente pour un `CLIENT`.
+        demandeur:
+          $ref: '#/components/schemas/Personne'
+          description: Absent pour un `CLIENT`.
+        technicien:
+          allOf:
+            - $ref: '#/components/schemas/Personne'
+          nullable: true
+          description: Null si le ticket n'est pas assigné. Absent pour un `CLIENT`.
+        sla:
+          $ref: '#/components/schemas/NiveauSla'
+          description: Null pour un ticket clos. Absent pour un `CLIENT`.
 
     Commentaire:
       type: object
@@ -1443,7 +1753,35 @@ components:
               type: string
               format: date-time
               nullable: true
-              description: Passage à `TERMINE` ou `ABANDONNE`.
+              description: >-
+                Passage à `TERMINE` ou `ABANDONNE` ; remise à `null` à la réouverture (VIGIE-30).
+            nbReouvertures:
+              type: integer
+              minimum: 0
+              description: Nombre de contestations et de réouvertures (VIGIE-30).
+            doublonDe:
+              type: object
+              nullable: true
+              description: Ticket principal, si ce ticket a été marqué comme doublon (VIGIE-16).
+              properties:
+                _id:
+                  type: string
+                reference:
+                  type: string
+                  example: VIG-0024
+            doublons:
+              type: array
+              description: >-
+                Doublons rattachés à ce ticket (VIGIE-16). Renvoyé seulement au GESTIONNAIRE et à
+                l'ADMIN.
+              items:
+                type: object
+                properties:
+                  _id:
+                    type: string
+                  reference:
+                    type: string
+                    example: VIG-0026
             resolution:
               type: object
               nullable: true
@@ -1483,3 +1821,14 @@ components:
                 GESTIONNAIRE et à l'ADMIN.
               items:
                 $ref: '#/components/schemas/Statut'
+            contestation:
+              type: object
+              description: >-
+                Ticket `TERMINE` seulement (VIGIE-30). `possible` : le bouton « Contester » est
+                proposé (demandeur, dans les 15 jours) ; `jusquau` : fin du délai de contestation.
+              properties:
+                possible:
+                  type: boolean
+                jusquau:
+                  type: string
+                  format: date-time

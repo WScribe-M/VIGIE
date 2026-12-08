@@ -5,21 +5,25 @@ import {
   CircleAlert,
   Clock,
   Flag,
+  GitMerge,
   History,
   Layers,
+  RotateCcw,
   Ticket,
   User,
   UserRound,
 } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
-import { useNavigate, useParams } from 'react-router';
+import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { appelerApi } from '../api.js';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { MENU_PAR_ROLE } from '../auth/roles.js';
 import { Avatar } from '../composants/Avatar.jsx';
 import { Button } from '../composants/Button.jsx';
 import { Select, TextArea } from '../composants/Champs.jsx';
+import { CarteContestation, EncartRouvert } from '../composants/Contestation.jsx';
 import { EmptyState, ErrorState, Skeleton } from '../composants/Etats.jsx';
+import { FenetreDoublon } from '../composants/FenetreDoublon.jsx';
 import { HistoriqueTicket } from '../composants/HistoriqueTicket.jsx';
 import { MenuStatut } from '../composants/MenuStatut.jsx';
 import { Modal } from '../composants/Modal.jsx';
@@ -130,6 +134,11 @@ function suiviDuTicket(ticket) {
 // Barre d'actions du support (fiche 06) : prise en charge et changement de statut
 function ActionsSupport({ ticket, utilisateur, onAction, enCours }) {
   const prisParMoi = ticket.technicien?._id === utilisateur.id;
+  // Ticket abandonné qu'on n'a pas pris : aucune action, donc pas de barre (sinon une carte blanche
+  // vide s'affiche sous le titre). Un ticket terminé garde « Rouvrir le ticket » (VIGIE-30), pour
+  // tout le support et pas seulement son technicien.
+  const aucuneAction = ticket.statut === 'ABANDONNE' && !prisParMoi;
+  if (aucuneAction) return null;
   return (
     <div className={styles.actions}>
       {ticket.statut === 'NOUVEAU' ? (
@@ -155,6 +164,17 @@ function ActionsSupport({ ticket, utilisateur, onAction, enCours }) {
           onChoisir={(statut) => onAction('statut', statut)}
         />
       )}
+      {/* Réouverture par le support (VIGIE-30) : à tout moment, avec un motif */}
+      {ticket.statut === 'TERMINE' && (
+        <Button
+          variante="secondaire"
+          icone={RotateCcw}
+          disabled={Boolean(enCours)}
+          onClick={() => onAction('reouverture')}
+        >
+          Rouvrir le ticket
+        </Button>
+      )}
       {!STATUTS_CLOS.includes(ticket.statut) && (
         <Button
           variante="secondaire"
@@ -163,6 +183,17 @@ function ActionsSupport({ ticket, utilisateur, onAction, enCours }) {
           onClick={() => onAction('priorite')}
         >
           Requalifier la priorité
+        </Button>
+      )}
+      {/* VIGIE-16 : rattacher ce ticket à un autre, tant qu'il est ouvert */}
+      {!STATUTS_CLOS.includes(ticket.statut) && (
+        <Button
+          variante="secondaire"
+          icone={GitMerge}
+          disabled={Boolean(enCours)}
+          onClick={() => onAction('doublon')}
+        >
+          Marquer comme doublon
         </Button>
       )}
     </div>
@@ -177,7 +208,9 @@ export function FicheTicket() {
   const [erreur, setErreur] = useState(null); // 'introuvable' | 'reseau'
   const [erreurAction, setErreurAction] = useState(null);
   const [enCours, setEnCours] = useState(null); // action en cours : 'prise' | 'statut' | 'priorite'
-  const [modale, setModale] = useState(null); // 'TERMINE' | 'ABANDONNE' | 'PRIORITE'
+  const [modale, setModale] = useState(null); // 'TERMINE' | 'ABANDONNE' | 'PRIORITE' | 'REOUVERTURE'
+  // VIGIE-30 : le demandeur vient de contester, on lui confirme la réouverture (parcours 3)
+  const [contesteParMoi, setContesteParMoi] = useState(false);
   const [saisie, setSaisie] = useState({ cause: '', solution: '', motif: '', priorite: '' });
   const [erreursSaisie, setErreursSaisie] = useState({});
   // VIGIE-29 : commentaire en cours de saisie, et attribution à un technicien
@@ -187,8 +220,13 @@ export function FicheTicket() {
   const [technicienChoisi, setTechnicienChoisi] = useState('');
 
   const support = ROLES_SUPPORT.includes(utilisateur.role);
-  // Retour vers l'accueil du rôle : « Mes demandes » pour un client, « À traiter » pour le support
+  // Retour vers la liste d'où l'on vient (« Tous les tickets » avec ses filtres), sinon vers
+  // l'accueil du rôle : « Mes demandes » pour un client, « À traiter » pour le support
+  const location = useLocation();
   const accueil = MENU_PAR_ROLE[utilisateur.role]?.[0];
+  const retour = location.state?.retour?.chemin?.startsWith('/')
+    ? location.state.retour
+    : accueil && { chemin: accueil.chemin, libelle: accueil.libelle };
 
   // Gestionnaires proposés pour l'attribution : tout le support peut attribuer (le responsable DSI
   // a le rôle GESTIONNAIRE, cadrage §2)
@@ -275,6 +313,14 @@ export function FicheTicket() {
   function surAction(type, statut) {
     if (type === 'prise') {
       executer('prise', `/tickets/${id}/prise-en-charge`, { methode: 'POST' });
+    } else if (type === 'doublon') {
+      setErreurAction(null);
+      setModale('DOUBLON');
+    } else if (type === 'reouverture') {
+      setSaisie({ cause: '', solution: '', motif: '', priorite: '' });
+      setErreursSaisie({});
+      setErreurAction(null);
+      setModale('REOUVERTURE');
     } else if (type === 'priorite') {
       // La liste part de la priorité actuelle, comme sur la capture
       setSaisie({ cause: '', solution: '', motif: '', priorite: ticket.prioriteFinale });
@@ -325,6 +371,38 @@ export function FicheTicket() {
     if (reussi) setModale(null);
   }
 
+  // Contestation (demandeur) et réouverture (support) : même route, le serveur vérifie qui peut
+  // rouvrir et jusqu'à quand (VIGIE-30)
+  function rouvrir(motif) {
+    return executer('reouverture', `/tickets/${id}/reouverture`, {
+      methode: 'POST',
+      corps: { motif },
+    });
+  }
+
+  async function contester(motif) {
+    const reussi = await rouvrir(motif);
+    if (reussi) setContesteParMoi(true);
+    return reussi;
+  }
+
+  async function confirmerReouverture() {
+    if (saisie.motif.trim().length < MOTIF_MIN) {
+      setErreursSaisie({ motif: `Indiquez un motif (${MOTIF_MIN} caractères minimum).` });
+      return;
+    }
+    if (await rouvrir(saisie.motif.trim())) setModale(null);
+  }
+
+  // VIGIE-16 : le ticket est abandonné et rattaché au principal choisi ; la fiche se recharge
+  async function rattacher(principal) {
+    const reussi = await executer('doublon', `/tickets/${id}/doublon`, {
+      methode: 'POST',
+      corps: { principalId: principal._id },
+    });
+    if (reussi) setModale(null);
+  }
+
   const modifierSaisie = (champ) => (event) => {
     setSaisie({ ...saisie, [champ]: event.target.value });
     setErreursSaisie({ ...erreursSaisie, [champ]: undefined });
@@ -362,6 +440,8 @@ export function FicheTicket() {
   } else {
     const parMoi = ticket.demandeur?._id === utilisateur.id;
     const abandonne = ticket.statut === 'ABANDONNE';
+    // Carte « Le problème est-il résolu ? » : le demandeur seul, pas les suiveurs (VIGIE-30)
+    const contestable = !support && parMoi && ticket.statut === 'TERMINE';
     contenu = (
       <div className={styles.page}>
         <div className={styles.entete}>
@@ -418,7 +498,8 @@ export function FicheTicket() {
           </section>
         )}
 
-        {erreurAction && !modale && (
+        {/* L'erreur d'une contestation s'affiche sous son motif, dans la carte */}
+        {erreurAction && !modale && !contestable && (
           <p className={styles.bandeau} role="alert">
             <CircleAlert size={18} strokeWidth={TRAIT_ICONE} aria-hidden="true" />
             {erreurAction}
@@ -428,10 +509,35 @@ export function FicheTicket() {
         {/* Abandonné : pas de frise, un message avec le motif (fiche 05) */}
         {abandonne ? (
           <p className={styles.messageAbandon}>
-            Abandonné{ticket.motifAbandon ? ` : ${ticket.motifAbandon}` : '.'}
+            {ticket.doublonDe ? (
+              // VIGIE-16, fiche 05 : « Abandonné : rattaché à INC-1015 (doublon). Vous suivez
+              // désormais ce ticket. » (le demandeur et les suiveurs sont devenus suiveurs)
+              <>
+                Abandonné : rattaché à{' '}
+                <Link to={`/tickets/${ticket.doublonDe._id}`} className={styles.lienTicket}>
+                  {ticket.doublonDe.reference}
+                </Link>{' '}
+                (doublon).{!support && ' Vous suivez désormais ce ticket.'}
+              </>
+            ) : (
+              <>Abandonné{ticket.motifAbandon ? ` : ${ticket.motifAbandon}` : '.'}</>
+            )}
           </p>
         ) : (
           !support && <ProgressTracker {...suiviDuTicket(ticket)} />
+        )}
+
+        {/* Contestation (VIGIE-30, fiche 05 et parcours 3) : le demandeur seul, pas les suiveurs */}
+        {contestable && (
+          <CarteContestation
+            ticket={ticket}
+            onRouvrir={contester}
+            enCours={enCours === 'reouverture'}
+            erreur={erreurAction}
+          />
+        )}
+        {contesteParMoi && ticket.statut === 'EN_COURS' && (
+          <EncartRouvert technicien={ticket.technicien} />
         )}
 
         {/* Deux colonnes (fiches 05 et 06) : Informations à gauche pour le demandeur, historique
@@ -466,6 +572,26 @@ export function FicheTicket() {
                   {formaterDateHeure(ticket.echeanceSla)}
                 </Information>
               )}
+              {/* VIGIE-16, fiche 06 : « Doublons · 1 rattaché (INC-1026) » */}
+              {support && ticket.doublons?.length > 0 && (
+                <Information icone={<GitMerge {...ICONE_16} />} libelle="Doublons">
+                  {ticket.doublons.length} rattaché{ticket.doublons.length > 1 ? 's' : ''} (
+                  {ticket.doublons.map((doublon, index) => (
+                    <span key={doublon._id}>
+                      {index > 0 && ', '}
+                      <Link to={`/tickets/${doublon._id}`} className={styles.lienTicket}>
+                        {doublon.reference}
+                      </Link>
+                    </span>
+                  ))}
+                  )
+                </Information>
+              )}
+              {support && (
+                <Information icone={<RotateCcw {...ICONE_16} />} libelle="Réouvertures">
+                  <span className="chiffres">{ticket.nbReouvertures ?? 0}</span>
+                </Information>
+              )}
               <Information icone={<History {...ICONE_16} />} libelle="Dernière modification">
                 {formaterDateHeure(ticket.updatedAt)}
               </Information>
@@ -479,7 +605,11 @@ export function FicheTicket() {
             {/* Résolution structurée (VIGIE-44), visible du demandeur et du support */}
             {ticket.resolution && (
               <div className={styles.bloc}>
-                <h2 className={styles.libelleBloc}>Résolution</h2>
+                {/* Ticket rouvert (VIGIE-30) : la résolution est gardée jusqu'à la prochaine
+                  clôture, qui la remplace (cadrage 9.9) */}
+                <h2 className={styles.libelleBloc}>
+                  {ticket.statut === 'TERMINE' ? 'Résolution' : 'Résolution précédente'}
+                </h2>
                 <p className={styles.texteResolution}>
                   <strong>Cause :</strong> {ticket.resolution.cause}
                 </p>
@@ -564,7 +694,7 @@ export function FicheTicket() {
 
   return (
     <>
-      <PageHeader retour={accueil && { chemin: accueil.chemin, libelle: accueil.libelle }} />
+      <PageHeader retour={retour} />
       <div className={styles.conteneur}>{contenu}</div>
 
       <Modal
@@ -628,6 +758,50 @@ export function FicheTicket() {
           obligatoire
           maxLength={TEXTE_MAX}
           placeholder="Demande annulée, doublon de VIG-0042…"
+          value={saisie.motif}
+          onChange={modifierSaisie('motif')}
+          erreur={erreursSaisie.motif}
+        />
+        {erreurAction && <p className={styles.erreurModale}>{erreurAction}</p>}
+      </Modal>
+
+      {/* Doublon (VIGIE-16) : la fenêtre ne s'affiche qu'une fois le ticket chargé */}
+      {ticket && (
+        <FenetreDoublon
+          ticket={ticket}
+          ouverte={modale === 'DOUBLON'}
+          onFermer={() => setModale(null)}
+          onValider={rattacher}
+          enCours={enCours === 'doublon'}
+          erreur={erreurAction}
+        />
+      )}
+
+      {/* Réouverture par le support (VIGIE-30) */}
+      <Modal
+        ouverte={modale === 'REOUVERTURE'}
+        titre="Rouvrir le ticket"
+        onFermer={() => setModale(null)}
+        actions={
+          <>
+            <Button variante="secondaire" onClick={() => setModale(null)}>
+              Annuler
+            </Button>
+            <Button chargement={enCours && 'Réouverture…'} onClick={confirmerReouverture}>
+              Rouvrir le ticket
+            </Button>
+          </>
+        }
+      >
+        <p>
+          Le ticket repasse En cours chez {nomComplet(ticket?.technicien) || 'son technicien'} et le
+          délai repart. Le demandeur verra le motif dans l’historique.
+        </p>
+        <TextArea
+          libelle="Motif"
+          obligatoire
+          maxLength={TEXTE_MAX}
+          placeholder="Expliquez la raison au demandeur…"
           value={saisie.motif}
           onChange={modifierSaisie('motif')}
           erreur={erreursSaisie.motif}

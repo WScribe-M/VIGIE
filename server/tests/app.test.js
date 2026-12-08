@@ -152,6 +152,21 @@ describe('droits sur /api/tickets (sans base : les middlewares répondent avant)
     }
   });
 
+  it('seul le support marque un doublon (403 pour CLIENT et LECTEUR)', async () => {
+    for (const role of ['CLIENT', 'LECTEUR']) {
+      const recherche = await appeler(`/tickets/${ID}/principaux`, {
+        headers: await entetes(role),
+      });
+      const rattachement = await appeler(`/tickets/${ID}/doublon`, {
+        method: 'POST',
+        headers: await entetes(role),
+        body: JSON.stringify({ principalId: ID }),
+      });
+      assert.equal(recherche.status, 403, role);
+      assert.equal(rattachement.status, 403, role);
+    }
+  });
+
   it('« À traiter » est réservée au support (403 pour un CLIENT)', async () => {
     const { status } = await appeler('/tickets/ma-file', { headers: await entetes('CLIENT') });
     assert.equal(status, 403);
@@ -187,7 +202,7 @@ describe('droits sur /api/tickets (sans base : les middlewares répondent avant)
     assert.equal(status, 404);
   });
 
-  it('seul le support attribue un ticket et le CLIENT ne liste pas les gestionnaires (403)', async () => {
+  it('seul le support attribue un ticket (403 pour CLIENT et LECTEUR) ; la liste des gestionnaires est fermée au CLIENT', async () => {
     for (const role of ['CLIENT', 'LECTEUR']) {
       const attribution = await appeler(`/tickets/${ID}/technicien`, {
         method: 'PATCH',
@@ -195,11 +210,10 @@ describe('droits sur /api/tickets (sans base : les middlewares répondent avant)
         body: JSON.stringify({ technicienId: ID }),
       });
       assert.equal(attribution.status, 403, role);
-      if (role === 'CLIENT') {
-        const liste = await appeler('/tickets/gestionnaires', { headers: await entetes(role) });
-        assert.equal(liste.status, 403);
-      }
     }
+    // Le LECTEUR la lit pour le filtre « Technicien » de la liste (VIGIE-6) ; le CLIENT, non
+    const liste = await appeler('/tickets/gestionnaires', { headers: await entetes('CLIENT') });
+    assert.equal(liste.status, 403);
   });
 
   it('le LECTEUR ne commente pas (403) ; un commentaire vide répond 400 sans toucher à la base', async () => {
@@ -215,6 +229,22 @@ describe('droits sur /api/tickets (sans base : les middlewares répondent avant)
       body: JSON.stringify({ texte: '   ' }),
     });
     assert.equal(vide.status, 400);
+  });
+
+  it('le LECTEUR ne rouvre pas un ticket (403) ; un identifiant mal formé répond 404', async () => {
+    const corps = JSON.stringify({ motif: 'L’envoi échoue toujours.' });
+    const lecteur = await appeler(`/tickets/${ID}/reouverture`, {
+      method: 'POST',
+      headers: await entetes('LECTEUR'),
+      body: corps,
+    });
+    assert.equal(lecteur.status, 403);
+    const malForme = await appeler('/tickets/abc/reouverture', {
+      method: 'POST',
+      headers: await entetes('CLIENT'),
+      body: corps,
+    });
+    assert.equal(malForme.status, 404);
   });
 
   it('une création invalide répond 400 sans toucher à la base', async () => {

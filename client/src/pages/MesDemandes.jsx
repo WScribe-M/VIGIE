@@ -48,8 +48,8 @@ export function MesDemandes() {
 
   // Les états ne changent que dans la réponse de l'API, jamais directement dans l'effet
   const charger = useCallback(() => {
-    appelerApi('/tickets')
-      .then(setTickets)
+    appelerApi('/tickets?parPage=50')
+      .then((reponse) => setTickets(reponse.tickets))
       .catch(() => setErreur(true));
   }, []);
   useEffect(() => {

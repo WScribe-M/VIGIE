@@ -2,7 +2,9 @@ import mongoose from 'mongoose';
 import { Notification, Ticket, User } from '../models/index.js';
 import { emettre, ROOM_PILOTAGE, ROOM_SUPPORT, roomUtilisateur } from '../socket/index.js';
 import { ErreurHttp } from '../utils/ErreurHttp.js';
+import { config } from '../config/env.js';
 import { formaterNumero } from './numeroService.js';
+import { niveauSla } from './slaService.js';
 
 // Notifications (cadrage 5, VIGIE-11) : chaque notification est d'abord enregistrée en base, puis
 // émise dans la room personnelle user:<id>. Une personne hors ligne la retrouve à sa connexion
@@ -10,13 +12,15 @@ import { formaterNumero } from './numeroService.js';
 
 // Panneau : les 50 plus récentes suffisent (les lues sont supprimées au bout de 90 jours)
 const LISTE_MAX = 50;
-const CHAMPS_TICKET = 'numero titre prioriteFinale service';
+// echeanceSla, statut et dateStatut : le temps restant d'une alerte SLA (« reste 34 min »)
+const CHAMPS_TICKET = 'numero titre prioriteFinale service statut dateStatut echeanceSla';
 
 // Forme renvoyée par l'API et par Socket.io : la même, pour que le client n'ait qu'un format
 function versClient(notification, ticket) {
   return {
     _id: String(notification._id),
     type: notification.type,
+    niveau: notification.niveau,
     lu: notification.lu,
     date: notification.date,
     ticket: ticket && {
@@ -25,7 +29,13 @@ function versClient(notification, ticket) {
       titre: ticket.titre,
       prioriteFinale: ticket.prioriteFinale,
       service: ticket.service ? { nom: ticket.service.nom } : null,
+      // Alerte SLA : niveau et temps restant (ou de retard) à cet instant, comme le badge de délai
+      ...(notification.type === 'ALERTE_SLA' && { sla: niveauSla(ticket) }),
     },
+    // Pour écrire « reste 1 j » : longueur d'une journée ouvrée, en minutes
+    ...(notification.type === 'ALERTE_SLA' && {
+      minutesParJour: config.sla.fin - config.sla.debut,
+    }),
   };
 }
 
@@ -73,6 +83,51 @@ export async function notifierTechnicien(ticketId, technicienId, type) {
   emettre(roomUtilisateur(technicienId), 'notification:nouvelle', versClient(notification, ticket));
 }
 
+// Alerte SLA (VIGIE-20) : prévient le technicien du ticket ; sans technicien utilisable (ticket encore
+// NOUVEAU, ADMIN, compte désactivé), tous les GESTIONNAIRE actifs, comme pour un nouveau ticket.
+// L'ADMIN n'en reçoit pas (décision du 20/11).
+// Les modèles et la diffusion s'injectent pour tester le choix des destinataires sans base de données.
+export async function notifierAlerteSla(
+  ticketId,
+  niveau,
+  technicienId,
+  { modeles = { Ticket, User, Notification }, diffuser = emettre } = {},
+) {
+  const ticket = await modeles.Ticket.findById(ticketId)
+    .select(CHAMPS_TICKET)
+    .populate('service', 'nom')
+    .lean();
+  // Le technicien n'est prévenu que s'il peut encore agir : un GESTIONNAIRE actif. Un ADMIN qui a pris
+  // le ticket ou un compte désactivé ne reçoit rien ; ce sont alors les gestionnaires, comme pour un
+  // ticket non assigné.
+  const technicien = technicienId
+    ? await modeles.User.findOne({ _id: technicienId, role: 'GESTIONNAIRE', actif: true })
+        .select('_id')
+        .lean()
+    : null;
+  const destinataires = technicien
+    ? [technicien._id]
+    : (await modeles.User.find({ role: 'GESTIONNAIRE', actif: true }).select('_id').lean()).map(
+        ({ _id }) => _id,
+      );
+
+  const notifications = await modeles.Notification.insertMany(
+    destinataires.map((destinataire) => ({
+      destinataire,
+      type: 'ALERTE_SLA',
+      ticket: ticketId,
+      niveau,
+    })),
+  );
+  for (const notification of notifications) {
+    diffuser(
+      roomUtilisateur(notification.destinataire),
+      'notification:nouvelle',
+      versClient(notification, ticket),
+    );
+  }
+}
+
 // Doublon marqué par le support (VIGIE-16) : le demandeur et les suiveurs du doublon apprennent
 // qu'ils suivent désormais le ticket principal, vers lequel pointe la notification
 export async function notifierRattachement(principalId, destinataires) {
@@ -103,7 +158,7 @@ export async function listerNotifications(utilisateur, { nonLuesSeulement = fals
 
   const [notifications, nonLues] = await Promise.all([
     Notification.find(filtre)
-      .select('type lu date ticket')
+      .select('type niveau lu date ticket')
       .sort({ date: -1 })
       .limit(LISTE_MAX)
       .populate({

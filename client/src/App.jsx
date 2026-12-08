@@ -10,6 +10,7 @@ import { MaFile } from './pages/MaFile.jsx';
 import { MesDemandes } from './pages/MesDemandes.jsx';
 import { NouveauTicket } from './pages/NouveauTicket.jsx';
 import { PageAVenir } from './pages/PageAVenir.jsx';
+import { TousLesTickets } from './pages/TousLesTickets.jsx';
 
 // Catalogue des composants : chargé seulement en développement, absent du build de production
 const Styleguide = import.meta.env.DEV
@@ -53,6 +54,7 @@ function App() {
                 <Route path="/ma-file" element={<MaFile />} />
               </Route>
               <Route element={<RouteProtegee roles={['GESTIONNAIRE', 'LECTEUR', 'ADMIN']} />}>
+                <Route path="/tickets" element={<TousLesTickets />} />
                 <Route
                   path="/pilotage"
                   element={<PageAVenir titre="Pilotage" story="VIGIE-32" />}

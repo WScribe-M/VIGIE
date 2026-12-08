@@ -129,6 +129,7 @@ describe('attribuerTechnicien', () => {
     const ecriture = mock.method(Ticket, 'findOneAndUpdate', () =>
       requete({ _id: TICKET_ID, statut: 'EN_COURS' }),
     );
+    // Fiche relue pour le support : doublons rattachés (VIGIE-16), aucun ici
     mock.method(Ticket, 'find', () => requete([]));
     const ticket = await attribuerTechnicien(TICKET_ID, SOPHIE, GESTIONNAIRE, MAINTENANT);
     assert.equal(ecriture.mock.callCount(), 1);
