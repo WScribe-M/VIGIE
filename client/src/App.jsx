@@ -9,7 +9,7 @@ import { FicheTicket } from './pages/FicheTicket.jsx';
 import { MaFile } from './pages/MaFile.jsx';
 import { MesDemandes } from './pages/MesDemandes.jsx';
 import { NouveauTicket } from './pages/NouveauTicket.jsx';
-import { PageAVenir } from './pages/PageAVenir.jsx';
+import { Pilotage } from './pages/Pilotage.jsx';
 import { TousLesTickets } from './pages/TousLesTickets.jsx';
 import { Utilisateurs } from './pages/Utilisateurs.jsx';
 
@@ -56,10 +56,7 @@ function App() {
               </Route>
               <Route element={<RouteProtegee roles={['GESTIONNAIRE', 'LECTEUR', 'ADMIN']} />}>
                 <Route path="/tickets" element={<TousLesTickets />} />
-                <Route
-                  path="/pilotage"
-                  element={<PageAVenir titre="Pilotage" story="VIGIE-32" />}
-                />
+                <Route path="/pilotage" element={<Pilotage />} />
               </Route>
               <Route element={<RouteProtegee roles={['ADMIN']} />}>
                 <Route path="/administration/utilisateurs" element={<Utilisateurs />} />

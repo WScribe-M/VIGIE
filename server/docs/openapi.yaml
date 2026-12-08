@@ -1444,6 +1444,34 @@ paths:
               example:
                 message: Ticket introuvable
 
+  /pilotage/compteurs:
+    get:
+      tags: [Pilotage]
+      summary: Compteurs en direct du Pilotage (GESTIONNAIRE, ADMIN, LECTEUR)
+      description: >-
+        Tickets par statut, total, ouverts et en retard. Le retard exclut les tickets clos et
+        ceux en attente du demandeur, dont le SLA est suspendu.
+      responses:
+        '200':
+          description: Compteurs de pilotage.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [total, ouverts, enRetard, parStatut, misAJourLe]
+                properties:
+                  total: { type: integer, minimum: 0 }
+                  ouverts: { type: integer, minimum: 0 }
+                  enRetard: { type: integer, minimum: 0 }
+                  parStatut:
+                    type: object
+                    additionalProperties: { type: integer, minimum: 0 }
+                  misAJourLe: { type: string, format: date-time }
+        '401':
+          $ref: '#/components/responses/NonAuthentifie'
+        '403':
+          $ref: '#/components/responses/Interdit'
+
   /pilotage/delais:
     get:
       tags: [Pilotage]

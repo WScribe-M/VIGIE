@@ -20,8 +20,8 @@ const ROUTES_PROTEGEES = {
   '/services': serviceRoutes,
   '/tickets': ticketRoutes,
   '/notifications': notificationRoutes,
-  '/utilisateurs': utilisateurRoutes,
   '/pilotage': pilotageRoutes,
+  '/utilisateurs': utilisateurRoutes,
 };
 
 export const app = express();
