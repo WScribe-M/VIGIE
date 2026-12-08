@@ -194,17 +194,18 @@ describe('droits sur /api/tickets (sans base : les middlewares répondent avant)
     assert.equal(status, 404);
   });
 
-  it('seul le support attribue un ticket et liste les gestionnaires (403 pour CLIENT et LECTEUR)', async () => {
+  it('seul le support attribue un ticket (403 pour CLIENT et LECTEUR) ; la liste des gestionnaires est fermée au CLIENT', async () => {
     for (const role of ['CLIENT', 'LECTEUR']) {
       const attribution = await appeler(`/tickets/${ID}/technicien`, {
         method: 'PATCH',
         headers: await entetes(role),
         body: JSON.stringify({ technicienId: ID }),
       });
-      const liste = await appeler('/tickets/gestionnaires', { headers: await entetes(role) });
       assert.equal(attribution.status, 403, role);
-      assert.equal(liste.status, 403, role);
     }
+    // Le LECTEUR la lit pour le filtre « Technicien » de la liste (VIGIE-6) ; le CLIENT, non
+    const liste = await appeler('/tickets/gestionnaires', { headers: await entetes('CLIENT') });
+    assert.equal(liste.status, 403);
   });
 
   it('le LECTEUR ne commente pas (403) ; un commentaire vide répond 400 sans toucher à la base', async () => {

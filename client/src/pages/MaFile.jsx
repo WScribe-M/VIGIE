@@ -21,7 +21,8 @@ import { Tabs } from '../composants/Tabs.jsx';
 import { ICONES_STATUT, IconeService, TRAIT_ICONE } from '../styles/icones.js';
 import { LIBELLES_PRIORITE } from '../styles/libelles.js';
 import { socket } from '../tempsReel/socket.js';
-import { formaterDuree, formaterDureeOuvree } from '../utils/dates.js';
+import { formaterDuree } from '../utils/dates.js';
+import { detailSla, texteSla } from '../utils/sla.js';
 import styles from './MaFile.module.css';
 
 // « À traiter » du technicien (VIGIE-31, docs/ecrans/07-ma-file.md) : ce qu'il faut traiter maintenant.
@@ -69,23 +70,6 @@ const ONGLETS = [
     vide: { icone: MessageCircleQuestionMark, titre: 'Aucun ticket en attente du demandeur' },
   },
 ];
-
-// Texte du badge SLA : « reste 28 min », « de 3 h » (en retard), « depuis 4 j » (suspendu)
-function detailSla(sla, minutesParJour) {
-  if (!sla) return undefined;
-  if (sla.niveau === 'SUSPENDU') return `depuis ${formaterDuree(sla.minutes)}`;
-  const duree = formaterDureeOuvree(sla.minutes, minutesParJour);
-  return sla.niveau === 'EN_RETARD' ? `de ${duree}` : `reste ${duree}`;
-}
-
-// Texte visible, court et direct (décision du 20/11) : « Reste 2 h », « Retard de 3 h »,
-// « Depuis 4 j ». Le niveau se voit à la couleur, au fond et à l'icône ; le libellé complet
-// (« Échéance proche · reste 25 min ») reste lu par les lecteurs d'écran et en infobulle.
-function texteSla(sla, minutesParJour) {
-  if (sla.niveau === 'SUSPENDU') return `Depuis ${formaterDuree(sla.minutes)}`;
-  const duree = formaterDureeOuvree(sla.minutes, minutesParJour);
-  return sla.niveau === 'EN_RETARD' ? `Retard de ${duree}` : `Reste ${duree}`;
-}
 
 // Décision du 20/11 : ni « Prendre en charge » ni bouton « Ouvrir » dans la liste. Toute la ligne
 // ouvre le ticket ; on s'assigne depuis la fiche, après l'avoir lu. Le titre reste un vrai lien :

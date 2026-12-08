@@ -26,7 +26,9 @@ import { EmptyState, ErrorState, Skeleton } from '../composants/Etats.jsx';
 import { HistoriqueTicket } from '../composants/HistoriqueTicket.jsx';
 import { MenuStatut } from '../composants/MenuStatut.jsx';
 import { Modal } from '../composants/Modal.jsx';
+import { Pagination } from '../composants/Pagination.jsx';
 import { PriorityBadge } from '../composants/PriorityBadge.jsx';
+import { PuceFiltre } from '../composants/PuceFiltre.jsx';
 import { ProgressTracker } from '../composants/ProgressTracker.jsx';
 import { Sidebar } from '../composants/Sidebar.jsx';
 import { SlaBadge } from '../composants/SlaBadge.jsx';
@@ -433,6 +435,40 @@ function DemoOnglets() {
   );
 }
 
+function DemoFiltres() {
+  const [priorite, setPriorite] = useState(['HAUTE', 'CRITIQUE']);
+  const [domaine, setDomaine] = useState([]);
+  const [page, setPage] = useState(2);
+  return (
+    <div className={styles.colonneDemo}>
+      <div className={styles.rangeeDemo}>
+        <PuceFiltre
+          libelle="Priorité"
+          valeurs={priorite}
+          onChange={setPriorite}
+          options={Object.entries(LIBELLES_PRIORITE).map(([valeur, libelle]) => ({
+            valeur,
+            libelle,
+          }))}
+        />
+        <PuceFiltre
+          libelle="Domaine"
+          valeurs={domaine}
+          onChange={setDomaine}
+          options={[{ valeur: 'RESEAU', libelle: 'Réseau' }]}
+        />
+      </div>
+      <Pagination
+        page={page}
+        parPage={10}
+        total={45}
+        onChange={setPage}
+        onChangeParPage={() => {}}
+      />
+    </div>
+  );
+}
+
 // Suggestions de doublons de la démo : titre, service, statut, date d'ouverture (cadrage 9.3)
 const SUGGESTIONS_DEMO = [
   {
@@ -630,6 +666,10 @@ export function Styleguide() {
         note="Style souligné · seul l’actif est surligné · ← → Début Fin au clavier"
       >
         <DemoOnglets />
+      </Bloc>
+
+      <Bloc titre="Filtres et pagination" note="Puce active : bordure Pétrole · pied de tableau">
+        <DemoFiltres />
       </Bloc>
 
       <Bloc titre="Champs" note="Libellé au-dessus · 40 px (44 dans les formulaires de création)">
