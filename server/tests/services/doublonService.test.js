@@ -8,6 +8,7 @@ const {
   CHAMP_CONCERNE,
   CHAMP_DOUBLON,
   chercherPrincipaux,
+  motifSansAccent,
   preparerDoublon,
   verifierDoublon,
   SUGGESTIONS_MAX,
@@ -428,6 +429,26 @@ describe('chercherPrincipaux (VIGIE-16)', () => {
     const m = modele([ticket]);
     await chercherPrincipaux(ID, 'vig-24', m);
     assert.equal(m.appels[0].numero, 24);
+  });
+
+  it('cherche des morceaux de mots dans le titre pendant la frappe, sans lire « ( » comme une expression', async () => {
+    const m = modele([ticket]);
+    await chercherPrincipaux(ID, '  impri  2e ', m);
+    const [impri, etage] = m.appels[0].$and.map((critere) => critere.titre);
+    assert.ok(impri.test('Imprimante du 2e étage bloquée'));
+    assert.ok(etage.test('Imprimante du 2e étage bloquée'));
+    assert.ok(!impri.test('VPN coupé'));
+    assert.ok(m.appels[0].statut.$nin.includes('TERMINE'));
+    await chercherPrincipaux(ID, 'erreur (', m);
+    assert.ok(m.appels[1].$and[1].titre.test('Erreur (code 12)'));
+  });
+
+  it('ignore les accents et les majuscules, dans la saisie comme dans le titre', () => {
+    assert.ok(motifSansAccent('etage').test('Imprimante du 2e étage'));
+    assert.ok(motifSansAccent('ÉTAGE').test('2e etage'));
+    assert.ok(motifSansAccent('ecran').test('Écran externe non détecté'));
+    assert.ok(motifSansAccent('[ç').test('Erreur [ça'));
+    assert.ok(!motifSansAccent('etage').test('Imprimante bloquée'));
   });
 
   it('refuse une recherche qui n’est pas un texte (400) et un identifiant invalide (404)', async () => {

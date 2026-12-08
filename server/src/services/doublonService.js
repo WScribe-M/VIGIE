@@ -204,6 +204,31 @@ export const CHAMP_DOUBLON = 'doublon';
 const PRINCIPAUX_MAX = 5;
 const CHAMPS_PRINCIPAL = 'numero titre statut technicien suiveurs';
 
+// Variantes accentuées d'une lettre : « etage » doit trouver « étage », et « étage » trouver « etage »
+const ACCENTS = {
+  a: '[aàâä]',
+  c: '[cç]',
+  e: '[eéèêë]',
+  i: '[iîï]',
+  o: '[oôö]',
+  u: '[uùûü]',
+  y: '[yÿ]',
+};
+
+// Motif d'un morceau de mot saisi, sans tenir compte des majuscules ni des accents. Le texte est
+// littéral : « (VPN » ne doit pas être lu comme une expression.
+export function motifSansAccent(mot) {
+  return new RegExp(
+    mot
+      .normalize('NFD')
+      .replace(/[̀-ͯ]/g, '') // retire les accents de la saisie
+      .toLowerCase()
+      .replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+      .replace(/[aceiouy]/g, (lettre) => ACCENTS[lettre]),
+    'i',
+  );
+}
+
 // Une option de la fenêtre : « VIG-0024 · VPN inaccessible », « En cours · Mamadou Koné · 9 concernés »
 function versPrincipal(ticket) {
   return {
@@ -241,7 +266,24 @@ export async function chercherPrincipaux(id, q, modele = Ticket) {
       .lean();
     return trouve ? [versPrincipal(trouve)] : [];
   }
-  const recherche = texteRecherche(q?.trim() ? q : ticket.titre);
+  // Saisie du gestionnaire : des morceaux de mots (« impri »), car la liste suit la frappe et l'index
+  // texte ne reconnaît que des mots entiers. Chaque morceau doit figurer dans le titre.
+  const mots = typeof q === 'string' ? q.trim().slice(0, RECHERCHE_MAX).split(/\s+/) : [];
+  if (mots[0]) {
+    const tickets = await modele
+      .find({
+        $and: mots.map((mot) => ({ titre: motifSansAccent(mot) })),
+        ...autresOuverts,
+      })
+      .select(CHAMPS_PRINCIPAL)
+      .populate('technicien', 'nom prenom')
+      .sort({ numero: -1 })
+      .limit(PRINCIPAUX_MAX)
+      .lean();
+    return tickets.map(versPrincipal);
+  }
+  // Sans saisie : les tickets au titre proche, par l'index texte (même recherche que VIGIE-15)
+  const recherche = texteRecherche(ticket.titre);
   if (!recherche) return [];
   const tickets = await modele
     .find({ $text: { $search: recherche }, ...autresOuverts }, { score: { $meta: 'textScore' } })

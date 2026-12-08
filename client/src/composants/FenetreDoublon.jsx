@@ -35,6 +35,8 @@ export function FenetreDoublon({ ticket, ouverte, onFermer, onValider, enCours, 
   const [recherche, setRecherche] = useState('');
   const [principaux, setPrincipaux] = useState(null); // null : chargement
   const [erreurRecherche, setErreurRecherche] = useState(null);
+  // Le choix survit à une nouvelle recherche : chercher pour comparer ne le fait pas perdre. Il
+  // n'est affiché que dans le bouton (« Rattacher à VIG-0024 ») tant qu'il n'est pas dans la liste.
   const [choisi, setChoisi] = useState(null);
 
   // Recherche relancée 300 ms après la dernière frappe ; une réponse dépassée est ignorée
@@ -134,10 +136,7 @@ export function FenetreDoublon({ ticket, ouverte, onFermer, onValider, enCours, 
         type="search"
         placeholder="Mots du titre ou numéro (VIG-0024)"
         value={recherche}
-        onChange={(event) => {
-          setRecherche(event.target.value);
-          setChoisi(null);
-        }}
+        onChange={(event) => setRecherche(event.target.value)}
         maxLength={120}
       />
       {resultats}
