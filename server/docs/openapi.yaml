@@ -442,8 +442,8 @@ paths:
         pour la phrase d'accueil. Puis deux listes de 50 lignes au plus, les plus récemment modifiées
         d'abord : **mes tickets récents** et **tickets que je suis** (signalés par d'autres, suivis ou
         en copie). Les identifiants des suiveurs ne sont jamais renvoyés, seulement leur nombre. La
-        page se recharge sur `ticket:modifie`, émis dans la room `user:<id>` du demandeur, des
-        suiveurs et des personnes en copie.
+        page se recharge sur `ticket:cree`, `ticket:modifie` et `suiveur:ajoute`, émis dans la
+        room `user:<id>` du demandeur, des suiveurs et des personnes en copie.
       responses:
         '200':
           description: Synthèse et listes.

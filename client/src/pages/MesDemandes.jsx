@@ -167,18 +167,20 @@ export function MesDemandes() {
     charger();
   }, [charger]);
 
-  // Temps réel : le serveur émet ticket:modifie dans ma room user:<id> pour mes tickets et ceux
-  // que je suis ; on recharge par l'API (source de vérité) et on surligne la ligne concernée.
+  // Temps réel : le serveur émet dans ma room user:<id> la création d'un de mes tickets
+  // (ticket:cree), toute modification d'un ticket que je vois (ticket:modifie) et un nouveau
+  // suiveur (suiveur:ajoute). On recharge par l'API (source de vérité) et on surligne la ligne.
   // À la reconnexion, on recharge aussi : des événements ont pu être manqués.
   useEffect(() => {
     const surModification = (evenement) => {
       setSurligne(({ n }) => ({ id: evenement._id, n: n + 1 }));
       charger();
     };
-    socket.on('ticket:modifie', surModification);
+    const evenements = ['ticket:cree', 'ticket:modifie', 'suiveur:ajoute'];
+    for (const evenement of evenements) socket.on(evenement, surModification);
     socket.on('connect', charger);
     return () => {
-      socket.off('ticket:modifie', surModification);
+      for (const evenement of evenements) socket.off(evenement, surModification);
       socket.off('connect', charger);
     };
   }, [charger]);

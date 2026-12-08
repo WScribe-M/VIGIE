@@ -177,11 +177,11 @@ export async function creerTicket(donnees, utilisateur) {
   } catch (err) {
     console.error('Notification du nouveau ticket impossible :', err);
   }
+  // « Mes demandes » du demandeur (VIGIE-18), ouverte dans un autre onglet ou sur un autre appareil
+  emettre(roomsConcernes(ticket), 'ticket:cree', { _id: String(ticket._id) });
   return lireTicket(ticket._id, utilisateur);
 }
 
-// Prévient ceux qui regardent le ticket, « À traiter » et le pilotage : ils rechargent par l'API.
-// L'événement ne contient que l'identifiant et le statut, jamais de donnée réservée au support.
 // Rooms prévenues d'une modification : la fiche ouverte, le support, le pilotage, et « Mes
 // demandes » du demandeur, des suiveurs et des personnes en copie (VIGIE-18). L'événement ne
 // contient que l'identifiant et le statut : chacun recharge par l'API, qui applique ses droits.

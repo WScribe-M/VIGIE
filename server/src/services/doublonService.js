@@ -1,6 +1,6 @@
 import mongoose from 'mongoose';
 import { Ticket } from '../models/index.js';
-import { emettre, ROOM_SUPPORT, roomTicket } from '../socket/index.js';
+import { emettre, ROOM_SUPPORT, roomsConcernes, roomTicket } from '../socket/index.js';
 import { ErreurHttp } from '../utils/ErreurHttp.js';
 import { formaterNumero } from './numeroService.js';
 import { STATUTS_CLOS } from './statutService.js';
@@ -186,7 +186,9 @@ export async function rejoindreTicket(id, utilisateur) {
 
   const resultat = resume(ticket);
   // Compteur de personnes concernées (cadrage 5) : ni le nom ni l'identifiant du nouveau suiveur
-  emettre([roomTicket(ticket._id), ROOM_SUPPORT], 'suiveur:ajoute', {
+  // « Mes demandes » (VIGIE-18) : le ticket rejoint apparaît chez le nouveau suiveur, et le compteur
+  // change chez le demandeur et les autres suiveurs
+  emettre([roomTicket(ticket._id), ROOM_SUPPORT, ...roomsConcernes(ticket)], 'suiveur:ajoute', {
     _id: resultat._id,
     concernes: resultat.concernes,
   });
