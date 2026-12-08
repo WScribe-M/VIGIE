@@ -8,6 +8,7 @@ process.env.JWT_SECRET ??= 'secret-de-test';
 const {
   composerDescription,
   estimerTicket,
+  lireParametresListe,
   preparerRequalification,
   preparerTicket,
   validerCreation,
@@ -218,5 +219,99 @@ describe('preparerRequalification (VIGIE-5)', () => {
       status: 400,
       message: 'Indiquez un motif (10 caractères minimum).',
     });
+  });
+});
+
+describe('lireParametresListe : filtres, recherche, tri et pagination (VIGIE-6)', () => {
+  const TECHNICIEN = '665a1f0c2b7e4a0000000002';
+  const refuseListe = (parametres, message) =>
+    assert.throws(
+      () => lireParametresListe(parametres),
+      (err) => {
+        assert.equal(err.status, 400);
+        assert.match(err.message, message);
+        return true;
+      },
+    );
+
+  it("sans paramètre : les plus récents d'abord, 10 par page", () => {
+    const liste = lireParametresListe({});
+    assert.deepEqual(liste.criteres, []);
+    assert.deepEqual(liste.tri, { createdAt: -1, numero: -1 });
+    assert.equal(liste.page, 1);
+    assert.equal(liste.parPage, 10);
+  });
+
+  it('combine les filtres statut, priorité, domaine et technicien (listes séparées par des virgules)', () => {
+    const { criteres } = lireParametresListe({
+      statut: 'NOUVEAU,EN_COURS',
+      priorite: ['HAUTE', 'CRITIQUE'],
+      domaine: 'RESEAU',
+      technicien: TECHNICIEN,
+    });
+    assert.deepEqual(criteres, [
+      { statut: { $in: ['NOUVEAU', 'EN_COURS'] } },
+      { prioriteFinale: { $in: ['HAUTE', 'CRITIQUE'] } },
+      { domaine: { $in: ['RESEAU'] } },
+      { technicien: { $in: [TECHNICIEN] } },
+    ]);
+  });
+
+  it('refuse une valeur hors liste, un identifiant invalide ou un objet (injection $ne)', () => {
+    refuseListe({ statut: 'FERME' }, /Statut invalide/);
+    refuseListe({ priorite: 'URGENTE' }, /Priorité invalide/);
+    refuseListe({ domaine: 'COMPTA' }, /Domaine invalide/);
+    refuseListe({ technicien: 'pas-un-id' }, /Technicien invalide/);
+    refuseListe({ service: 'x' }, /Service invalide/);
+    refuseListe({ statut: { $ne: 'NOUVEAU' } }, /Statut/);
+    refuseListe({ q: { $ne: '' } }, /Recherche invalide/);
+  });
+
+  it('cherche par numéro (VIG-0042, vig42, 42), par titre et par service', () => {
+    const service = '665a1f0c2b7e4a0000000051';
+    for (const q of ['VIG-0042', 'vig42', '42']) {
+      const { criteres } = lireParametresListe({ q }, [service]);
+      assert.deepEqual(criteres[0].$or[2], { numero: 42 });
+    }
+    const { criteres } = lireParametresListe({ q: 'vpn' }, [service]);
+    const [titre, parService] = criteres[0].$or;
+    assert.ok(titre.titre.test('Le VPN est coupé'));
+    assert.deepEqual(parService, { service: { $in: [service] } });
+    assert.equal(criteres[0].$or.length, 2);
+  });
+
+  it("lit le texte cherché tel quel : « C++ » n'est pas une expression", () => {
+    const { criteres } = lireParametresListe({ q: 'C++ (beta' });
+    assert.ok(criteres[0].$or[0].titre.test('Erreur C++ (beta)'));
+  });
+
+  it("trie la priorité sur rangPriorite, départagée par l'échéance", () => {
+    assert.deepEqual(lireParametresListe({ tri: 'priorite' }).tri, {
+      rangPriorite: -1,
+      echeanceSla: 1,
+      numero: -1,
+    });
+  });
+
+  it('trie par échéance et par statut, dans le sens demandé', () => {
+    assert.deepEqual(lireParametresListe({ tri: 'echeance' }).tri, { echeanceSla: 1, numero: 1 });
+    assert.deepEqual(lireParametresListe({ tri: 'echeance', ordre: 'desc' }).tri, {
+      echeanceSla: -1,
+      numero: -1,
+    });
+    assert.deepEqual(lireParametresListe({ tri: 'statut' }).tri, { statut: 1, numero: 1 });
+    refuseListe({ tri: 'prioriteFinale' }, /Tri invalide/);
+    refuseListe({ tri: 'toString' }, /Tri invalide/);
+    refuseListe({ ordre: 'haut' }, /Ordre invalide/);
+  });
+
+  it('pagine côté serveur, 50 par page au plus', () => {
+    const liste = lireParametresListe({ page: '3', parPage: '20' });
+    assert.equal(liste.page, 3);
+    assert.equal(liste.parPage, 20);
+    assert.equal(lireParametresListe({ parPage: '500' }).parPage, 50);
+    refuseListe({ page: '0' }, /Page invalide/);
+    refuseListe({ page: 'abc' }, /Page invalide/);
+    refuseListe({ parPage: '-5' }, /Taille de page invalide/);
   });
 });

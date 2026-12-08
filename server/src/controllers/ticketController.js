@@ -23,7 +23,7 @@ export async function creer(req, res) {
 }
 
 export async function lister(req, res) {
-  res.json(await listerTickets(req.utilisateur));
+  res.json(await listerTickets(req.utilisateur, req.query));
 }
 
 export async function lire(req, res) {

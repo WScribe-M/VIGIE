@@ -371,20 +371,126 @@ paths:
           $ref: '#/components/responses/Interdit'
     get:
       tags: [Tickets]
-      summary: Tickets visibles, les plus récents d'abord
+      summary: Liste des tickets visibles (tri, recherche, filtres, pagination)
       description: >-
         Un `CLIENT` reçoit les tickets dont il est demandeur, suiveur ou en copie (« Mes
-        demandes ») ; les autres rôles reçoivent tous les tickets. Liste minimale de VIGIE-3 : les
-        50 plus récents, sans filtre ni pagination (VIGIE-6).
+        demandes ») ; les autres rôles reçoivent tous les tickets. La visibilité s'applique toujours,
+        quels que soient les filtres. Filtres combinés par « et » ; plusieurs valeurs d'un même
+        filtre se séparent par une virgule (`priorite=HAUTE,CRITIQUE`) et s'additionnent par « ou ».
+        La recherche `q` accepte un numéro (« VIG-0042 », « vig42 », « 42 »), un morceau du titre ou
+        un morceau du nom du service. Par défaut : les plus récents d'abord, 10 par page.
+      parameters:
+        - in: query
+          name: q
+          schema:
+            type: string
+            maxLength: 100
+          description: Recherche par numéro, titre ou nom de service.
+        - in: query
+          name: statut
+          schema:
+            type: string
+          description: Un ou plusieurs statuts, séparés par une virgule (`NOUVEAU`, `EN_COURS`, `EN_ATTENTE_DEMANDEUR`, `TERMINE`, `ABANDONNE`).
+        - in: query
+          name: priorite
+          schema:
+            type: string
+          description: Une ou plusieurs priorités finales, séparées par une virgule (`BASSE`, `MOYENNE`, `HAUTE`, `CRITIQUE`).
+        - in: query
+          name: domaine
+          schema:
+            type: string
+          description: Un ou plusieurs domaines, séparés par une virgule (`RESEAU`, `INFRASTRUCTURE`, `APPLICATIF`, `BASE_DE_DONNEES`, `A_QUALIFIER`).
+        - in: query
+          name: technicien
+          schema:
+            type: string
+          description: Un ou plusieurs identifiants de technicien, séparés par une virgule.
+        - in: query
+          name: service
+          schema:
+            type: string
+          description: Un ou plusieurs identifiants de service, séparés par une virgule.
+        - in: query
+          name: tri
+          schema:
+            type: string
+            enum: [creation, echeance, priorite, statut]
+            default: creation
+          description: >-
+            `echeance` (échéance SLA), `priorite` (priorité finale, puis échéance), `statut`
+            (ordre alphabétique des libellés), `creation` (date de création).
+        - in: query
+          name: ordre
+          schema:
+            type: string
+            enum: [asc, desc]
+          description: >-
+            Sens du tri. Par défaut : `asc` pour l'échéance et le statut, `desc` pour la priorité
+            (la plus haute d'abord) et la création (la plus récente d'abord).
+        - in: query
+          name: page
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - in: query
+          name: parPage
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 10
+          description: Taille de page ; au-delà de 50, ramenée à 50.
       responses:
         '200':
-          description: Tickets visibles.
+          description: Une page de tickets visibles, avec le total correspondant aux filtres.
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/TicketResume'
+                type: object
+                required:
+                  [
+                    tickets,
+                    total,
+                    page,
+                    parPage,
+                    totalPages,
+                    compteurs,
+                    totalTousStatuts,
+                    minutesParJour,
+                  ]
+                properties:
+                  tickets:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/TicketResume'
+                  total:
+                    type: integer
+                    description: Nombre de tickets visibles qui correspondent aux filtres, toutes pages confondues.
+                    example: 45
+                  page:
+                    type: integer
+                    example: 1
+                  parPage:
+                    type: integer
+                    example: 10
+                  totalPages:
+                    type: integer
+                    description: Au moins 1, même sans résultat.
+                    example: 5
+                  minutesParJour:
+                    type: integer
+                    description: Longueur d'une journée ouvrée, pour afficher « reste 1 j ».
+                    example: 540
+        '400':
+          description: Filtre, tri, ordre ou pagination invalide.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erreur'
+              example:
+                message: Priorité invalide
         '401':
           $ref: '#/components/responses/NonAuthentifie'
 
@@ -535,10 +641,11 @@ paths:
   /tickets/gestionnaires:
     get:
       tags: [Tickets]
-      summary: Gestionnaires actifs, pour l'attribution (GESTIONNAIRE, ADMIN)
+      summary: Gestionnaires actifs, pour l'attribution et le filtre Technicien (GESTIONNAIRE, ADMIN, LECTEUR)
       description: >-
         Liste proposée dans « Technicien responsable » sur la fiche (VIGIE-29), triée par nom puis
-        prénom. Seuls les comptes `GESTIONNAIRE` actifs peuvent recevoir un ticket.
+        prénom. Seuls les comptes `GESTIONNAIRE` actifs peuvent recevoir un ticket. Le `LECTEUR` la lit aussi,
+        pour le filtre « Technicien » de la liste des tickets (VIGIE-6).
       responses:
         '200':
           description: Gestionnaires actifs.
@@ -1331,6 +1438,24 @@ components:
           type: string
           format: date-time
           description: Date d'ouverture.
+        domaine:
+          $ref: '#/components/schemas/Domaine'
+          description: Absent pour un `CLIENT`.
+        updatedAt:
+          type: string
+          format: date-time
+          description: Dernière mise à jour. Absente pour un `CLIENT`.
+        demandeur:
+          $ref: '#/components/schemas/Personne'
+          description: Absent pour un `CLIENT`.
+        technicien:
+          allOf:
+            - $ref: '#/components/schemas/Personne'
+          nullable: true
+          description: Null si le ticket n'est pas assigné. Absent pour un `CLIENT`.
+        sla:
+          $ref: '#/components/schemas/NiveauSla'
+          description: Null pour un ticket clos. Absent pour un `CLIENT`.
 
     Commentaire:
       type: object

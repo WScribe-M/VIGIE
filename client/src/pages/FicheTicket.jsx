@@ -129,6 +129,14 @@ function suiviDuTicket(ticket) {
 // Barre d'actions du support (fiche 06) : prise en charge et changement de statut
 function ActionsSupport({ ticket, utilisateur, onAction, enCours }) {
   const prisParMoi = ticket.technicien?._id === utilisateur.id;
+  // Ticket clos qu'on n'a pas pris et qu'on ne peut pas rouvrir : aucune action, donc pas de barre
+  // (sinon une carte blanche vide s'affiche sous le titre)
+  const aucuneAction =
+    ticket.statut !== 'NOUVEAU' &&
+    !prisParMoi &&
+    !ticket.transitionsPossibles?.length &&
+    STATUTS_CLOS.includes(ticket.statut);
+  if (aucuneAction) return null;
   return (
     <div className={styles.actions}>
       {ticket.statut === 'NOUVEAU' ? (
