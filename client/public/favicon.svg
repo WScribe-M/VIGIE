@@ -1,5 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
   <!-- Favicon VIGIE (docs/ecrans/composants.md, Identité) : le V seul, sans le point, bras épaissis à 5,2
-       pour rester lisible à 16 px ; Pétrole --color-brand-600 (un fichier statique ne lit pas les tokens) -->
+       pour rester lisible à 16 px ; couleur Pétrole du token color-brand-600 (un fichier statique ne lit pas les tokens).
+       Pas de double tiret dans un commentaire XML : le SVG serait invalide et le navigateur l’ignorerait -->
   <polygon fill="#1f5c68" points="0,0 5.2,0 12,13.6 18.8,0 24,0 12,24" />
 </svg>
