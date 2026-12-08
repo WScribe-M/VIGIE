@@ -27,7 +27,12 @@ import {
   notifierTechnicien,
 } from './notificationService.js';
 import { preparerDoublon } from './doublonService.js';
-import { calculerEcheance, echeanceApresAttente, niveauSla } from './slaService.js';
+import {
+  calculerEcheance,
+  echeanceApresAttente,
+  minutesOuvreesEntre,
+  niveauSla,
+} from './slaService.js';
 import {
   dateLimiteContestation,
   DELAI_CONTESTATION_JOURS,
@@ -38,6 +43,8 @@ import {
   verifierReouverture,
 } from './statutService.js';
 import { filtreTicketsVisibles, peutVoirTicket } from './visibiliteService.js';
+// Relances (VIGIE-21), importé à part : la ligne du slaService est aussi modifiée par VIGIE-24
+import { dateRelance } from './relanceService.js';
 
 // Longueur maximale du titre : celle du compteur du formulaire (docs/ecrans/03-creer-un-ticket.md)
 const TITRE_MAX = 120;
@@ -58,7 +65,7 @@ const CHAMPS_CREATION = ['titre', 'description', 'service', 'impact', 'urgence']
 // Ni commentaires ni pièces jointes : chaque story les ajoutera avec ses droits. L'historique
 // (VIGIE-9) n'est lu que par lireTicket, jamais dans une liste.
 const CHAMPS_FICHE =
-  'numero titre description service domaine impact urgence prioriteCalculee prioriteFinale statut dateStatut echeanceSla demandeur technicien createdAt updatedAt dateCloture datePriseEnCharge vuParSupportLe resolution nbReouvertures doublonDe';
+  'numero titre description service domaine impact urgence prioriteCalculee prioriteFinale statut dateStatut echeanceSla demandeur technicien createdAt updatedAt dateCloture datePriseEnCharge vuParSupportLe resolution nbReouvertures doublonDe derniereRelance';
 // Rôles du support : ils font avancer les tickets (une seule équipe, cadrage 3.1)
 const ROLES_SUPPORT = ['GESTIONNAIRE', 'ADMIN'];
 const CHAMPS_LISTE = 'numero titre service statut prioriteFinale echeanceSla createdAt';
@@ -287,6 +294,12 @@ export async function lireTicket(id, utilisateur) {
     };
   }
 
+  // Relance (VIGIE-21) : « Sans réponse de votre part, nous vous relancerons le JJ/MM. » La date vient
+  // du serveur, qui seul connaît le délai paramétré ; null une fois la relance envoyée.
+  if (ticket.statut === 'EN_ATTENTE_DEMANDEUR') {
+    ticket.relancePrevueLe = dateRelance(ticket);
+  }
+
   // Historique (VIGIE-9), affiché sur la fiche par ordre chronologique. Tous ceux qui voient le
   // ticket le voient : il ne contient que des changements de statut, d'assignation, de priorité et
   // de domaine (jamais de note interne), et leurs motifs s'adressent aussi au demandeur. Seule
@@ -344,6 +357,10 @@ export function preparerChangementStatut(actuel, donnees, utilisateur, maintenan
     dateStatut: maintenant,
     // Remplie à la clôture : le délai de contestation de 15 jours part de cette date
     dateCloture: STATUTS_CLOS.includes(vers) ? maintenant : null,
+    // Temps de résolution en minutes ouvrées (Pilotage, VIGIE-24) : TERMINE seulement, un abandon
+    // n'est pas une résolution
+    minutesResolution:
+      vers === 'TERMINE' ? minutesOuvreesEntre(actuel.createdAt, maintenant) : null,
     ...reprise,
   };
   if (resolution) {
@@ -370,7 +387,7 @@ export async function changerStatut(id, donnees, utilisateur) {
     throw new ErreurHttp(404, 'Ticket introuvable');
   }
   const actuel = await Ticket.findById(id)
-    .select('statut dateStatut echeanceSla prioriteFinale niveauAlerteSla')
+    .select('statut dateStatut echeanceSla prioriteFinale niveauAlerteSla createdAt')
     .lean();
   if (!actuel) {
     throw new ErreurHttp(404, 'Ticket introuvable');
@@ -388,6 +405,9 @@ export async function prendreEnCharge(id, utilisateur) {
     throw new ErreurHttp(404, 'Ticket introuvable');
   }
   const maintenant = new Date();
+  // createdAt ne change jamais : le lire avant l'écriture conditionnelle ne crée pas de course
+  const actuel = await Ticket.findById(id).select('createdAt').lean();
+  if (!actuel) throw new ErreurHttp(404, 'Ticket introuvable');
   await appliquerTransition(
     id,
     { statut: 'NOUVEAU', technicien: null },
@@ -397,6 +417,8 @@ export async function prendreEnCharge(id, utilisateur) {
         technicien: utilisateur.id,
         dateStatut: maintenant,
         datePriseEnCharge: maintenant,
+        // Délai de prise en charge en minutes ouvrées (Pilotage, VIGIE-24)
+        minutesPriseEnCharge: minutesOuvreesEntre(actuel.createdAt, maintenant),
       },
       $push: {
         historique: {
@@ -802,6 +824,8 @@ export function preparerReouverture(actuel, donnees, utilisateur, maintenant) {
         statut: 'EN_COURS',
         dateStatut: maintenant,
         dateCloture: null,
+        // Le ticket n'est plus résolu : sa durée sera recalculée à la prochaine clôture
+        minutesResolution: null,
         echeanceSla: calculerEcheance(maintenant, actuel.prioriteFinale),
         niveauAlerteSla: 'AUCUNE',
       },

@@ -63,6 +63,12 @@ function entierPositif(nom, defaut) {
 const uploadTailleMaxMo = entierPositif('UPLOAD_MAX_SIZE_MB', 5);
 const uploadNombreMax = entierPositif('UPLOAD_MAX_FILES', 5);
 
+// Relances (VIGIE-21) : jours calendaires sans réponse avant de relancer le demandeur (3 par défaut)
+const relanceDelai = Number(process.env.REMINDER_DELAY_DAYS ?? 3);
+if (!Number.isInteger(relanceDelai) || relanceDelai < 1) {
+  throw new Error('REMINDER_DELAY_DAYS doit être un nombre entier de jours (minimum 1)');
+}
+
 export const config = {
   port: Number(process.env.PORT ?? 3000),
   clientUrl: process.env.CLIENT_URL ?? 'http://localhost:5173',
@@ -83,4 +89,5 @@ export const config = {
     seuilAlerte: slaSeuilAlerte,
     intervalleAlerteSecondes: slaIntervalle,
   },
+  relance: { delaiJours: relanceDelai },
 };
