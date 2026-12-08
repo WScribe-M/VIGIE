@@ -3,11 +3,14 @@ import { Button } from './Button.jsx';
 import { TRAIT_ICONE } from '../styles/icones.js';
 import styles from './PiecesJointesTicket.module.css';
 import { useState } from 'react';
-import { jetonStocke } from '../api.js';
+import { ErreurApi, telechargerFichier } from '../api.js';
+import { useAuth } from '../auth/AuthContext.jsx';
+import { formaterTaille } from '../utils/fichiers.js';
 
 export function PiecesJointesTicket({ ticketId, piecesJointes = [] }) {
   const [erreur, setErreur] = useState('');
   const [telechargement, setTelechargement] = useState(null);
+  const { deconnexion } = useAuth();
 
   if (!piecesJointes.length) return null;
 
@@ -16,17 +19,7 @@ export function PiecesJointesTicket({ ticketId, piecesJointes = [] }) {
     setTelechargement(piece._id);
 
     try {
-      const reponse = await fetch(`/api/tickets/${ticketId}/pieces-jointes/${piece._id}`, {
-        headers: {
-          Authorization: `Bearer ${jetonStocke.lire()}`,
-        },
-      });
-
-      if (!reponse.ok) {
-        throw new Error('Téléchargement impossible ou accès refusé.');
-      }
-
-      const contenu = await reponse.blob();
+      const contenu = await telechargerFichier(`/tickets/${ticketId}/pieces-jointes/${piece._id}`);
       const url = URL.createObjectURL(contenu);
       const lien = document.createElement('a');
       lien.href = url;
@@ -36,6 +29,11 @@ export function PiecesJointesTicket({ ticketId, piecesJointes = [] }) {
       lien.remove();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
     } catch (e) {
+      // Session expirée ou compte désactivé : retour à la connexion, comme au renouvellement du jeton
+      if (e instanceof ErreurApi && e.status === 401) {
+        deconnexion();
+        return;
+      }
       setErreur(e.message);
     } finally {
       setTelechargement(null);
@@ -60,9 +58,7 @@ export function PiecesJointesTicket({ ticketId, piecesJointes = [] }) {
                 {telechargement === piece._id ? 'Téléchargement…' : piece.nomOriginal}
               </Button>
             </span>
-            <span className={`${styles.taille} text-body-sm`}>
-              {(piece.taille / 1024).toFixed(0)} Ko
-            </span>
+            <span className={`${styles.taille} text-body-sm`}>{formaterTaille(piece.taille)}</span>
           </li>
         ))}
       </ul>

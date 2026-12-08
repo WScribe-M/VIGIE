@@ -306,6 +306,17 @@ export async function lireTicket(id, utilisateur) {
   // exception : un client ne voit pas qui d'autre s'est déclaré concerné (VIGIE-15).
   ticket.historique = masquerConcernes(await preparerHistorique(ticket.historique), utilisateur);
 
+  // Pièces jointes (VIGIE-35) : le nom du fichier sur le disque reste côté serveur ; le client
+  // télécharge par l'identifiant de la pièce, après contrôle des droits
+  ticket.piecesJointes = (ticket.piecesJointes ?? []).map(
+    ({ _id, nomOriginal, typeMime, taille }) => ({
+      _id,
+      nomOriginal,
+      typeMime,
+      taille,
+    }),
+  );
+
   // suiveurs et enCopie ne servent qu'au contrôle de visibilité : on ne les renvoie pas
   delete ticket.suiveurs;
   delete ticket.enCopie;
