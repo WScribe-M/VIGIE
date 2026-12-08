@@ -11,6 +11,7 @@ import { MesDemandes } from './pages/MesDemandes.jsx';
 import { NouveauTicket } from './pages/NouveauTicket.jsx';
 import { PageAVenir } from './pages/PageAVenir.jsx';
 import { TousLesTickets } from './pages/TousLesTickets.jsx';
+import { Utilisateurs } from './pages/Utilisateurs.jsx';
 
 // Catalogue des composants : chargé seulement en développement, absent du build de production
 const Styleguide = import.meta.env.DEV
@@ -61,9 +62,11 @@ function App() {
                 />
               </Route>
               <Route element={<RouteProtegee roles={['ADMIN']} />}>
+                <Route path="/administration/utilisateurs" element={<Utilisateurs />} />
+                {/* Ancienne adresse : la page « Services » (VIGIE-4) n'a pas encore d'écran */}
                 <Route
                   path="/administration"
-                  element={<PageAVenir titre="Administration" story="VIGIE-4, VIGIE-37" />}
+                  element={<Navigate to="/administration/utilisateurs" replace />}
                 />
               </Route>
             </Route>
