@@ -85,8 +85,14 @@ export async function notifierTechnicien(ticketId, technicienId, type) {
 // Alerte SLA (VIGIE-20) : prévient le technicien du ticket ; sans technicien utilisable (ticket encore
 // NOUVEAU, ADMIN, compte désactivé), tous les GESTIONNAIRE actifs, comme pour un nouveau ticket.
 // L'ADMIN n'en reçoit pas (décision du 20/11).
-export async function notifierAlerteSla(ticketId, niveau, technicienId) {
-  const ticket = await Ticket.findById(ticketId)
+// Les modèles et la diffusion s'injectent pour tester le choix des destinataires sans base de données.
+export async function notifierAlerteSla(
+  ticketId,
+  niveau,
+  technicienId,
+  { modeles = { Ticket, User, Notification }, diffuser = emettre } = {},
+) {
+  const ticket = await modeles.Ticket.findById(ticketId)
     .select(CHAMPS_TICKET)
     .populate('service', 'nom')
     .lean();
@@ -94,17 +100,17 @@ export async function notifierAlerteSla(ticketId, niveau, technicienId) {
   // le ticket ou un compte désactivé ne reçoit rien ; ce sont alors les gestionnaires, comme pour un
   // ticket non assigné.
   const technicien = technicienId
-    ? await User.findOne({ _id: technicienId, role: 'GESTIONNAIRE', actif: true })
+    ? await modeles.User.findOne({ _id: technicienId, role: 'GESTIONNAIRE', actif: true })
         .select('_id')
         .lean()
     : null;
   const destinataires = technicien
     ? [technicien._id]
-    : (await User.find({ role: 'GESTIONNAIRE', actif: true }).select('_id').lean()).map(
+    : (await modeles.User.find({ role: 'GESTIONNAIRE', actif: true }).select('_id').lean()).map(
         ({ _id }) => _id,
       );
 
-  const notifications = await Notification.insertMany(
+  const notifications = await modeles.Notification.insertMany(
     destinataires.map((destinataire) => ({
       destinataire,
       type: 'ALERTE_SLA',
@@ -113,7 +119,7 @@ export async function notifierAlerteSla(ticketId, niveau, technicienId) {
     })),
   );
   for (const notification of notifications) {
-    emettre(
+    diffuser(
       roomUtilisateur(notification.destinataire),
       'notification:nouvelle',
       versClient(notification, ticket),
