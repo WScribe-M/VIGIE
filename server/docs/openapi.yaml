@@ -1470,6 +1470,13 @@ components:
           type: string
         type:
           $ref: '#/components/schemas/TypeNotification'
+        niveau:
+          type: string
+          enum: [ORANGE, ROUGE]
+          description: >-
+            Alerte SLA seulement (VIGIE-20) : `ORANGE` quand 75 % du délai est écoulé, `ROUGE` quand
+            l'échéance est dépassée. Envoyée au technicien du ticket, ou à tous les gestionnaires
+            actifs s'il n'est pas assigné.
         lu:
           type: boolean
         date:
@@ -1493,6 +1500,16 @@ components:
               properties:
                 nom:
                   type: string
+            sla:
+              $ref: '#/components/schemas/NiveauSla'
+              description: >-
+                Alertes SLA seulement : niveau et temps restant (ou de retard) au moment de la
+                lecture, comme le badge de délai. Null si le ticket est clos ou suspendu depuis.
+        minutesParJour:
+          type: integer
+          description: >-
+            Alertes SLA seulement, longueur d'une journée ouvrée pour afficher « reste 1 j ».
+          example: 540
 
     CompteurNonLues:
       type: object

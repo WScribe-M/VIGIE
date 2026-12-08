@@ -1,10 +1,11 @@
-import { Bell, Ticket } from 'lucide-react';
+import { Bell, Clock, Ticket } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { useNotifications } from '../notifications/NotificationsContext.jsx';
 import { TRAIT_ICONE } from '../styles/icones.js';
-import { LIBELLES_PRIORITE } from '../styles/libelles.js';
+import { LIBELLES_PRIORITE, LIBELLES_SLA, NIVEAU_SLA_PAR_ALERTE } from '../styles/libelles.js';
 import { formaterDateHeure } from '../utils/dates.js';
+import { detailSla } from '../utils/sla.js';
 import styles from './NotificationBell.module.css';
 
 // Titre affiché pour chaque type ; les autres types arriveront avec leurs stories
@@ -17,8 +18,30 @@ const TITRES = {
   CHANGEMENT_STATUT: 'Statut modifié',
 };
 
+// Titre, icône et détail de la ligne. Une alerte SLA (VIGIE-20) reprend les mots du badge de délai
+// (libelles.js) et le temps restant (« reste 34 min », « retard de 3 h »), comme la fiche 11 ;
+// les autres types montrent la priorité du ticket.
+function contenuLigne({ type, niveau, ticket, minutesParJour }) {
+  if (type !== 'ALERTE_SLA') {
+    return {
+      titre: TITRES[type] ?? 'Notification',
+      Icone: Ticket,
+      detail: ticket && LIBELLES_PRIORITE[ticket.prioriteFinale],
+    };
+  }
+  const niveauSla = NIVEAU_SLA_PAR_ALERTE[niveau];
+  const duree = detailSla(ticket?.sla, minutesParJour);
+  return {
+    titre: LIBELLES_SLA[niveauSla] ?? 'Alerte de délai',
+    Icone: Clock,
+    // En retard : « de 3 h » devient « retard de 3 h » ; le ticket a pu être clos depuis (pas de durée)
+    detail: duree && (ticket.sla.niveau === 'EN_RETARD' ? `retard ${duree}` : duree),
+  };
+}
+
 function Ligne({ notification, onOuvrir }) {
   const { ticket } = notification;
+  const { titre, Icone, detail } = contenuLigne(notification);
   return (
     <li>
       <button
@@ -27,13 +50,14 @@ function Ligne({ notification, onOuvrir }) {
         onClick={() => onOuvrir(notification)}
       >
         <span className={styles.point} aria-hidden="true" />
-        <Ticket size={18} strokeWidth={TRAIT_ICONE} aria-hidden="true" />
+        <Icone size={18} strokeWidth={TRAIT_ICONE} aria-hidden="true" />
         <span className={styles.texte}>
-          <strong>{TITRES[notification.type] ?? 'Notification'}</strong>
+          <strong>{titre}</strong>
           {ticket && (
             <>
               {' '}
-              {ticket.reference} · {ticket.titre} · {LIBELLES_PRIORITE[ticket.prioriteFinale]}
+              {ticket.reference} · {ticket.titre}
+              {detail && ` · ${detail}`}
             </>
           )}
           {!notification.lu && <span className="visuellement-cache"> (non lue)</span>}

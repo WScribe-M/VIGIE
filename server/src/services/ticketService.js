@@ -21,7 +21,7 @@ import {
   notifierTechnicien,
 } from './notificationService.js';
 import { preparerDoublon } from './doublonService.js';
-import { calculerEcheance, niveauSla } from './slaService.js';
+import { calculerEcheance, echeanceApresAttente, niveauSla } from './slaService.js';
 import {
   dateLimiteContestation,
   peutContester,
@@ -309,38 +309,52 @@ function entreeHistorique(utilisateur, champ, ancienneValeur, nouvelleValeur, da
   return { auteur: utilisateur.id, champ, ancienneValeur, nouvelleValeur, motif, date };
 }
 
-// Menu « Changer le statut » (GESTIONNAIRE, ADMIN) ; les règles sont dans statutService
-export async function changerStatut(id, donnees, utilisateur) {
-  if (!mongoose.isObjectIdOrHexString(id)) {
-    throw new ErreurHttp(404, 'Ticket introuvable');
-  }
-  const actuel = await Ticket.findById(id).select('statut').lean();
-  if (!actuel) {
-    throw new ErreurHttp(404, 'Ticket introuvable');
-  }
+// Écriture d'un changement de statut du menu « Changer le statut ». Pure (ticket lu et date fournis)
+// pour être testée sans base de données ; les règles de transition sont dans statutService.
+export function preparerChangementStatut(actuel, donnees, utilisateur, maintenant) {
   const vers = donnees?.statut;
   const { motif, resolution } = verifierChangement(actuel.statut, vers, donnees ?? {});
 
-  const maintenant = new Date();
+  // Reprise du décompte : l'échéance est repoussée du temps passé en attente (VIGIE-20)
+  const reprise = vers === 'EN_COURS' ? echeanceApresAttente(actuel, maintenant) : {};
   const $set = {
     statut: vers,
     dateStatut: maintenant,
     // Remplie à la clôture : le délai de contestation de 15 jours part de cette date
     dateCloture: STATUTS_CLOS.includes(vers) ? maintenant : null,
+    ...reprise,
   };
   if (resolution) {
     $set.resolution = { ...resolution, auteur: utilisateur.id, date: maintenant };
   }
-  await appliquerTransition(
-    id,
-    { statut: actuel.statut },
-    {
+  return {
+    // État attendu. Quand l'échéance est repoussée, elle en fait partie : une requalification faite
+    // entre la lecture et l'écriture ne doit pas être écrasée (409, le ticket est à recharger).
+    filtre: reprise.echeanceSla
+      ? { statut: actuel.statut, echeanceSla: actuel.echeanceSla }
+      : { statut: actuel.statut },
+    miseAJour: {
       $set,
       $push: {
         historique: entreeHistorique(utilisateur, 'statut', actuel.statut, vers, maintenant, motif),
       },
     },
-  );
+  };
+}
+
+// Menu « Changer le statut » (GESTIONNAIRE, ADMIN) ; les règles sont dans statutService
+export async function changerStatut(id, donnees, utilisateur) {
+  if (!mongoose.isObjectIdOrHexString(id)) {
+    throw new ErreurHttp(404, 'Ticket introuvable');
+  }
+  const actuel = await Ticket.findById(id)
+    .select('statut dateStatut echeanceSla prioriteFinale niveauAlerteSla')
+    .lean();
+  if (!actuel) {
+    throw new ErreurHttp(404, 'Ticket introuvable');
+  }
+  const { filtre, miseAJour } = preparerChangementStatut(actuel, donnees, utilisateur, new Date());
+  await appliquerTransition(id, filtre, miseAJour);
   return lireTicket(id, utilisateur);
 }
 
@@ -688,14 +702,24 @@ export function preparerRequalification(actuel, donnees, utilisateur, maintenant
     throw new ErreurHttp(409, 'Ticket clos : la priorité ne peut plus être requalifiée');
   }
   const { priorite, motif } = verifierRequalification(actuel.prioriteFinale, donnees);
+  // En attente du demandeur, le nouveau délai complet part de l'entrée en attente (dateStatut), pas de
+  // maintenant : la reprise (echeanceApresAttente) ajoute ensuite toute l'attente, et le ticket garde
+  // le délai complet de sa nouvelle priorité. dateStatut ne bouge pas : il sert aussi à « Suspendu
+  // depuis… » et à l'ordre de l'onglet « En attente » d'« À traiter ».
+  const enAttente = actuel.statut === 'EN_ATTENTE_DEMANDEUR' && actuel.dateStatut;
   return {
-    // État attendu : si un collègue a requalifié ou clos le ticket entre-temps, rien n'est écrit (409)
-    filtre: { prioriteFinale: actuel.prioriteFinale, statut: { $nin: STATUTS_CLOS } },
+    // État attendu : si un collègue a requalifié ou clos le ticket entre-temps, rien n'est écrit (409).
+    // En attente, on attend aussi la même entrée en attente : une reprise entre-temps changerait la base.
+    filtre: {
+      prioriteFinale: actuel.prioriteFinale,
+      statut: { $nin: STATUTS_CLOS },
+      ...(enAttente && { dateStatut: actuel.dateStatut }),
+    },
     miseAJour: {
       $set: {
         prioriteFinale: priorite,
         rangPriorite: RANG_PRIORITE[priorite],
-        echeanceSla: calculerEcheance(maintenant, priorite),
+        echeanceSla: calculerEcheance(enAttente ? actuel.dateStatut : maintenant, priorite),
         niveauAlerteSla: 'AUCUNE',
       },
       $push: {
@@ -717,7 +741,7 @@ export async function requalifierPriorite(id, donnees, utilisateur) {
   if (!mongoose.isObjectIdOrHexString(id)) {
     throw new ErreurHttp(404, 'Ticket introuvable');
   }
-  const actuel = await Ticket.findById(id).select('statut prioriteFinale').lean();
+  const actuel = await Ticket.findById(id).select('statut prioriteFinale dateStatut').lean();
   if (!actuel) {
     throw new ErreurHttp(404, 'Ticket introuvable');
   }
