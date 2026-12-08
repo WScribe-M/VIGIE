@@ -8,6 +8,7 @@ process.env.JWT_SECRET ??= 'secret-de-test';
 const {
   composerDescription,
   estimerTicket,
+  filtreListe,
   lireParametresListe,
   preparerReouverture,
   preparerChangementStatut,
@@ -296,11 +297,18 @@ describe('lireParametresListe : filtres, recherche, tri et pagination (VIGIE-6)'
   });
 
   it('trie par échéance et par statut, dans le sens demandé', () => {
-    assert.deepEqual(lireParametresListe({ tri: 'echeance' }).tri, { echeanceSla: 1, numero: 1 });
+    // Le groupe (en délai, en attente, clos) passe avant l'échéance, toujours dans le même ordre
+    assert.deepEqual(lireParametresListe({ tri: 'echeance' }).tri, {
+      etapeEcheance: 1,
+      echeanceSla: 1,
+      numero: 1,
+    });
     assert.deepEqual(lireParametresListe({ tri: 'echeance', ordre: 'desc' }).tri, {
+      etapeEcheance: 1,
       echeanceSla: -1,
       numero: -1,
     });
+    assert.deepEqual(Object.keys(lireParametresListe({ tri: 'echeance' }).tri)[0], 'etapeEcheance');
     assert.deepEqual(lireParametresListe({ tri: 'statut' }).tri, { statut: 1, numero: 1 });
     refuseListe({ tri: 'prioriteFinale' }, /Tri invalide/);
     refuseListe({ tri: 'toString' }, /Tri invalide/);
@@ -468,5 +476,31 @@ describe('reprise après attente et requalification (VIGIE-20)', () => {
     );
     assert.equal('echeanceSla' in miseAJour.$set, false);
     assert.deepEqual(filtre, { statut: 'EN_ATTENTE_DEMANDEUR' });
+  });
+});
+
+describe('filtreListe (VIGIE-6, visibilité de la liste)', () => {
+  const client = { id: '665f00000000000000000001', role: 'CLIENT' };
+  const recherche = { $or: [{ titre: /vpn/i }, { numero: 42 }] };
+
+  it("garde la visibilité d'un CLIENT à côté de sa recherche, sans que l'une écrase l'autre", () => {
+    const { $and } = filtreListe(client, [recherche]);
+    assert.equal($and.length, 2);
+    assert.deepEqual($and[0].$or, [
+      { demandeur: client.id },
+      { suiveurs: client.id },
+      { enCopie: client.id },
+    ]);
+    assert.deepEqual($and[1], recherche);
+  });
+
+  it('garde la visibilité même sans aucun critère', () => {
+    assert.deepEqual(filtreListe(client, []).$and[0].$or[0], { demandeur: client.id });
+  });
+
+  it('ne restreint pas le support ni le LECTEUR', () => {
+    for (const role of ['GESTIONNAIRE', 'ADMIN', 'LECTEUR']) {
+      assert.deepEqual(filtreListe({ id: client.id, role }, [recherche]).$and, [{}, recherche]);
+    }
   });
 });

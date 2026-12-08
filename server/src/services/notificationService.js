@@ -1,6 +1,6 @@
 import mongoose from 'mongoose';
 import { Notification, Ticket, User } from '../models/index.js';
-import { emettre, ROOM_SUPPORT, roomUtilisateur } from '../socket/index.js';
+import { emettre, ROOM_PILOTAGE, ROOM_SUPPORT, roomUtilisateur } from '../socket/index.js';
 import { ErreurHttp } from '../utils/ErreurHttp.js';
 import { config } from '../config/env.js';
 import { formaterNumero } from './numeroService.js';
@@ -68,8 +68,9 @@ export async function notifierNouveauTicket(ticketId, createurId) {
       versClient(notification, ticket),
     );
   }
-  // Pour les listes du support (« À traiter », VIGIE-31) : elles se rechargent par l'API
-  emettre(ROOM_SUPPORT, 'ticket:cree', { _id: String(ticketId) });
+  // Pour les listes du support (« À traiter », VIGIE-31) et « Tous les tickets », que le LECTEUR
+  // consulte aussi (room pilotage) : elles se rechargent par l'API
+  emettre([ROOM_SUPPORT, ROOM_PILOTAGE], 'ticket:cree', { _id: String(ticketId) });
 }
 
 // Notification d'un technicien sur un de ses tickets : contestation par le demandeur ou
@@ -120,6 +121,29 @@ export async function notifierAlerteSla(
   );
   for (const notification of notifications) {
     diffuser(
+      roomUtilisateur(notification.destinataire),
+      'notification:nouvelle',
+      versClient(notification, ticket),
+    );
+  }
+}
+
+// Doublon marqué par le support (VIGIE-16) : le demandeur et les suiveurs du doublon apprennent
+// qu'ils suivent désormais le ticket principal, vers lequel pointe la notification
+export async function notifierRattachement(principalId, destinataires) {
+  if (!destinataires.length) return;
+  const [notifications, ticket] = await Promise.all([
+    Notification.insertMany(
+      destinataires.map((destinataire) => ({
+        destinataire,
+        type: 'TICKET_RATTACHE',
+        ticket: principalId,
+      })),
+    ),
+    Ticket.findById(principalId).select(CHAMPS_TICKET).populate('service', 'nom').lean(),
+  ]);
+  for (const notification of notifications) {
+    emettre(
       roomUtilisateur(notification.destinataire),
       'notification:nouvelle',
       versClient(notification, ticket),

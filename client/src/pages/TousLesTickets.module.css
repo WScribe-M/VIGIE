@@ -80,6 +80,12 @@
   overflow: hidden;
 }
 
+/* Rechargement après un changement de filtre : les anciennes lignes restent lisibles mais estompées */
+.rechargement {
+  opacity: 0.6;
+  transition: opacity var(--duration-fast) var(--ease-out);
+}
+
 .defilement {
   overflow-x: auto;
 }

@@ -11,6 +11,8 @@ import styles from './NotificationBell.module.css';
 // Titre affiché pour chaque type ; les autres types arriveront avec leurs stories
 const TITRES = {
   NOUVEAU_TICKET: 'Nouveau ticket',
+  // VIGIE-16 : votre ticket a été rattaché à un autre, que vous suivez désormais
+  TICKET_RATTACHE: 'Ticket rattaché',
   // VIGIE-30 : contestation par le demandeur, réouverture par un collègue
   TICKET_CONTESTE: 'Ticket contesté',
   CHANGEMENT_STATUT: 'Statut modifié',
