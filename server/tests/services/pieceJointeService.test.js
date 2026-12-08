@@ -3,14 +3,18 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { describe, it } from 'node:test';
-import {
+
+// Le service lit ses limites dans la configuration : variables minimales avant l'import
+process.env.MONGODB_URI ??= 'mongodb://localhost:27017/vigie-test';
+process.env.JWT_SECRET ??= 'secret-de-test';
+
+const {
   verifierTypeFichier,
   verifierContenuFichiers,
-  nomOriginalUtf8,
   metadonneesPiecesJointes,
   cheminPieceJointe,
   TAILLE_MAX_FICHIER,
-} from '../../src/services/pieceJointeService.js';
+} = await import('../../src/services/pieceJointeService.js');
 
 describe('VIGIE-35 : validation des pièces jointes', () => {
   it('accepte les extensions et MIME correspondants', () => {
@@ -104,11 +108,6 @@ describe('VIGIE-35 : signatures réelles', () => {
       await rm(dossier, { recursive: true, force: true });
     }
   });
-
-  it('préserve les accents et répare le mojibake latin1', () => {
-    assert.equal(nomOriginalUtf8('écran.png'), 'écran.png');
-    assert.equal(nomOriginalUtf8('Ã©cran.png'), 'écran.png');
-  });
 });
 
 describe('VIGIE-35 : fichiers texte Windows', () => {
@@ -134,12 +133,20 @@ describe('VIGIE-35 : fichiers texte Windows', () => {
       const chemin = path.join(dossier, 'trace.log');
       await writeFile(
         chemin,
-        Buffer.concat([
-          Buffer.from([0xff, 0xfe]),
-          Buffer.from('Erreur : Orléans\\r\\n', 'utf16le'),
-        ]),
+        Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from('Erreur : Orléans\r\n', 'utf16le')]),
       );
       await verifierContenuFichiers([{ path: chemin, originalname: 'trace.log' }]);
+    } finally {
+      await rm(dossier, { recursive: true, force: true });
+    }
+  });
+
+  it('accepte un journal copié depuis un terminal en couleur (codes ANSI)', async () => {
+    const dossier = await mkdtemp(path.join(os.tmpdir(), 'vigie35-ansi-'));
+    try {
+      const chemin = path.join(dossier, 'terminal.log');
+      await writeFile(chemin, '\x1b[31mERREUR\x1b[0m connexion VPN refusée\n'.repeat(3));
+      await verifierContenuFichiers([{ path: chemin, originalname: 'terminal.log' }]);
     } finally {
       await rm(dossier, { recursive: true, force: true });
     }

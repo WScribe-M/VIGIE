@@ -133,7 +133,14 @@ export async function telechargerPieceJointe(req, res) {
     req.utilisateur,
   );
   res.download(pieceJointe.chemin, pieceJointe.nomOriginal, (erreur) => {
-    if (erreur && !res.headersSent) {
+    if (!erreur) return;
+    // Le fichier a pu disparaître du disque après la vérification : 404 pour l'utilisateur, le
+    // détail technique reste dans le journal du serveur
+    console.error(
+      `Téléchargement de la pièce jointe ${req.params.pieceJointeId} impossible :`,
+      erreur,
+    );
+    if (!res.headersSent) {
       res.status(404).json({ message: 'Téléchargement impossible' });
     }
   });

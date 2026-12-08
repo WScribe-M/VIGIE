@@ -628,9 +628,11 @@ export function FicheTicket() {
             <div className={styles.bloc}>
               <h2 className={styles.libelleBloc}>Description</h2>
               <p className={styles.description}>{ticket.description}</p>
-              <PiecesJointesTicket ticketId={ticket._id} piecesJointes={ticket.piecesJointes} />
             </div>
           </section>
+
+          {/* Pièces jointes (VIGIE-35) : carte à part, sous les informations (fiche 06) */}
+          <PiecesJointesTicket ticketId={ticket._id} piecesJointes={ticket.piecesJointes} />
 
           {/* Historique (VIGIE-9) : rechargé avec la fiche à chaque ticket:modifie. Il ira dans
             l'onglet « Historique » quand les échanges et les onglets (VIGIE-50) seront là. */}

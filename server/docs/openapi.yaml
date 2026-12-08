@@ -2142,3 +2142,24 @@ components:
                 jusquau:
                   type: string
                   format: date-time
+            piecesJointes:
+              type: array
+              description: >-
+                Pièces jointes (VIGIE-35), visibles de tous ceux qui voient le ticket. Le fichier se
+                télécharge par `GET /tickets/{id}/pieces-jointes/{pieceJointeId}` ; son nom sur le
+                disque n'est jamais renvoyé.
+              items:
+                type: object
+                properties:
+                  _id:
+                    type: string
+                  nomOriginal:
+                    type: string
+                    example: capture-vpn.png
+                  typeMime:
+                    type: string
+                    example: image/png
+                  taille:
+                    type: integer
+                    description: Taille en octets.
+                    example: 421888
