@@ -333,3 +333,15 @@ describe('droits sur /api/notifications', () => {
     assert.equal(status, 404);
   });
 });
+
+describe('VIGIE-32 : accès aux compteurs du pilotage', () => {
+  it('refuse un visiteur (401) et un CLIENT (403)', async () => {
+    assert.equal((await appeler('/pilotage/compteurs')).status, 401);
+    const { creerJeton } = await import('../src/services/jetonService.js');
+    const jeton = creerJeton({ _id: '665a1f0c2b7e4a0000000001', role: 'CLIENT' });
+    const reponse = await appeler('/pilotage/compteurs', {
+      headers: { Authorization: 'Bearer ' + jeton },
+    });
+    assert.equal(reponse.status, 403);
+  });
+});

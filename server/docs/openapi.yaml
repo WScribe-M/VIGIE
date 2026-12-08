@@ -38,6 +38,44 @@ security:
   - bearerAuth: []
 
 paths:
+  /pilotage/compteurs:
+    get:
+      tags: [Tickets]
+      summary: Compteurs du pilotage en direct (VIGIE-32)
+      description: >-
+        Accessible aux GESTIONNAIRE, LECTEUR et ADMIN. Les valeurs sont recalculées depuis
+        les tickets, et rafraîchies dans la page à chaque événement de la room pilotage.
+        Les tickets en attente du demandeur ont un SLA suspendu et ne sont pas en retard.
+      responses:
+        '200':
+          description: Compteurs globaux du pilotage.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [total, ouverts, enRetard, parStatut, misAJourLe]
+                properties:
+                  total:
+                    type: integer
+                    minimum: 0
+                  ouverts:
+                    type: integer
+                    minimum: 0
+                  enRetard:
+                    type: integer
+                    minimum: 0
+                  parStatut:
+                    type: object
+                    additionalProperties:
+                      type: integer
+                  misAJourLe:
+                    type: string
+                    format: date-time
+        '401':
+          $ref: '#/components/responses/NonAuthentifie'
+        '403':
+          description: Rôle CLIENT non autorisé.
+
   /health:
     get:
       tags: [Système]
