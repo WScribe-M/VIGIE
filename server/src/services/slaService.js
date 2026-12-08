@@ -138,8 +138,9 @@ export function alerteAEnvoyer(ticket, maintenant = new Date(), horaires = confi
 // Sortie de « En attente du demandeur » (cadrage 9.2 et 9.10) : le décompte était suspendu, l'échéance
 // est repoussée du temps passé en attente. Ce temps est compté en minutes ouvrées, comme le délai : une
 // attente du vendredi 17 h au lundi 10 h ne fait pas perdre 65 heures, seulement 2 h.
-// L'attente se compte depuis dateStatut ; une requalification faite pendant l'attente remet dateStatut
-// à la requalification (preparerRequalification), car elle repart déjà d'un délai complet.
+// L'attente se compte depuis dateStatut, l'entrée en attente. Une requalification faite pendant l'attente
+// calcule son délai complet depuis cette même date (preparerRequalification) : l'attente n'est donc
+// comptée qu'une fois, à la reprise.
 // Niveau d'alerte : on garde le plus faible du niveau déjà envoyé et de celui de la nouvelle échéance.
 // Un ticket encore en retard après 10 min d'attente n'est donc pas alerté une seconde fois, et l'alerte
 // ne repart que si l'échéance repoussée repasse vraiment sous un seuil (cadrage 9.2).

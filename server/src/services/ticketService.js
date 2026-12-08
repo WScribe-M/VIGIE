@@ -702,18 +702,25 @@ export function preparerRequalification(actuel, donnees, utilisateur, maintenant
     throw new ErreurHttp(409, 'Ticket clos : la priorité ne peut plus être requalifiée');
   }
   const { priorite, motif } = verifierRequalification(actuel.prioriteFinale, donnees);
+  // En attente du demandeur, le nouveau délai complet part de l'entrée en attente (dateStatut), pas de
+  // maintenant : la reprise (echeanceApresAttente) ajoute ensuite toute l'attente, et le ticket garde
+  // le délai complet de sa nouvelle priorité. dateStatut ne bouge pas : il sert aussi à « Suspendu
+  // depuis… » et à l'ordre de l'onglet « En attente » d'« À traiter ».
+  const enAttente = actuel.statut === 'EN_ATTENTE_DEMANDEUR' && actuel.dateStatut;
   return {
-    // État attendu : si un collègue a requalifié ou clos le ticket entre-temps, rien n'est écrit (409)
-    filtre: { prioriteFinale: actuel.prioriteFinale, statut: { $nin: STATUTS_CLOS } },
+    // État attendu : si un collègue a requalifié ou clos le ticket entre-temps, rien n'est écrit (409).
+    // En attente, on attend aussi la même entrée en attente : une reprise entre-temps changerait la base.
+    filtre: {
+      prioriteFinale: actuel.prioriteFinale,
+      statut: { $nin: STATUTS_CLOS },
+      ...(enAttente && { dateStatut: actuel.dateStatut }),
+    },
     miseAJour: {
       $set: {
         prioriteFinale: priorite,
         rangPriorite: RANG_PRIORITE[priorite],
-        echeanceSla: calculerEcheance(maintenant, priorite),
+        echeanceSla: calculerEcheance(enAttente ? actuel.dateStatut : maintenant, priorite),
         niveauAlerteSla: 'AUCUNE',
-        // Pendant l'attente du demandeur, le nouveau délai complet repart d'ici : l'attente d'avant ne
-        // doit plus compter à la reprise (echeanceApresAttente la lit depuis dateStatut, VIGIE-20)
-        ...(actuel.statut === 'EN_ATTENTE_DEMANDEUR' ? { dateStatut: maintenant } : {}),
       },
       $push: {
         historique: entreeHistorique(
@@ -734,7 +741,7 @@ export async function requalifierPriorite(id, donnees, utilisateur) {
   if (!mongoose.isObjectIdOrHexString(id)) {
     throw new ErreurHttp(404, 'Ticket introuvable');
   }
-  const actuel = await Ticket.findById(id).select('statut prioriteFinale').lean();
+  const actuel = await Ticket.findById(id).select('statut prioriteFinale dateStatut').lean();
   if (!actuel) {
     throw new ErreurHttp(404, 'Ticket introuvable');
   }
