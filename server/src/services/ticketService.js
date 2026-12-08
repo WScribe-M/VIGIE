@@ -27,7 +27,6 @@ import {
   notifierTechnicien,
 } from './notificationService.js';
 import { preparerDoublon } from './doublonService.js';
-import { dateRelance } from './relanceService.js';
 import { calculerEcheance, echeanceApresAttente, niveauSla } from './slaService.js';
 import {
   dateLimiteContestation,
@@ -39,6 +38,8 @@ import {
   verifierReouverture,
 } from './statutService.js';
 import { filtreTicketsVisibles, peutVoirTicket } from './visibiliteService.js';
+// Relances (VIGIE-21), importé à part : la ligne du slaService est aussi modifiée par VIGIE-24
+import { dateRelance } from './relanceService.js';
 
 // Longueur maximale du titre : celle du compteur du formulaire (docs/ecrans/03-creer-un-ticket.md)
 const TITRE_MAX = 120;
