@@ -9,6 +9,7 @@ import {
   maFile,
   prendreEnCharge,
   requalifierPriorite,
+  rouvrirTicket,
 } from '../services/ticketService.js';
 import {
   ajouterCommentaire,
@@ -48,6 +49,10 @@ export async function modifierStatut(req, res) {
 
 export async function requalifier(req, res) {
   res.json(await requalifierPriorite(req.params.id, req.body, req.utilisateur));
+}
+
+export async function rouvrir(req, res) {
+  res.json(await rouvrirTicket(req.params.id, req.body, req.utilisateur));
 }
 
 export async function file(req, res) {

@@ -8,7 +8,12 @@ import { formaterDateHeure } from '../utils/dates.js';
 import styles from './NotificationBell.module.css';
 
 // Titre affiché pour chaque type ; les autres types arriveront avec leurs stories
-const TITRES = { NOUVEAU_TICKET: 'Nouveau ticket' };
+const TITRES = {
+  NOUVEAU_TICKET: 'Nouveau ticket',
+  // VIGIE-30 : contestation par le demandeur, réouverture par un collègue
+  TICKET_CONTESTE: 'Ticket contesté',
+  CHANGEMENT_STATUT: 'Statut modifié',
+};
 
 function Ligne({ notification, onOuvrir }) {
   const { ticket } = notification;

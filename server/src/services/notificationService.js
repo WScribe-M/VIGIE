@@ -62,6 +62,16 @@ export async function notifierNouveauTicket(ticketId, createurId) {
   emettre(ROOM_SUPPORT, 'ticket:cree', { _id: String(ticketId) });
 }
 
+// Notification d'un technicien sur un de ses tickets : contestation par le demandeur ou
+// réouverture par un collègue (VIGIE-30). Enregistrée en base, puis émise dans sa room personnelle.
+export async function notifierTechnicien(ticketId, technicienId, type) {
+  const [notification, ticket] = await Promise.all([
+    Notification.create({ destinataire: technicienId, type, ticket: ticketId }),
+    Ticket.findById(ticketId).select(CHAMPS_TICKET).populate('service', 'nom').lean(),
+  ]);
+  emettre(roomUtilisateur(technicienId), 'notification:nouvelle', versClient(notification, ticket));
+}
+
 // Mes notifications, les plus récentes d'abord, et le nombre de non lues (badge de la cloche)
 export async function listerNotifications(utilisateur, { nonLuesSeulement = false } = {}) {
   const filtre = { destinataire: utilisateur.id };
