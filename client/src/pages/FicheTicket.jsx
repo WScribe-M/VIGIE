@@ -498,10 +498,7 @@ export function FicheTicket() {
             <div className={styles.bloc}>
               <h2 className={styles.libelleBloc}>Description</h2>
               <p className={styles.description}>{ticket.description}</p>
-              <PiecesJointesTicket
-                ticketId={ticket._id}
-                piecesJointes={ticket.piecesJointes}
-              />
+              <PiecesJointesTicket ticketId={ticket._id} piecesJointes={ticket.piecesJointes} />
             </div>
           </section>
 

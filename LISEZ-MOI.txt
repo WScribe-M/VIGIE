@@ -1,0 +1,21 @@
+VIGIE-35 — Correctifs (8 décembre 2026)
+
+Archive partielle : les fichiers inclus remplacent uniquement leurs homologues dans le projet.
+Ne PAS utiliser comme dépôt Git complet.
+
+1. Depuis PowerShell, dans VIGIE :
+   Expand-Archive -LiteralPath 'CHEMIN_DU_ZIP' -DestinationPath . -Force
+2. Vérifier :
+   .\verifier-vigie35.ps1
+   Si PowerShell bloque le script : powershell -ExecutionPolicy Bypass -File .\verifier-vigie35.ps1
+
+Le script formate seulement les fichiers du patch, lance lint, format:check, tests serveur et build.
+Il ne fait ni commit, ni merge, ni push.
+
+IMPORTANT : l'alignement complet avec origin/main et les conflits de la Pull Request
+restent à vérifier dans ton dépôt Git. Cette archive est basée sur les fichiers que
+tu as envoyés et non sur un état à jour garanti de main.
+
+Vérifications effectuées ici : node --check sur les fichiers JavaScript côté serveur.
+Limite : les dépendances npm n'ont pas pu être installées dans cet environnement.
+Les tests, lint, Prettier et le build ne sont donc pas certifiés.

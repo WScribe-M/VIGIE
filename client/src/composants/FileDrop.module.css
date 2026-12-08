@@ -1,0 +1,68 @@
+.conteneur {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.libelle {
+  font-weight: 600;
+  color: var(--color-neutral-900);
+}
+.zone {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  min-height: 64px;
+  gap: 4px;
+  padding: 10px 12px;
+  border: 1.5px dashed var(--color-neutral-300);
+  border-radius: var(--radius-md);
+  background: var(--color-neutral-50);
+  color: var(--color-neutral-600);
+  font-size: 13px;
+}
+.survol {
+  border-color: var(--color-brand-600);
+  background: var(--color-neutral-100);
+}
+.parcourir {
+  cursor: pointer;
+  color: var(--color-brand-600);
+  font-weight: 600;
+  text-decoration: underline;
+}
+.parcourir:focus-within {
+  outline: 2px solid var(--color-brand-600);
+}
+.champ {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  overflow: hidden;
+}
+.champ:focus-visible + span {
+  outline: 2px solid var(--color-brand-600);
+}
+.liste {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  border-top: 1px solid var(--color-neutral-200);
+}
+.fichier {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--color-neutral-200);
+}
+.nom {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.erreur {
+  color: var(--color-feedback-danger-fg);
+  margin: 0;
+}

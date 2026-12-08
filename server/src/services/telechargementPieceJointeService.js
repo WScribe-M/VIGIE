@@ -1,4 +1,3 @@
-
 import { access } from 'node:fs/promises';
 import mongoose from 'mongoose';
 import { Ticket } from '../models/index.js';
@@ -13,10 +12,7 @@ import { filtreTicketsVisibles } from './visibiliteService.js';
 export async function trouverPieceJointe(ticketId, pieceJointeId, utilisateur) {
   // Identifiants invalides et ressources non autorisées renvoient le
   // même code 404 : cela évite de révéler l'existence d'un ticket.
-  if (
-    !mongoose.isObjectIdOrHexString(ticketId) ||
-    !mongoose.isObjectIdOrHexString(pieceJointeId)
-  ) {
+  if (!mongoose.isObjectIdOrHexString(ticketId) || !mongoose.isObjectIdOrHexString(pieceJointeId)) {
     throw new ErreurHttp(404, 'Pièce jointe introuvable');
   }
 

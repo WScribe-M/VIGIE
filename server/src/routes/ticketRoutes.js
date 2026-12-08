@@ -1,4 +1,3 @@
-
 import { Router } from 'express';
 import {
   attribuer,
@@ -14,6 +13,7 @@ import {
   prendre,
   rejoindre,
   requalifier,
+  rouvrir,
   similaires,
   telechargerPieceJointe,
 } from '../controllers/ticketController.js';
@@ -39,7 +39,7 @@ ticketRoutes.get('/ma-file', autoriser('GESTIONNAIRE', 'ADMIN'), file);
 ticketRoutes.get('/similaires', autoriser('CLIENT'), similaires);
 
 // Gestionnaires actifs proposés pour l'attribution (VIGIE-29), avant '/:id'.
-ticketRoutes.get('/gestionnaires', autoriser('GESTIONNAIRE', 'ADMIN'), gestionnaires);
+ticketRoutes.get('/gestionnaires', autoriser('GESTIONNAIRE', 'ADMIN', 'LECTEUR'), gestionnaires);
 
 // La visibilité du ticket est vérifiée dans le service.
 ticketRoutes.get('/:id', lire);
@@ -58,6 +58,9 @@ ticketRoutes.patch('/:id/statut', autoriser('GESTIONNAIRE', 'ADMIN'), modifierSt
 
 // Requalification (VIGIE-5) : réservée au support.
 ticketRoutes.patch('/:id/priorite', autoriser('GESTIONNAIRE', 'ADMIN'), requalifier);
+
+// Contestation du demandeur et réouverture par le support (VIGIE-30).
+ticketRoutes.post('/:id/reouverture', autoriser('CLIENT', 'GESTIONNAIRE', 'ADMIN'), rouvrir);
 
 // Attribution (VIGIE-29) : tout le support peut choisir un gestionnaire actif.
 ticketRoutes.patch('/:id/technicien', autoriser('GESTIONNAIRE', 'ADMIN'), attribuer);

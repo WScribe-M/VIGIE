@@ -21,6 +21,7 @@ import { Select, TextArea, TextField } from '../composants/Champs.jsx';
 import { ChoiceGroup } from '../composants/ChoiceCard.jsx';
 import { DelayEstimate } from '../composants/DelayEstimate.jsx';
 import { DuplicatePanel } from '../composants/DuplicatePanel.jsx';
+import { FileDrop } from '../composants/FileDrop.jsx';
 import { EmptyState, ErrorState, Skeleton } from '../composants/Etats.jsx';
 import { HistoriqueTicket } from '../composants/HistoriqueTicket.jsx';
 import { MenuStatut } from '../composants/MenuStatut.jsx';
@@ -504,6 +505,10 @@ export function Styleguide() {
             </div>
           </div>
         ))}
+      </Bloc>
+
+      <Bloc titre="FileDrop" note="Zone de dépôt · 64 px · Lin et Sable">
+        <FileDrop fichiers={[]} onChange={() => {}} />
       </Bloc>
 
       <Bloc titre="Typographie" note="Figtree · une classe par usage (styles/typographie.css)">

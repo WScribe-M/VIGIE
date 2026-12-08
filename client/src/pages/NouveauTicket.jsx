@@ -299,11 +299,14 @@ export function NouveauTicket() {
     try {
       const corps = new FormData();
       corps.append('titre', champs.titre);
-      corps.append('description', JSON.stringify({
-        probleme: champs.probleme,
-        depuis: champs.depuis,
-        messageErreur: champs.messageErreur,
-      }));
+      corps.append(
+        'description',
+        JSON.stringify({
+          probleme: champs.probleme,
+          depuis: champs.depuis,
+          messageErreur: champs.messageErreur,
+        }),
+      );
       corps.append('service', champs.service);
       corps.append('impact', reponses.impact);
       corps.append('urgence', reponses.urgence);
@@ -409,10 +412,7 @@ export function NouveauTicket() {
                   />
                 )}
 
-                <PiecesJointesCreation
-                  fichiers={piecesJointes}
-                  onChange={setPiecesJointes}
-                />
+                <PiecesJointesCreation fichiers={piecesJointes} onChange={setPiecesJointes} />
                 <div className={styles.pied}>
                   <Button variante="secondaire" onClick={() => navigate('/mes-demandes')}>
                     Annuler

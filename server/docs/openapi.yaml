@@ -357,7 +357,7 @@ paths:
                   type: string
                 description:
                   type: string
-                  description: Objet JSON contenant probleme, depuis et messageErreur.
+                  description: Chaîne JSON encodant l'objet { probleme, depuis, messageErreur }. Réponse 400 si JSON invalide.
                 service:
                   type: string
                 impact:
@@ -370,9 +370,6 @@ paths:
                   items:
                     type: string
                     format: binary
-            encoding:
-              piecesJointes:
-                contentType: application/octet-stream
       responses:
         '201':
           description: Ticket créé.
@@ -383,7 +380,8 @@ paths:
         '400':
           description: >-
             Champ manquant ou invalide, service inconnu ou désactivé, ou champ non autorisé
-            (priorité, délai, statut, demandeur…).
+            (priorité, délai, statut, demandeur…), fichier trop volumineux, trop de fichiers,
+            contenu ne correspondant pas à son format ou multipart mal formé.
           content:
             application/json:
               schema:

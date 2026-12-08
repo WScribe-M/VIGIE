@@ -187,16 +187,18 @@ describe('droits sur /api/tickets (sans base : les middlewares répondent avant)
     assert.equal(status, 404);
   });
 
-  it('seul le support attribue un ticket et liste les gestionnaires (403 pour CLIENT et LECTEUR)', async () => {
+  it('seul le support attribue un ticket et le CLIENT ne liste pas les gestionnaires (403)', async () => {
     for (const role of ['CLIENT', 'LECTEUR']) {
       const attribution = await appeler(`/tickets/${ID}/technicien`, {
         method: 'PATCH',
         headers: await entetes(role),
         body: JSON.stringify({ technicienId: ID }),
       });
-      const liste = await appeler('/tickets/gestionnaires', { headers: await entetes(role) });
       assert.equal(attribution.status, 403, role);
-      assert.equal(liste.status, 403, role);
+      if (role === 'CLIENT') {
+        const liste = await appeler('/tickets/gestionnaires', { headers: await entetes(role) });
+        assert.equal(liste.status, 403);
+      }
     }
   });
 

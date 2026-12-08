@@ -1,4 +1,3 @@
-
 import { chercherSimilaires, rejoindreTicket } from '../services/doublonService.js';
 import { trouverPieceJointe } from '../services/telechargementPieceJointeService.js';
 import {
@@ -11,23 +10,21 @@ import {
   maFile,
   prendreEnCharge,
   requalifierPriorite,
+  rouvrirTicket,
 } from '../services/ticketService.js';
 import {
   ajouterCommentaire,
   attribuerTechnicien,
   listerGestionnaires,
 } from '../services/ticketInteractionService.js';
-import {
-  metadonneesPiecesJointes,
-  nettoyerFichiers,
-} from '../services/pieceJointeService.js';
+import { metadonneesPiecesJointes, nettoyerFichiers } from '../services/pieceJointeService.js';
 import { ErreurHttp } from '../utils/ErreurHttp.js';
 
 // L'identité vient toujours du jeton (req.utilisateur), jamais du formulaire.
 
 // Avec multipart/form-data, la description arrive sous forme de chaîne JSON.
 // Avec une requête JSON classique, elle est déjà un objet : on préserve ce fonctionnement.
-function preparerDonneesCreation(req) {
+export function preparerDonneesCreation(req) {
   const donnees = { ...req.body };
 
   if (typeof donnees.description === 'string') {
@@ -66,7 +63,7 @@ export async function creer(req, res) {
 }
 
 export async function lister(req, res) {
-  res.json(await listerTickets(req.utilisateur));
+  res.json(await listerTickets(req.utilisateur, req.query));
 }
 
 export async function lire(req, res) {
@@ -91,6 +88,10 @@ export async function modifierStatut(req, res) {
 
 export async function requalifier(req, res) {
   res.json(await requalifierPriorite(req.params.id, req.body, req.utilisateur));
+}
+
+export async function rouvrir(req, res) {
+  res.json(await rouvrirTicket(req.params.id, req.body, req.utilisateur));
 }
 
 export async function file(req, res) {
@@ -118,6 +119,7 @@ export async function commenter(req, res) {
 export async function gestionnaires(req, res) {
   res.json(await listerGestionnaires());
 }
+
 // VIGIE-35 : téléchargement sécurisé d'une pièce jointe.
 export async function telechargerPieceJointe(req, res) {
   const pieceJointe = await trouverPieceJointe(
