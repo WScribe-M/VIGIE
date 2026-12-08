@@ -1,4 +1,5 @@
 import { chercherSimilaires, rejoindreTicket } from '../services/doublonService.js';
+import { trouverPieceJointe } from '../services/telechargementPieceJointeService.js';
 import {
   changerStatut,
   chercherPrincipaux,
@@ -20,10 +21,38 @@ import {
   listerGestionnaires,
 } from '../services/ticketInteractionService.js';
 
+import { metadonneesPiecesJointes, nettoyerFichiers } from '../services/pieceJointeService.js';
+import { ErreurHttp } from '../utils/ErreurHttp.js';
+
 // L'utilisateur vient toujours du jeton (req.utilisateur), jamais du corps de la requête
 
+// VIGIE-35 : description JSON dans un formulaire multipart.
+export function preparerDonneesCreation(req) {
+  const donnees = { ...req.body };
+  if (typeof donnees.description === 'string') {
+    try {
+      donnees.description = JSON.parse(donnees.description);
+    } catch {
+      throw new ErreurHttp(400, 'Description invalide');
+    }
+  }
+  return donnees;
+}
+
 export async function creer(req, res) {
-  res.status(201).json(await creerTicket(req.body, req.utilisateur));
+  const fichiers = req.files ?? [];
+  try {
+    const donnees = preparerDonneesCreation(req);
+    const piecesJointes = metadonneesPiecesJointes(fichiers);
+    res.status(201).json(await creerTicket(donnees, req.utilisateur, piecesJointes));
+  } catch (erreur) {
+    try {
+      await nettoyerFichiers(fichiers);
+    } catch (erreurNettoyage) {
+      console.error('Nettoyage des pièces jointes impossible', erreurNettoyage);
+    }
+    throw erreur;
+  }
 }
 
 export async function lister(req, res) {
@@ -94,4 +123,18 @@ export async function principauxPossibles(req, res) {
 
 export async function rattacher(req, res) {
   res.json(await marquerDoublon(req.params.id, req.body, req.utilisateur));
+}
+
+// VIGIE-35 : téléchargement après vérification de visibilité du ticket.
+export async function telechargerPieceJointe(req, res) {
+  const pieceJointe = await trouverPieceJointe(
+    req.params.id,
+    req.params.pieceJointeId,
+    req.utilisateur,
+  );
+  res.download(pieceJointe.chemin, pieceJointe.nomOriginal, (erreur) => {
+    if (erreur && !res.headersSent) {
+      res.status(404).json({ message: 'Téléchargement impossible' });
+    }
+  });
 }

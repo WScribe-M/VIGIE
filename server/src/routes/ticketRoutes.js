@@ -18,13 +18,16 @@ import {
   requalifier,
   rouvrir,
   similaires,
+  telechargerPieceJointe,
 } from '../controllers/ticketController.js';
 import { autoriser } from '../middlewares/auth.js';
+import { recevoirPiecesJointes } from '../services/pieceJointeService.js';
 
 export const ticketRoutes = Router();
 
 // Tout utilisateur connecté ; le LECTEUR est bloqué en écriture par ROUTES_PROTEGEES (app.js)
-ticketRoutes.post('/', creer);
+// VIGIE-35 : création JSON ou multipart avec pièces jointes.
+ticketRoutes.post('/', recevoirPiecesJointes, creer);
 ticketRoutes.get('/', lister);
 // Avant '/:id', sinon « estimation » serait lu comme un identifiant de ticket
 ticketRoutes.get('/estimation', estimer);
@@ -39,6 +42,8 @@ ticketRoutes.get('/similaires', autoriser('CLIENT'), similaires);
 // Le LECTEUR la lit aussi : elle alimente le filtre « Technicien » de la liste (VIGIE-6)
 ticketRoutes.get('/gestionnaires', autoriser('GESTIONNAIRE', 'ADMIN', 'LECTEUR'), gestionnaires);
 ticketRoutes.get('/:id', lire);
+// VIGIE-35 : le service vérifie les droits avant tout accès au fichier.
+ticketRoutes.get('/:id/pieces-jointes/:pieceJointeId', telechargerPieceJointe);
 
 // « Je suis aussi concerné » (VIGIE-15) : le client connecté devient suiveur du ticket
 ticketRoutes.post('/:id/suiveurs', autoriser('CLIENT'), rejoindre);
