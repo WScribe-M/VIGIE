@@ -5,6 +5,7 @@ import {
   CircleAlert,
   Clock,
   Flag,
+  GitMerge,
   History,
   Layers,
   RotateCcw,
@@ -13,7 +14,7 @@ import {
   UserRound,
 } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
-import { useNavigate, useParams } from 'react-router';
+import { Link, useNavigate, useParams } from 'react-router';
 import { appelerApi } from '../api.js';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { MENU_PAR_ROLE } from '../auth/roles.js';
@@ -22,6 +23,7 @@ import { Button } from '../composants/Button.jsx';
 import { Select, TextArea } from '../composants/Champs.jsx';
 import { CarteContestation, EncartRouvert } from '../composants/Contestation.jsx';
 import { EmptyState, ErrorState, Skeleton } from '../composants/Etats.jsx';
+import { FenetreDoublon } from '../composants/FenetreDoublon.jsx';
 import { HistoriqueTicket } from '../composants/HistoriqueTicket.jsx';
 import { MenuStatut } from '../composants/MenuStatut.jsx';
 import { Modal } from '../composants/Modal.jsx';
@@ -131,13 +133,10 @@ function suiviDuTicket(ticket) {
 // Barre d'actions du support (fiche 06) : prise en charge et changement de statut
 function ActionsSupport({ ticket, utilisateur, onAction, enCours }) {
   const prisParMoi = ticket.technicien?._id === utilisateur.id;
-  // Ticket clos qu'on n'a pas pris et qu'on ne peut pas rouvrir : aucune action, donc pas de barre
-  // (sinon une carte blanche vide s'affiche sous le titre)
-  const aucuneAction =
-    ticket.statut !== 'NOUVEAU' &&
-    !prisParMoi &&
-    !ticket.transitionsPossibles?.length &&
-    STATUTS_CLOS.includes(ticket.statut);
+  // Ticket abandonné qu'on n'a pas pris : aucune action, donc pas de barre (sinon une carte blanche
+  // vide s'affiche sous le titre). Un ticket terminé garde « Rouvrir le ticket » (VIGIE-30), pour
+  // tout le support et pas seulement son technicien.
+  const aucuneAction = ticket.statut === 'ABANDONNE' && !prisParMoi;
   if (aucuneAction) return null;
   return (
     <div className={styles.actions}>
@@ -183,6 +182,17 @@ function ActionsSupport({ ticket, utilisateur, onAction, enCours }) {
           onClick={() => onAction('priorite')}
         >
           Requalifier la priorité
+        </Button>
+      )}
+      {/* VIGIE-16 : rattacher ce ticket à un autre, tant qu'il est ouvert */}
+      {!STATUTS_CLOS.includes(ticket.statut) && (
+        <Button
+          variante="secondaire"
+          icone={GitMerge}
+          disabled={Boolean(enCours)}
+          onClick={() => onAction('doublon')}
+        >
+          Marquer comme doublon
         </Button>
       )}
     </div>
@@ -297,6 +307,9 @@ export function FicheTicket() {
   function surAction(type, statut) {
     if (type === 'prise') {
       executer('prise', `/tickets/${id}/prise-en-charge`, { methode: 'POST' });
+    } else if (type === 'doublon') {
+      setErreurAction(null);
+      setModale('DOUBLON');
     } else if (type === 'reouverture') {
       setSaisie({ cause: '', solution: '', motif: '', priorite: '' });
       setErreursSaisie({});
@@ -373,6 +386,15 @@ export function FicheTicket() {
       return;
     }
     if (await rouvrir(saisie.motif.trim())) setModale(null);
+  }
+
+  // VIGIE-16 : le ticket est abandonné et rattaché au principal choisi ; la fiche se recharge
+  async function rattacher(principal) {
+    const reussi = await executer('doublon', `/tickets/${id}/doublon`, {
+      methode: 'POST',
+      corps: { principalId: principal._id },
+    });
+    if (reussi) setModale(null);
   }
 
   const modifierSaisie = (champ) => (event) => {
@@ -481,7 +503,19 @@ export function FicheTicket() {
         {/* Abandonné : pas de frise, un message avec le motif (fiche 05) */}
         {abandonne ? (
           <p className={styles.messageAbandon}>
-            Abandonné{ticket.motifAbandon ? ` : ${ticket.motifAbandon}` : '.'}
+            {ticket.doublonDe ? (
+              // VIGIE-16, fiche 05 : « Abandonné : rattaché à INC-1015 (doublon). Vous suivez
+              // désormais ce ticket. » (le demandeur et les suiveurs sont devenus suiveurs)
+              <>
+                Abandonné : rattaché à{' '}
+                <Link to={`/tickets/${ticket.doublonDe._id}`} className={styles.lienTicket}>
+                  {ticket.doublonDe.reference}
+                </Link>{' '}
+                (doublon).{!support && ' Vous suivez désormais ce ticket.'}
+              </>
+            ) : (
+              <>Abandonné{ticket.motifAbandon ? ` : ${ticket.motifAbandon}` : '.'}</>
+            )}
           </p>
         ) : (
           !support && <ProgressTracker {...suiviDuTicket(ticket)} />
@@ -530,6 +564,21 @@ export function FicheTicket() {
               {ticket.echeanceSla && (
                 <Information icone={<Clock {...ICONE_16} />} libelle="Échéance">
                   {formaterDateHeure(ticket.echeanceSla)}
+                </Information>
+              )}
+              {/* VIGIE-16, fiche 06 : « Doublons · 1 rattaché (INC-1026) » */}
+              {support && ticket.doublons?.length > 0 && (
+                <Information icone={<GitMerge {...ICONE_16} />} libelle="Doublons">
+                  {ticket.doublons.length} rattaché{ticket.doublons.length > 1 ? 's' : ''} (
+                  {ticket.doublons.map((doublon, index) => (
+                    <span key={doublon._id}>
+                      {index > 0 && ', '}
+                      <Link to={`/tickets/${doublon._id}`} className={styles.lienTicket}>
+                        {doublon.reference}
+                      </Link>
+                    </span>
+                  ))}
+                  )
                 </Information>
               )}
               {support && (
@@ -708,6 +757,18 @@ export function FicheTicket() {
         />
         {erreurAction && <p className={styles.erreurModale}>{erreurAction}</p>}
       </Modal>
+
+      {/* Doublon (VIGIE-16) : la fenêtre ne s'affiche qu'une fois le ticket chargé */}
+      {ticket && (
+        <FenetreDoublon
+          ticket={ticket}
+          ouverte={modale === 'DOUBLON'}
+          onFermer={() => setModale(null)}
+          onValider={rattacher}
+          enCours={enCours === 'doublon'}
+          erreur={erreurAction}
+        />
+      )}
 
       {/* Réouverture par le support (VIGIE-30) */}
       <Modal

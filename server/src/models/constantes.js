@@ -32,10 +32,20 @@ export const CANAUX = ['APPLICATION', 'TELEPHONE', 'EMAIL', 'DIRECT'];
 
 // Champs tracés dans l'historique d'un ticket (VIGIE-9) : statut, assignation, priorité, domaine
 // concerne : un client s'est déclaré concerné par un doublon à la saisie (VIGIE-15)
-export const CHAMPS_HISTORIQUE = ['statut', 'technicien', 'priorite', 'domaine', 'concerne'];
+// doublon : le support a rattaché un autre ticket à celui-ci comme doublon (VIGIE-16)
+export const CHAMPS_HISTORIQUE = [
+  'statut',
+  'technicien',
+  'priorite',
+  'domaine',
+  'concerne',
+  'doublon',
+];
 
 export const TYPES_NOTIFICATION = [
   'NOUVEAU_TICKET',
+  // Le ticket d'un demandeur a été rattaché à un autre comme doublon (VIGIE-16)
+  'TICKET_RATTACHE',
   'TICKET_MIS_A_JOUR',
   'CHANGEMENT_STATUT',
   'NOUVEAU_COMMENTAIRE',

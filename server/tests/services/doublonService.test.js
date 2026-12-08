@@ -6,6 +6,10 @@ process.env.JWT_SECRET ??= 'secret-de-test';
 
 const {
   CHAMP_CONCERNE,
+  CHAMP_DOUBLON,
+  chercherPrincipaux,
+  preparerDoublon,
+  verifierDoublon,
   SUGGESTIONS_MAX,
   chercherSimilaires,
   preparerRattachement,
@@ -288,4 +292,146 @@ describe('rejoindreTicket', () => {
 // Sans cela, le schéma refuse tout save() d'un ticket rejoint (correction du domaine en 500)
 it('« concerne » est un champ d’historique autorisé par le schéma', () => {
   assert.ok(CHAMPS_HISTORIQUE.includes(CHAMP_CONCERNE));
+});
+
+describe('Doublon marqué par le support (VIGIE-16)', () => {
+  const GESTIONNAIRE = { id: '665a1f0c2b7e4a0000000002', role: 'GESTIONNAIRE' };
+  const AWA = '665a1f0c2b7e4a0000000001';
+  const LEA = '665a1f0c2b7e4a0000000009';
+  const KARIM = '665a1f0c2b7e4a0000000007';
+  const maintenant = new Date(2026, 11, 8, 11, 0);
+  const doublon = {
+    _id: '665a1f0c2b7e4a00000000d2',
+    numero: 26,
+    statut: 'NOUVEAU',
+    demandeur: AWA,
+    suiveurs: [LEA],
+  };
+  const principal = {
+    _id: '665a1f0c2b7e4a00000000d1',
+    numero: 24,
+    statut: 'EN_COURS',
+    demandeur: KARIM,
+    suiveurs: [],
+  };
+  const preparer = (d = doublon, p = principal) => preparerDoublon(d, p, GESTIONNAIRE, maintenant);
+  const refuse = (d, p, status, message) =>
+    assert.throws(
+      () => verifierDoublon(d, p),
+      (err) => {
+        assert.equal(err.status, status);
+        if (message) assert.match(err.message, message);
+        return true;
+      },
+    );
+
+  it('« doublon » est un champ d’historique autorisé par le schéma', () => {
+    assert.ok(CHAMPS_HISTORIQUE.includes(CHAMP_DOUBLON));
+  });
+
+  it('abandonne le doublon avec un lien vers le principal et un motif pour son demandeur', () => {
+    const { filtre, miseAJour } = preparer().doublon;
+    assert.deepEqual(miseAJour.$set, {
+      statut: 'ABANDONNE',
+      dateStatut: maintenant,
+      dateCloture: maintenant,
+      doublonDe: principal._id,
+    });
+    assert.equal(miseAJour.$push.historique.ancienneValeur, 'NOUVEAU');
+    assert.equal(miseAJour.$push.historique.nouvelleValeur, 'ABANDONNE');
+    assert.equal(miseAJour.$push.historique.motif, 'rattaché à VIG-0024 (doublon)');
+    // État lu dans le filtre : un double clic ne rattache pas deux fois
+    assert.deepEqual(filtre, { _id: doublon._id, statut: 'NOUVEAU', doublonDe: null });
+  });
+
+  it('fait suivre le principal par le demandeur et les suiveurs du doublon', () => {
+    const { miseAJour } = preparer().principal;
+    assert.deepEqual(miseAJour.$addToSet, { suiveurs: { $each: [AWA, LEA] } });
+    assert.equal(miseAJour.$push.historique.champ, CHAMP_DOUBLON);
+    assert.equal(miseAJour.$push.historique.nouvelleValeur, 'VIG-0026');
+    assert.equal(miseAJour.$push.historique.auteur, GESTIONNAIRE.id);
+  });
+
+  it('n’ajoute pas le demandeur du principal à ses propres suiveurs', () => {
+    const { miseAJour } = preparer({ ...doublon, demandeur: KARIM, suiveurs: [] }).principal;
+    assert.deepEqual(miseAJour.$addToSet.suiveurs.$each, []);
+  });
+
+  it('refuse un ticket rattaché à lui-même (400)', () => {
+    refuse(doublon, { ...principal, _id: doublon._id }, 400, /lui-même/);
+  });
+
+  it('refuse un ticket déjà clos ou un principal clos (409)', () => {
+    for (const statut of ['TERMINE', 'ABANDONNE']) {
+      refuse({ ...doublon, statut }, principal, 409, /déjà clos/);
+      refuse(doublon, { ...principal, statut }, 409, /principal est clos/);
+    }
+  });
+
+  it('accepte un doublon en attente du demandeur', () => {
+    assert.doesNotThrow(() =>
+      verifierDoublon({ ...doublon, statut: 'EN_ATTENTE_DEMANDEUR' }, principal),
+    );
+  });
+});
+
+describe('chercherPrincipaux (VIGIE-16)', () => {
+  const ID = '665a1f0c2b7e4a00000000d2';
+  // Faux modèle : enregistre les filtres demandés et renvoie les tickets fournis
+  function modele(trouves) {
+    const appels = [];
+    const chaine = (resultat) => {
+      const c = {
+        select: () => c,
+        populate: () => c,
+        sort: () => c,
+        limit: () => c,
+        lean: async () => resultat,
+      };
+      return c;
+    };
+    return {
+      appels,
+      findById: () => chaine({ _id: ID, titre: 'Coupure VPN à Lyon' }),
+      findOne: (filtre) => (appels.push(filtre), chaine(trouves[0] ?? null)),
+      find: (filtre) => (appels.push(filtre), chaine(trouves)),
+    };
+  }
+  const ticket = {
+    _id: 'p1',
+    numero: 24,
+    titre: 'VPN inaccessible',
+    statut: 'EN_COURS',
+    suiveurs: ['a', 'b'],
+    technicien: null,
+  };
+
+  it('sans saisie, cherche les tickets ouverts au titre proche, sans le ticket lui-même', async () => {
+    const m = modele([ticket]);
+    const resultats = await chercherPrincipaux(ID, undefined, m);
+    assert.equal(m.appels[0].$text.$search, 'Coupure VPN à Lyon');
+    assert.deepEqual(m.appels[0]._id, { $ne: ID });
+    assert.ok(m.appels[0].statut.$nin.includes('ABANDONNE'));
+    assert.deepEqual(resultats, [
+      {
+        _id: 'p1',
+        reference: 'VIG-0024',
+        titre: 'VPN inaccessible',
+        statut: 'EN_COURS',
+        technicien: null,
+        concernes: 3,
+      },
+    ]);
+  });
+
+  it('cherche par numéro quand la saisie en est un', async () => {
+    const m = modele([ticket]);
+    await chercherPrincipaux(ID, 'vig-24', m);
+    assert.equal(m.appels[0].numero, 24);
+  });
+
+  it('refuse une recherche qui n’est pas un texte (400) et un identifiant invalide (404)', async () => {
+    await assert.rejects(chercherPrincipaux(ID, ['a'], modele([])), { status: 400 });
+    await assert.rejects(chercherPrincipaux('abc', undefined, modele([])), { status: 404 });
+  });
 });

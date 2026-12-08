@@ -1,4 +1,14 @@
-import { CircleDot, Flag, History, PenLine, Plus, RotateCcw, User, Users } from 'lucide-react';
+import {
+  CircleDot,
+  Flag,
+  GitMerge,
+  History,
+  PenLine,
+  Plus,
+  RotateCcw,
+  User,
+  Users,
+} from 'lucide-react';
 import { ICONES_STATUT } from '../styles/icones.js';
 import { LIBELLES_DOMAINE } from '../styles/libelles.js';
 import { formaterDateHeure } from '../utils/dates.js';
@@ -83,6 +93,10 @@ function decrire(entree, demandeur, historique) {
         />
       ),
     };
+  }
+  if (champ === 'doublon') {
+    // Sur le ticket principal (VIGIE-16) : nouvelleValeur est la référence du doublon (VIG-0026)
+    return { icone: GitMerge, action: `a rattaché ${apres} comme doublon` };
   }
   if (champ === 'domaine') {
     return {

@@ -72,6 +72,29 @@ export async function notifierTechnicien(ticketId, technicienId, type) {
   emettre(roomUtilisateur(technicienId), 'notification:nouvelle', versClient(notification, ticket));
 }
 
+// Doublon marqué par le support (VIGIE-16) : le demandeur et les suiveurs du doublon apprennent
+// qu'ils suivent désormais le ticket principal, vers lequel pointe la notification
+export async function notifierRattachement(principalId, destinataires) {
+  if (!destinataires.length) return;
+  const [notifications, ticket] = await Promise.all([
+    Notification.insertMany(
+      destinataires.map((destinataire) => ({
+        destinataire,
+        type: 'TICKET_RATTACHE',
+        ticket: principalId,
+      })),
+    ),
+    Ticket.findById(principalId).select(CHAMPS_TICKET).populate('service', 'nom').lean(),
+  ]);
+  for (const notification of notifications) {
+    emettre(
+      roomUtilisateur(notification.destinataire),
+      'notification:nouvelle',
+      versClient(notification, ticket),
+    );
+  }
+}
+
 // Mes notifications, les plus récentes d'abord, et le nombre de non lues (badge de la cloche)
 export async function listerNotifications(utilisateur, { nonLuesSeulement = false } = {}) {
   const filtre = { destinataire: utilisateur.id };
