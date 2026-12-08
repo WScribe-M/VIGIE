@@ -1,6 +1,7 @@
-import { Paperclip, UploadCloud } from 'lucide-react';
+import { Paperclip, Upload, X } from 'lucide-react';
 import { useId, useRef, useState } from 'react';
-import { Button } from './Button.jsx';
+import { IconButton } from './Button.jsx';
+import { TRAIT_ICONE } from '../styles/icones.js';
 import styles from './FileDrop.module.css';
 
 const EXTENSIONS = /\.(png|jpe?g|pdf|txt|log|csv|docx|xlsx)$/i;
@@ -8,7 +9,7 @@ const ACCEPT = '.png,.jpg,.jpeg,.pdf,.txt,.log,.csv,.docx,.xlsx';
 const MAX_FICHIERS = 5;
 const MAX_TAILLE = 5 * 1024 * 1024;
 
-/** Zone de dépôt réutilisable du design system (formulaire de création). */
+/** Zone de dépôt réutilisable du design system (fiche 03). */
 export function FileDrop({ fichiers = [], onChange = () => {}, disabled = false }) {
   const identifiant = useId();
   const champ = useRef(null);
@@ -32,7 +33,7 @@ export function FileDrop({ fichiers = [], onChange = () => {}, disabled = false 
 
   return (
     <div className={styles.conteneur}>
-      <label className={styles.libelle} htmlFor={identifiant}>
+      <label className={`${styles.libelle} text-label`} htmlFor={identifiant}>
         Pièces jointes (facultatif)
       </label>
       <div
@@ -48,12 +49,17 @@ export function FileDrop({ fichiers = [], onChange = () => {}, disabled = false 
           if (!disabled) ajouter(event.dataTransfer.files);
         }}
       >
-        <UploadCloud size={18} aria-hidden="true" />
-        <span>Glissez un fichier ou </span>
-        <label className={styles.parcourir} htmlFor={identifiant}>
+        <Upload
+          className={styles.iconeDepot}
+          size={18}
+          strokeWidth={TRAIT_ICONE}
+          aria-hidden="true"
+        />
+        <span className="text-body-sm">Glissez un fichier ou </span>
+        <label className={`${styles.parcourir} text-body-sm`} htmlFor={identifiant}>
           parcourez
         </label>
-        <span> · 5 Mo max. par fichier, 5 fichiers</span>
+        <span className="text-body-sm"> · 5 Mo max. par fichier, 5 fichiers</span>
         <input
           id={identifiant}
           ref={champ}
@@ -75,18 +81,17 @@ export function FileDrop({ fichiers = [], onChange = () => {}, disabled = false 
         <ul className={styles.liste}>
           {fichiers.map((fichier, index) => (
             <li className={styles.fichier} key={`${fichier.name}-${fichier.size}-${index}`}>
-              <Paperclip size={16} aria-hidden="true" />
-              <span className={styles.nom}>
-                {fichier.name} · {(fichier.size / 1024).toFixed(0)} Ko
+              <Paperclip size={16} strokeWidth={TRAIT_ICONE} aria-hidden="true" />
+              <span className={`${styles.nom} text-body-sm`}>{fichier.name}</span>
+              <span className={`${styles.taille} text-body-sm`}>
+                {(fichier.size / 1024).toFixed(0)} Ko
               </span>
-              <Button
-                variante="secondaire"
-                taille="sm"
+              <IconButton
+                icone={X}
+                libelle={`Retirer ${fichier.name}`}
                 disabled={disabled}
                 onClick={() => onChange(fichiers.filter((_, position) => position !== index))}
-              >
-                Retirer
-              </Button>
+              />
             </li>
           ))}
         </ul>

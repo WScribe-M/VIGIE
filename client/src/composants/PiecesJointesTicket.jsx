@@ -1,6 +1,7 @@
 import { Paperclip } from 'lucide-react';
 import { Button } from './Button.jsx';
-import styles from './FileDrop.module.css';
+import { TRAIT_ICONE } from '../styles/icones.js';
+import styles from './PiecesJointesTicket.module.css';
 import { useState } from 'react';
 import { jetonStocke } from '../api.js';
 
@@ -42,28 +43,34 @@ export function PiecesJointesTicket({ ticketId, piecesJointes = [] }) {
   }
 
   return (
-    <section aria-label="Pièces jointes du ticket">
-      <h2>Pièces jointes</h2>
+    <section className={styles.carte} aria-label="Pièces jointes du ticket">
+      <h2 className={`${styles.titre} text-heading-md`}>Pièces jointes · {piecesJointes.length}</h2>
       <ul className={styles.liste}>
         {piecesJointes.map((piece) => (
           <li className={styles.fichier} key={piece._id}>
-            <Paperclip size={16} aria-hidden="true" />
-            <Button
-              variante="secondaire"
-              taille="sm"
-              type="button"
-              disabled={telechargement !== null}
-              onClick={() => telecharger(piece)}
-            >
-              {telechargement === piece._id
-                ? 'Téléchargement…'
-                : `Télécharger ${piece.nomOriginal}`}
-            </Button>{' '}
-            ({(piece.taille / 1024).toFixed(0)} Ko)
+            <Paperclip size={16} strokeWidth={TRAIT_ICONE} aria-hidden="true" />
+            <span className={styles.nom}>
+              <Button
+                variante="tertiaire"
+                taille="sm"
+                type="button"
+                disabled={telechargement !== null}
+                onClick={() => telecharger(piece)}
+              >
+                {telechargement === piece._id ? 'Téléchargement…' : piece.nomOriginal}
+              </Button>
+            </span>
+            <span className={`${styles.taille} text-body-sm`}>
+              {(piece.taille / 1024).toFixed(0)} Ko
+            </span>
           </li>
         ))}
       </ul>
-      {erreur && <p role="alert">{erreur}</p>}
+      {erreur && (
+        <p className={styles.erreur} role="alert">
+          {erreur}
+        </p>
+      )}
     </section>
   );
 }

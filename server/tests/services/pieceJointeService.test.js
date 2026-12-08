@@ -110,3 +110,51 @@ describe('VIGIE-35 : signatures réelles', () => {
     assert.equal(nomOriginalUtf8('Ã©cran.png'), 'écran.png');
   });
 });
+
+describe('VIGIE-35 : fichiers texte Windows', () => {
+  it('accepte un CSV encodé en Windows-1252 (Excel)', async () => {
+    const dossier = await mkdtemp(path.join(os.tmpdir(), 'vigie35-csv-'));
+    try {
+      const chemin = path.join(dossier, 'export.csv');
+      await writeFile(
+        chemin,
+        Buffer.from([
+          0x41, 0x6e, 0x64, 0x72, 0xe9, 0x3b, 0x4f, 0x72, 0x6c, 0xe9, 0x61, 0x6e, 0x73, 0x0d, 0x0a,
+        ]),
+      );
+      await verifierContenuFichiers([{ path: chemin, originalname: 'export.csv' }]);
+    } finally {
+      await rm(dossier, { recursive: true, force: true });
+    }
+  });
+
+  it('accepte un fichier LOG UTF-16 avec BOM', async () => {
+    const dossier = await mkdtemp(path.join(os.tmpdir(), 'vigie35-log-'));
+    try {
+      const chemin = path.join(dossier, 'trace.log');
+      await writeFile(
+        chemin,
+        Buffer.concat([
+          Buffer.from([0xff, 0xfe]),
+          Buffer.from('Erreur : Orléans\\r\\n', 'utf16le'),
+        ]),
+      );
+      await verifierContenuFichiers([{ path: chemin, originalname: 'trace.log' }]);
+    } finally {
+      await rm(dossier, { recursive: true, force: true });
+    }
+  });
+
+  it('refuse un fichier manifestement binaire renommé en TXT', async () => {
+    const dossier = await mkdtemp(path.join(os.tmpdir(), 'vigie35-bin-'));
+    try {
+      const chemin = path.join(dossier, 'faux.txt');
+      await writeFile(chemin, Buffer.from([0x00, 0x01, 0xff, 0x00, 0x11, 0x03, 0x08, 0x00]));
+      await assert.rejects(verifierContenuFichiers([{ path: chemin, originalname: 'faux.txt' }]), {
+        status: 400,
+      });
+    } finally {
+      await rm(dossier, { recursive: true, force: true });
+    }
+  });
+});

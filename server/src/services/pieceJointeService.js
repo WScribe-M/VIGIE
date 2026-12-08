@@ -126,14 +126,51 @@ function verifierOfficeZip(contenu, entreeAttendue) {
   return noms.has('[Content_Types].xml') && noms.has(entreeAttendue);
 }
 
+// Les exports Excel Windows-1252 et les journaux UTF-16 sont des textes valides.
+// Ne rejeter que les octets de contrôle caractéristiques de données binaires.
 function verifierTexte(contenu) {
-  if (contenu.includes(0)) return false;
-  try {
-    new TextDecoder('utf-8', { fatal: true }).decode(contenu);
-    return true;
-  } catch {
-    return false;
+  if (contenu.length === 0) return true;
+
+  const estUtf16LE = contenu.length >= 2 && contenu[0] === 0xff && contenu[1] === 0xfe;
+  const estUtf16BE = contenu.length >= 2 && contenu[0] === 0xfe && contenu[1] === 0xff;
+  let encodage = estUtf16LE ? 'utf-16le' : estUtf16BE ? 'utf-16be' : null;
+
+  // Certains fichiers .log UTF-16 ne contiennent pas de marque BOM.
+  if (!encodage && contenu.length >= 8 && contenu.length % 2 === 0) {
+    let zerosPairs = 0;
+    let zerosImpairs = 0;
+    const paires = Math.min(contenu.length / 2, 1024);
+    for (let i = 0; i < paires * 2; i += 2) {
+      if (contenu[i] === 0) zerosPairs += 1;
+      if (contenu[i + 1] === 0) zerosImpairs += 1;
+    }
+    if (zerosImpairs / paires > 0.3 && zerosPairs / paires < 0.1) encodage = 'utf-16le';
+    if (zerosPairs / paires > 0.3 && zerosImpairs / paires < 0.1) encodage = 'utf-16be';
   }
+
+  if (encodage) {
+    try {
+      const texte = new TextDecoder(encodage, { fatal: true }).decode(contenu);
+      if (texte.includes('\0')) return false;
+      const controles = [...texte].filter((caractere) => {
+        const code = caractere.codePointAt(0);
+        return (code < 32 && ![9, 10, 12, 13].includes(code)) || code === 127;
+      }).length;
+      return controles <= Math.max(1, Math.floor(texte.length / 100));
+    } catch {
+      return false;
+    }
+  }
+
+  // Les octets 0x80–0xFF sont autorisés (Windows-1252, ISO-8859-1, UTF-8).
+  if (contenu.includes(0)) return false;
+  let controles = 0;
+  for (const octet of contenu) {
+    if ((octet < 32 && ![9, 10, 12, 13].includes(octet)) || octet === 127) {
+      controles += 1;
+    }
+  }
+  return controles <= Math.max(1, Math.floor(contenu.length / 100));
 }
 
 export async function verifierContenuFichiers(fichiers = []) {
