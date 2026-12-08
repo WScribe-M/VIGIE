@@ -1,0 +1,127 @@
+/* Délais moyens par domaine (VIGIE-24) : style des graphiques de docs/ecrans/composants.md (Charts)
+   et des barres « Par domaine » de la fiche 09 (barre 10 px, rayon 4, fond neutral-100) */
+
+.carte {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-5);
+  border-radius: var(--radius-lg);
+  background: var(--color-neutral-0);
+  box-shadow: var(--shadow-xs);
+}
+
+.tableau {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+.tableau th,
+.tableau td {
+  padding: 6px 0;
+  text-align: left;
+  vertical-align: middle;
+}
+
+/* Colonne des domaines, puis deux colonnes de mesures */
+.tableau th:first-child {
+  width: 120px;
+}
+
+/* Écart entre les colonnes : les en-têtes restent alignés sur le début des barres */
+.tableau td,
+.tableau thead th + th {
+  padding-left: var(--space-5);
+}
+
+/* En-tête de colonne = légende textuelle (pastille 10 px, rayon 3, 12 px Taupe) */
+.serie {
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 400;
+  color: var(--color-neutral-600);
+  white-space: nowrap;
+}
+
+.pastille {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 6px;
+  border-radius: 3px;
+  vertical-align: -1px;
+}
+
+.domaine {
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 400;
+  color: var(--color-neutral-700);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mesure {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.piste {
+  flex: 1;
+  height: 10px;
+  border-radius: var(--radius-xs);
+  background: var(--color-neutral-100);
+  overflow: hidden;
+}
+
+/* Une mise à jour en direct fait glisser la barre vers sa nouvelle longueur */
+.barre {
+  display: block;
+  height: 100%;
+  border-radius: var(--radius-xs);
+  transition: width var(--duration-base) var(--ease-out);
+}
+
+.valeur {
+  flex: none;
+  min-width: 64px;
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 600;
+  text-align: right;
+  color: var(--color-neutral-900);
+}
+
+.priseEnCharge {
+  background: var(--color-chart-1);
+}
+
+.resolution {
+  background: var(--color-chart-2);
+}
+
+.pied {
+  margin: 0;
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--color-neutral-200);
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--color-neutral-600);
+}
+
+/* Chargement : une ligne de squelettes par domaine */
+.squelettes {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding-top: var(--space-6);
+}
+
+.ligneSquelette {
+  display: grid;
+  grid-template-columns: 120px minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--space-5);
+}

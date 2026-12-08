@@ -20,6 +20,7 @@ import { Button, IconButton } from '../composants/Button.jsx';
 import { Select, TextArea, TextField } from '../composants/Champs.jsx';
 import { ChoiceGroup } from '../composants/ChoiceCard.jsx';
 import { CarteContestation, EncartRouvert } from '../composants/Contestation.jsx';
+import { DelaisParDomaine } from '../composants/DelaisParDomaine.jsx';
 import { DelayEstimate } from '../composants/DelayEstimate.jsx';
 import { DuplicatePanel } from '../composants/DuplicatePanel.jsx';
 import { EmptyState, ErrorState, Skeleton } from '../composants/Etats.jsx';
@@ -325,6 +326,67 @@ const JALONS_DEMO = [
 ];
 
 // Le menu et la modale ont besoin d'un état pour être manipulés sur la page
+// Délais moyens par domaine (VIGIE-24) : réponse de GET /api/pilotage/delais, en minutes
+const DELAIS_DEMO = [
+  { domaine: 'RESEAU', pec: [24, 16], res: [400, 12] },
+  { domaine: 'INFRASTRUCTURE', pec: [41, 9], res: [1630, 7] },
+  { domaine: 'APPLICATIF', pec: [18, 11], res: [305, 10] },
+  { domaine: 'BASE_DE_DONNEES', pec: [65, 3], res: [null, 0] },
+  { domaine: 'A_QUALIFIER', pec: [null, 0], res: [null, 0] },
+].map(({ domaine, pec, res }) => ({
+  domaine,
+  priseEnCharge: { moyenneMinutes: pec[0], nbTickets: pec[1] },
+  resolution: { moyenneMinutes: res[0], nbTickets: res[1] },
+}));
+
+const ETATS_DELAIS = [
+  { valeur: 'normal', libelle: 'Normal' },
+  { valeur: 'vide', libelle: 'Vide' },
+  { valeur: 'chargement', libelle: 'Chargement' },
+  { valeur: 'erreur', libelle: 'Erreur' },
+];
+
+function DemoDelais() {
+  const [etat, setEtat] = useState('normal');
+  const [domaines, setDomaines] = useState(DELAIS_DEMO);
+  // Temps réel : la page recharge l'API ; ici, un ticket Réseau pris en charge en 50 min arrive
+  const simulerMiseAJour = () =>
+    setDomaines((actuels) =>
+      actuels.map((ligne) => {
+        if (ligne.domaine !== 'RESEAU') return ligne;
+        const { moyenneMinutes, nbTickets } = ligne.priseEnCharge;
+        return {
+          ...ligne,
+          priseEnCharge: {
+            moyenneMinutes: Math.round((moyenneMinutes * nbTickets + 50) / (nbTickets + 1)),
+            nbTickets: nbTickets + 1,
+          },
+        };
+      }),
+    );
+  return (
+    <div className={styles.colonneDemo}>
+      <Tabs libelle="État du graphique" onglets={ETATS_DELAIS} valeur={etat} onChange={setEtat}>
+        <DelaisParDomaine
+          domaines={etat === 'vide' ? [] : domaines}
+          chargement={etat === 'chargement'}
+          erreur={etat === 'erreur'}
+          onReessayer={() => setEtat('normal')}
+          texteVide="Du 1er au 3 nov. 2026. Choisissez une période plus large."
+          actionVide={<Button variante="secondaire">Voir ce mois</Button>}
+        />
+      </Tabs>
+      {etat === 'normal' && (
+        <div className={styles.ligneOutils}>
+          <Button variante="secondaire" onClick={simulerMiseAJour}>
+            Simuler une prise en charge en direct
+          </Button>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function DemoStatut() {
   const [statut, setStatut] = useState('EN_COURS');
   const [modale, setModale] = useState(false);
@@ -778,6 +840,13 @@ export function Styleguide() {
         note="Statuts possibles fournis par l'API · <dialog> natif : focus piégé, Échap ferme"
       >
         <DemoStatut />
+      </Bloc>
+
+      <Bloc
+        titre="Délais moyens par domaine"
+        note="Pilotage (VIGIE-24) · une échelle par délai · --color-chart-1 et -2 · légende textuelle"
+      >
+        <DemoDelais />
       </Bloc>
 
       <Bloc titre="États vide, erreur, chargement" note="Icône 32 sans illustration · une action">

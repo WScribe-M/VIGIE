@@ -34,6 +34,8 @@ tags:
     description: >-
       Enregistrées en base puis émises en direct (`notification:nouvelle`, room `user:<id>`) ;
       relues par l'API à la connexion.
+  - name: Pilotage
+    description: Statistiques de l'écran « Pilotage » (GESTIONNAIRE, ADMIN, LECTEUR).
 security:
   - bearerAuth: []
 
@@ -1419,6 +1421,46 @@ paths:
               example:
                 message: Ticket introuvable
 
+  /pilotage/delais:
+    get:
+      tags: [Pilotage]
+      summary: Délais moyens de prise en charge et de résolution par domaine (GESTIONNAIRE, ADMIN, LECTEUR)
+      description: >-
+        Calculés par agrégation MongoDB (VIGIE-24, cadrage 9.10), en minutes calendaires arrondies.
+        Prise en charge : `datePriseEnCharge − createdAt`, pour les tickets déjà pris en charge
+        (un ticket encore `NOUVEAU` est ignoré). Résolution : `dateCloture − createdAt`, pour les
+        seuls tickets `TERMINE` (les `ABANDONNE`, doublons compris, sont exclus). Un élément par
+        domaine, toujours dans le même ordre ; sans ticket, `moyenneMinutes` vaut `null` et
+        `nbTickets` vaut `0`.
+      responses:
+        '200':
+          description: Délais moyens par domaine.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DelaisParDomaine'
+              example:
+                domaines:
+                  - domaine: RESEAU
+                    priseEnCharge: { moyenneMinutes: 24, nbTickets: 16 }
+                    resolution: { moyenneMinutes: 400, nbTickets: 12 }
+                  - domaine: INFRASTRUCTURE
+                    priseEnCharge: { moyenneMinutes: 41, nbTickets: 9 }
+                    resolution: { moyenneMinutes: 1260, nbTickets: 7 }
+                  - domaine: APPLICATIF
+                    priseEnCharge: { moyenneMinutes: 18, nbTickets: 11 }
+                    resolution: { moyenneMinutes: 305, nbTickets: 10 }
+                  - domaine: BASE_DE_DONNEES
+                    priseEnCharge: { moyenneMinutes: 65, nbTickets: 3 }
+                    resolution: { moyenneMinutes: null, nbTickets: 0 }
+                  - domaine: A_QUALIFIER
+                    priseEnCharge: { moyenneMinutes: null, nbTickets: 0 }
+                    resolution: { moyenneMinutes: null, nbTickets: 0 }
+        '401':
+          $ref: '#/components/responses/NonAuthentifie'
+        '403':
+          $ref: '#/components/responses/Interdit'
+
 components:
   securitySchemes:
     bearerAuth:
@@ -1481,6 +1523,36 @@ components:
             message: Un compte utilise déjà cet e-mail
 
   schemas:
+    DelaiMoyen:
+      type: object
+      required: [moyenneMinutes, nbTickets]
+      properties:
+        moyenneMinutes:
+          type: integer
+          nullable: true
+          description: Moyenne en minutes arrondies ; `null` sans ticket compté.
+        nbTickets:
+          type: integer
+          description: Nombre de tickets pris en compte dans la moyenne.
+
+    DelaisParDomaine:
+      type: object
+      required: [domaines]
+      properties:
+        domaines:
+          type: array
+          description: Un élément par domaine, dans l'ordre de `Domaine`.
+          items:
+            type: object
+            required: [domaine, priseEnCharge, resolution]
+            properties:
+              domaine:
+                $ref: '#/components/schemas/Domaine'
+              priseEnCharge:
+                $ref: '#/components/schemas/DelaiMoyen'
+              resolution:
+                $ref: '#/components/schemas/DelaiMoyen'
+
     Erreur:
       type: object
       required: [message]
