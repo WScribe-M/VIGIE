@@ -27,6 +27,7 @@ import {
   notifierTechnicien,
 } from './notificationService.js';
 import { preparerDoublon } from './doublonService.js';
+import { dateRelance } from './relanceService.js';
 import { calculerEcheance, echeanceApresAttente, niveauSla } from './slaService.js';
 import {
   dateLimiteContestation,
@@ -58,7 +59,7 @@ const CHAMPS_CREATION = ['titre', 'description', 'service', 'impact', 'urgence']
 // Ni commentaires ni pièces jointes : chaque story les ajoutera avec ses droits. L'historique
 // (VIGIE-9) n'est lu que par lireTicket, jamais dans une liste.
 const CHAMPS_FICHE =
-  'numero titre description service domaine impact urgence prioriteCalculee prioriteFinale statut dateStatut echeanceSla demandeur technicien createdAt updatedAt dateCloture datePriseEnCharge vuParSupportLe resolution nbReouvertures doublonDe';
+  'numero titre description service domaine impact urgence prioriteCalculee prioriteFinale statut dateStatut echeanceSla demandeur technicien createdAt updatedAt dateCloture datePriseEnCharge vuParSupportLe resolution nbReouvertures doublonDe derniereRelance';
 // Rôles du support : ils font avancer les tickets (une seule équipe, cadrage 3.1)
 const ROLES_SUPPORT = ['GESTIONNAIRE', 'ADMIN'];
 const CHAMPS_LISTE = 'numero titre service statut prioriteFinale echeanceSla createdAt';
@@ -284,6 +285,12 @@ export async function lireTicket(id, utilisateur) {
       possible: peutContester(ticket, utilisateur),
       jusquau: dateLimiteContestation(ticket.dateCloture),
     };
+  }
+
+  // Relance (VIGIE-21) : « Sans réponse de votre part, nous vous relancerons le JJ/MM. » La date vient
+  // du serveur, qui seul connaît le délai paramétré ; null une fois la relance envoyée.
+  if (ticket.statut === 'EN_ATTENTE_DEMANDEUR') {
+    ticket.relancePrevueLe = dateRelance(ticket);
   }
 
   // Historique (VIGIE-9), affiché sur la fiche par ordre chronologique. Tous ceux qui voient le

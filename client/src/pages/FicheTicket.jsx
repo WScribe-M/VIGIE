@@ -34,7 +34,7 @@ import { StatusBadge } from '../composants/StatusBadge.jsx';
 import { IconeService, TRAIT_ICONE } from '../styles/icones.js';
 import { LIBELLES_DOMAINE, LIBELLES_PRIORITE } from '../styles/libelles.js';
 import { socket } from '../tempsReel/socket.js';
-import { formaterDateHeure, formaterEcheance } from '../utils/dates.js';
+import { formaterDateHeure, formaterEcheance, formaterJourMois } from '../utils/dates.js';
 import styles from './FicheTicket.module.css';
 
 // Fiche d'un ticket (VIGIE-7) : docs/ecrans/05-fiche-ticket-client.md pour le demandeur,
@@ -121,9 +121,12 @@ function suiviDuTicket(ticket) {
   const echeance = ticket.echeanceSla && formaterEcheance(ticket.echeanceSla);
   let message;
   if (termine) message = `Résolu le ${heure(ticket.dateCloture)}.`;
-  else if (enAttente)
+  else if (enAttente) {
     message = 'Le support attend votre réponse. Le délai reprendra dès que vous aurez répondu.';
-  else if (ticket.datePriseEnCharge)
+    // Relance (VIGIE-21) : jamais de clôture automatique, seulement une relance annoncée
+    if (ticket.relancePrevueLe)
+      message += ` Sans réponse de votre part, nous vous relancerons le ${formaterJourMois(ticket.relancePrevueLe)}.`;
+  } else if (ticket.datePriseEnCharge)
     message = `${nomComplet(ticket.technicien)} s’en occupe depuis le ${heure(ticket.datePriseEnCharge)}. Prochaine étape : résolution prévue avant ${echeance}.`;
   else message = `Votre demande est arrivée. Résolution prévue avant ${echeance}.`;
 

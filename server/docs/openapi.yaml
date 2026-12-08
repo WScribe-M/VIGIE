@@ -1753,6 +1753,13 @@ components:
               description: >-
                 Alertes SLA seulement : niveau et temps restant (ou de retard) au moment de la
                 lecture, comme le badge de délai. Null si le ticket est clos ou suspendu depuis.
+            statut:
+              $ref: '#/components/schemas/Statut'
+              description: >-
+                Relances seulement (VIGIE-21) : statut actuel du ticket, pour dire ce qui est
+                attendu (`EN_ATTENTE_DEMANDEUR` : une réponse ; `TERMINE` : confirmer ou contester).
+                Une relance est envoyée au demandeur seul, REMINDER_DELAY_DAYS jours après l'entrée
+                dans l'un de ces statuts, une seule fois par entrée.
         minutesParJour:
           type: integer
           description: >-
@@ -2089,3 +2096,18 @@ components:
                 jusquau:
                   type: string
                   format: date-time
+            derniereRelance:
+              type: string
+              format: date-time
+              nullable: true
+              description: >-
+                Dernière relance automatique du demandeur (VIGIE-21). Une seule relance par entrée
+                dans le statut : elle compte si elle est postérieure à `dateStatut`.
+            relancePrevueLe:
+              type: string
+              format: date-time
+              nullable: true
+              description: >-
+                Ticket `EN_ATTENTE_DEMANDEUR` seulement (VIGIE-21) : date de la relance du
+                demandeur, `dateStatut` + REMINDER_DELAY_DAYS jours (3 par défaut). Null une fois la
+                relance envoyée. Aucune clôture automatique.
