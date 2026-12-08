@@ -10,6 +10,8 @@ const userSchema = new mongoose.Schema(
     motDePasse: { type: String, required: true, select: false },
     role: { type: String, enum: ROLES, default: 'CLIENT' },
     actif: { type: Boolean, default: true },
+    // Date de la dernière connexion réussie (écran Utilisateurs, VIGIE-37) ; null : jamais connecté
+    derniereConnexion: { type: Date, default: null },
   },
   { timestamps: true },
 );

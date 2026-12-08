@@ -4,7 +4,7 @@ import { describe, it } from 'node:test';
 process.env.MONGODB_URI ??= 'mongodb://localhost:27017/vigie-test';
 process.env.JWT_SECRET ??= 'secret-de-test';
 
-const { quitterTicket, rejoindreTicket, roomsAutomatiques } =
+const { quitterTicket, rejoindreTicket, roomsAutomatiques, roomsConcernes } =
   await import('../../src/socket/rooms.js');
 
 const CLIENT = { id: '665a1f0c2b7e4a0000000001', role: 'CLIENT' };
@@ -31,10 +31,21 @@ describe('roomsAutomatiques', () => {
     assert.deepEqual(roomsAutomatiques(CLIENT), [`user:${CLIENT.id}`]);
   });
 
-  it('GESTIONNAIRE et ADMIN : support et pilotage', () => {
-    for (const role of ['GESTIONNAIRE', 'ADMIN']) {
-      assert.deepEqual(roomsAutomatiques({ id: '1', role }), ['user:1', 'support', 'pilotage']);
-    }
+  it('GESTIONNAIRE : support et pilotage', () => {
+    assert.deepEqual(roomsAutomatiques({ id: '1', role: 'GESTIONNAIRE' }), [
+      'user:1',
+      'support',
+      'pilotage',
+    ]);
+  });
+
+  it('ADMIN : en plus, la room administration (écran Utilisateurs, VIGIE-37)', () => {
+    assert.deepEqual(roomsAutomatiques({ id: '1', role: 'ADMIN' }), [
+      'user:1',
+      'support',
+      'pilotage',
+      'administration',
+    ]);
   });
 
   it('LECTEUR : pilotage, mais pas support', () => {
@@ -105,5 +116,26 @@ describe('quitterTicket', () => {
     socket.rooms.add('support');
     assert.equal((await quitterTicket(socket, 'support')).ok, false);
     assert.ok(socket.rooms.has('support'));
+  });
+});
+
+describe('roomsConcernes (VIGIE-18)', () => {
+  it('prévient le demandeur, les suiveurs et les personnes en copie, une fois chacun', () => {
+    const rooms = roomsConcernes({
+      demandeur: CLIENT.id,
+      suiveurs: [AUTRE_CLIENT.id, CLIENT.id],
+      enCopie: ['665a1f0c2b7e4a0000000003'],
+    });
+    assert.deepEqual(rooms, [
+      `user:${CLIENT.id}`,
+      `user:${AUTRE_CLIENT.id}`,
+      'user:665a1f0c2b7e4a0000000003',
+    ]);
+  });
+
+  it('accepte un demandeur « populé » et des listes absentes', () => {
+    assert.deepEqual(roomsConcernes({ demandeur: { _id: CLIENT.id, nom: 'Diallo' } }), [
+      `user:${CLIENT.id}`,
+    ]);
   });
 });

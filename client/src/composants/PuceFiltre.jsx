@@ -40,9 +40,13 @@ export function PuceFiltre({ libelle, valeurs, options, onChange }) {
     };
   }, [ouverte]);
 
-  // Le focus quitte la puce et sa liste (Tab) : on ferme, comme au clic à côté
+  // Le focus part vers un autre élément de la page (Tab) : on ferme, comme au clic à côté.
+  // Sans élément d'arrivée (relatedTarget null), c'est un clic sur un endroit qui ne prend pas le
+  // focus, par exemple le texte d'une option : il ne faut pas fermer, sinon le clic est perdu. Les
+  // clics hors de la puce sont déjà gérés par l'écoute de mousedown.
   function surSortie(event) {
-    if (!racine.current?.contains(event.relatedTarget)) setOuverte(false);
+    const arrivee = event.relatedTarget;
+    if (arrivee && !racine.current?.contains(arrivee)) setOuverte(false);
   }
 
   function basculer(valeur) {

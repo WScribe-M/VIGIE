@@ -25,6 +25,7 @@ import { DuplicatePanel } from '../composants/DuplicatePanel.jsx';
 import { FileDrop } from '../composants/FileDrop.jsx';
 import { EmptyState, ErrorState, Skeleton } from '../composants/Etats.jsx';
 import { HistoriqueTicket } from '../composants/HistoriqueTicket.jsx';
+import { Interrupteur } from '../composants/Interrupteur.jsx';
 import { MenuStatut } from '../composants/MenuStatut.jsx';
 import { Modal } from '../composants/Modal.jsx';
 import { Pagination } from '../composants/Pagination.jsx';
@@ -436,6 +437,36 @@ function DemoOnglets() {
   );
 }
 
+// Interrupteur et cartes de rôle de l'écran Utilisateurs (fiche 12, VIGIE-37)
+function DemoAdministration() {
+  const [actif, setActif] = useState(true);
+  const [role, setRole] = useState('CLIENT');
+  return (
+    <div className={styles.colonneDemo}>
+      <Interrupteur actif={actif} onChange={setActif} libelle="Compte de Léa Martin" />
+      <Interrupteur actif={false} onChange={() => {}} libelle="Compte de Claire Fontaine" />
+      <Interrupteur actif onChange={() => {}} libelle="Votre compte" disabled />
+      <ChoiceGroup
+        question="Rôle"
+        obligatoire
+        moyenne
+        valeur={role}
+        onChange={setRole}
+        options={[
+          { valeur: 'CLIENT', titre: 'Client', description: 'Déclare et suit ses tickets' },
+          {
+            valeur: 'GESTIONNAIRE',
+            titre: 'Gestionnaire',
+            description: 'Traite, accède au pilotage',
+          },
+          { valeur: 'ADMIN', titre: 'Administrateur', description: 'Utilisateurs et services' },
+          { valeur: 'LECTEUR', titre: 'Lecteur', description: 'Tout voir, lecture seule' },
+        ]}
+      />
+    </div>
+  );
+}
+
 function DemoFiltres() {
   const [priorite, setPriorite] = useState(['HAUTE', 'CRITIQUE']);
   const [domaine, setDomaine] = useState([]);
@@ -675,6 +706,13 @@ export function Styleguide() {
 
       <Bloc titre="Filtres et pagination" note="Puce active : bordure Pétrole · pied de tableau">
         <DemoFiltres />
+      </Bloc>
+
+      <Bloc
+        titre="Interrupteur et rôle"
+        note="Écran Utilisateurs · 32 × 18 · cartes de rôle 2 × 2 (ChoiceGroup moyenne)"
+      >
+        <DemoAdministration />
       </Bloc>
 
       <Bloc titre="Champs" note="Libellé au-dessus · 40 px (44 dans les formulaires de création)">

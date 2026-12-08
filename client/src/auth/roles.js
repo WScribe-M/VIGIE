@@ -10,15 +10,19 @@ export const PAGES = {
   maFile: { chemin: '/ma-file', libelle: 'À traiter', icone: Inbox },
   tousLesTickets: { chemin: '/tickets', libelle: 'Tous les tickets', icone: Ticket },
   pilotage: { chemin: '/pilotage', libelle: 'Pilotage', icone: ChartColumn },
-  // Page provisoire : le design la découpe en « Utilisateurs » (users) et « Services » (server)
-  administration: { chemin: '/administration', libelle: 'Administration', icone: Users },
+  // Section « Administration » (fiche 12) ; « Services » (VIGIE-4) s'ajoutera avec son écran
+  utilisateurs: { chemin: '/administration/utilisateurs', libelle: 'Utilisateurs', icone: Users },
 };
 
 export const MENU_PAR_ROLE = {
   CLIENT: [PAGES.mesDemandes, PAGES.nouveauTicket],
   GESTIONNAIRE: [PAGES.maFile, PAGES.tousLesTickets, PAGES.pilotage],
   LECTEUR: [PAGES.pilotage, PAGES.tousLesTickets],
-  ADMIN: [PAGES.administration, PAGES.tousLesTickets, PAGES.pilotage],
+  ADMIN: [
+    PAGES.tousLesTickets,
+    PAGES.pilotage,
+    { ...PAGES.utilisateurs, section: 'Administration' },
+  ],
 };
 
 export function accueilDuRole(role) {
