@@ -185,6 +185,8 @@ Urgence : je peux continuer (`FAIBLE`) / mode dégradé (`MOYENNE`) / je suis bl
 - Alerte **orange à 75 %** du délai écoulé, **rouge à 100 %** (Critique : orange à 3 h).
 - Suspendu en `EN_ATTENTE_DEMANDEUR`.
 - **Requalification de la priorité** (décision du 20/11, VIGIE-5) : nouveau délai complet de la nouvelle priorité, compté **à partir de la requalification**, en heures ouvrées. Un ticket passé en Critique a donc 4 h ouvrées pour être résolu, même s’il est ouvert depuis deux jours. Le risque de « remettre le compteur à zéro » est encadré par le motif obligatoire (10 caractères), la trace dans l’historique et l’indicateur de requalifications (VIGIE-26).
+- **Suspension** (VIGIE-20) : à la sortie d'`EN_ATTENTE_DEMANDEUR`, l'échéance est repoussée du temps passé en attente, compté en **minutes ouvrées** comme le délai (une attente du vendredi 17 h au lundi 10 h coûte 2 h, pas 65 h), et l'alerte déjà envoyée est remise à zéro.
+- **Alertes** (VIGIE-20) : une tâche planifiée (toutes les `SLA_CHECK_INTERVAL_SECONDS`, 60 par défaut) alerte au passage à ORANGE puis à ROUGE, jamais deux fois pour un même niveau (`niveauAlerteSla`). Destinataire : le technicien du ticket ; sans technicien (ticket `NOUVEAU`), tous les gestionnaires actifs ; jamais l'ADMIN. Chaque alerte est une notification `ALERTE_SLA` enregistrée en base (donc retrouvée hors ligne), plus un `ticket:modifie` vers `support` et `pilotage` pour mettre les badges à jour. Un ticket en attente du demandeur ou clos n'alerte pas.
 - Horaires et seuil paramétrables (`SLA_WORK_DAYS`, `SLA_WORK_START`, `SLA_WORK_END`, `SLA_WARNING_RATIO`).
 
 ### 9.3 Suggestions de doublons (VIGIE-15)

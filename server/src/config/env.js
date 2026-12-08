@@ -41,6 +41,12 @@ if (slaFin <= slaDebut) {
   throw new Error('SLA_WORK_END doit être après SLA_WORK_START');
 }
 // Part du délai écoulée à partir de laquelle l'échéance est « proche » (alerte orange, cadrage 9.2)
+// Fréquence de la tâche qui envoie les alertes SLA : une alerte à la minute près suffit
+const slaIntervalle = Number(process.env.SLA_CHECK_INTERVAL_SECONDS ?? 60);
+if (!Number.isInteger(slaIntervalle) || slaIntervalle < 1) {
+  throw new Error('SLA_CHECK_INTERVAL_SECONDS doit être un nombre entier de secondes (minimum 1)');
+}
+
 const slaSeuilAlerte = Number(process.env.SLA_WARNING_RATIO ?? 0.75);
 if (!(slaSeuilAlerte > 0 && slaSeuilAlerte < 1)) {
   throw new Error('SLA_WARNING_RATIO doit être un nombre entre 0 et 1 (exemple : 0.75)');
@@ -53,5 +59,11 @@ export const config = {
   jwtSecret: requis('JWT_SECRET'),
   jwtExpiresIn: process.env.JWT_EXPIRES_IN ?? '8h',
   bcryptCost,
-  sla: { jours: slaJours, debut: slaDebut, fin: slaFin, seuilAlerte: slaSeuilAlerte },
+  sla: {
+    jours: slaJours,
+    debut: slaDebut,
+    fin: slaFin,
+    seuilAlerte: slaSeuilAlerte,
+    intervalleAlerteSecondes: slaIntervalle,
+  },
 };

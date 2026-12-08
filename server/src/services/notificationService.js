@@ -17,6 +17,7 @@ function versClient(notification, ticket) {
   return {
     _id: String(notification._id),
     type: notification.type,
+    niveau: notification.niveau,
     lu: notification.lu,
     date: notification.date,
     ticket: ticket && {
@@ -70,6 +71,36 @@ export async function notifierTechnicien(ticketId, technicienId, type) {
     Ticket.findById(ticketId).select(CHAMPS_TICKET).populate('service', 'nom').lean(),
   ]);
   emettre(roomUtilisateur(technicienId), 'notification:nouvelle', versClient(notification, ticket));
+}
+
+// Alerte SLA (VIGIE-20) : prévient le technicien du ticket ; sans technicien (ticket encore NOUVEAU),
+// tous les GESTIONNAIRE actifs, comme pour un nouveau ticket. L'ADMIN n'en reçoit pas (décision du 20/11).
+export async function notifierAlerteSla(ticketId, niveau, technicienId) {
+  const ticket = await Ticket.findById(ticketId)
+    .select(CHAMPS_TICKET)
+    .populate('service', 'nom')
+    .lean();
+  const destinataires = technicienId
+    ? [technicienId]
+    : (await User.find({ role: 'GESTIONNAIRE', actif: true }).select('_id').lean()).map(
+        ({ _id }) => _id,
+      );
+
+  const notifications = await Notification.insertMany(
+    destinataires.map((destinataire) => ({
+      destinataire,
+      type: 'ALERTE_SLA',
+      ticket: ticketId,
+      niveau,
+    })),
+  );
+  for (const notification of notifications) {
+    emettre(
+      roomUtilisateur(notification.destinataire),
+      'notification:nouvelle',
+      versClient(notification, ticket),
+    );
+  }
 }
 
 // Mes notifications, les plus récentes d'abord, et le nombre de non lues (badge de la cloche)

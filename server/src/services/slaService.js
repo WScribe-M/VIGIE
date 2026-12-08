@@ -90,8 +90,7 @@ export function minutesOuvreesEntre(debut, fin, horaires = config.sla) {
 }
 
 // Niveau SLA affiché (badge des listes, « À traiter ») : une lecture de l'échéance à un instant donné.
-// Les alertes envoyées (niveauAlerteSla, tâche planifiée) relèvent de VIGIE-20, qui réutilisera
-// cette fonction. Renvoie null pour un ticket clos ou sans échéance.
+// Les alertes envoyées (niveauAlerteSla) s'en déduisent : voir niveauAlerte. Renvoie null pour un ticket clos ou sans échéance.
 //   SUSPENDU        : en attente du demandeur (délai suspendu, cadrage 9.2) ; minutes depuis l'attente
 //   EN_RETARD       : échéance dépassée ; minutes ouvrées de retard
 //   ECHEANCE_PROCHE : au moins 75 % du délai écoulé (SLA_WARNING_RATIO) ; minutes ouvrées restantes
@@ -113,4 +112,37 @@ export function niveauSla(ticket, maintenant = new Date(), horaires = config.sla
   const proche =
     restantes <= delaiMinutes(ticket.prioriteFinale, horaires) * (1 - horaires.seuilAlerte);
   return { niveau: proche ? 'ECHEANCE_PROCHE' : 'DANS_LES_TEMPS', minutes: restantes };
+}
+
+// Niveau d'alerte enregistré sur le ticket (niveauAlerteSla), déduit du niveau affiché : l'alerte
+// orange et l'étiquette « Échéance proche » partent du même seuil (75 %), la rouge et « En retard »
+// de l'échéance. Un ticket suspendu, clos ou sans échéance n'alerte pas.
+const NIVEAU_ALERTE = { ECHEANCE_PROCHE: 'ORANGE', EN_RETARD: 'ROUGE' };
+const RANG_ALERTE = { AUCUNE: 0, ORANGE: 1, ROUGE: 2 };
+
+export function niveauAlerte(ticket, maintenant = new Date(), horaires = config.sla) {
+  return NIVEAU_ALERTE[niveauSla(ticket, maintenant, horaires)?.niveau] ?? 'AUCUNE';
+}
+
+// Alerte à envoyer maintenant pour ce ticket, ou null. On n'alerte qu'au passage à un niveau plus
+// élevé que celui déjà signalé : la tâche, qui repasse toutes les minutes, n'envoie rien en double.
+export function alerteAEnvoyer(ticket, maintenant = new Date(), horaires = config.sla) {
+  const actuel = ticket.niveauAlerteSla ?? 'AUCUNE';
+  const nouveau = niveauAlerte(ticket, maintenant, horaires);
+  return RANG_ALERTE[nouveau] > RANG_ALERTE[actuel] ? nouveau : null;
+}
+
+// Sortie de « En attente du demandeur » (cadrage 9.2 et 9.10) : le décompte était suspendu, l'échéance
+// est repoussée du temps passé en attente. Ce temps est compté en minutes ouvrées, comme le délai : une
+// attente du vendredi 17 h au lundi 10 h ne fait pas perdre 65 heures, seulement 2 h. L'alerte déjà
+// envoyée ne vaut plus pour la nouvelle échéance. Renvoie les champs à écrire (vide si sans objet).
+export function echeanceApresAttente(ticket, maintenant, horaires = config.sla) {
+  if (ticket.statut !== 'EN_ATTENTE_DEMANDEUR' || !ticket.echeanceSla || !ticket.dateStatut) {
+    return {};
+  }
+  const attente = minutesOuvreesEntre(ticket.dateStatut, maintenant, horaires);
+  return {
+    echeanceSla: ajouterMinutesOuvrees(ticket.echeanceSla, attente, horaires),
+    niveauAlerteSla: 'AUCUNE',
+  };
 }

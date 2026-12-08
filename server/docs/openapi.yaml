@@ -1369,6 +1369,13 @@ components:
           type: string
         type:
           $ref: '#/components/schemas/TypeNotification'
+        niveau:
+          type: string
+          enum: [ORANGE, ROUGE]
+          description: >-
+            Alerte SLA seulement (VIGIE-20) : `ORANGE` quand 75 % du délai est écoulé, `ROUGE` quand
+            l'échéance est dépassée. Envoyée au technicien du ticket, ou à tous les gestionnaires
+            actifs s'il n'est pas assigné.
         lu:
           type: boolean
         date:

@@ -16,7 +16,7 @@ import { formaterNumero, lireNumero, prochainNumeroTicket } from './numeroServic
 import { calculerPriorite, verifierRequalification } from './prioriteService.js';
 import { deduireDomaine } from './serviceService.js';
 import { notifierNouveauTicket, notifierTechnicien } from './notificationService.js';
-import { calculerEcheance, niveauSla } from './slaService.js';
+import { calculerEcheance, echeanceApresAttente, niveauSla } from './slaService.js';
 import {
   dateLimiteContestation,
   peutContester,
@@ -290,7 +290,7 @@ export async function changerStatut(id, donnees, utilisateur) {
   if (!mongoose.isObjectIdOrHexString(id)) {
     throw new ErreurHttp(404, 'Ticket introuvable');
   }
-  const actuel = await Ticket.findById(id).select('statut').lean();
+  const actuel = await Ticket.findById(id).select('statut dateStatut echeanceSla').lean();
   if (!actuel) {
     throw new ErreurHttp(404, 'Ticket introuvable');
   }
@@ -303,6 +303,8 @@ export async function changerStatut(id, donnees, utilisateur) {
     dateStatut: maintenant,
     // Remplie à la clôture : le délai de contestation de 15 jours part de cette date
     dateCloture: STATUTS_CLOS.includes(vers) ? maintenant : null,
+    // Reprise du décompte : l'échéance est repoussée du temps passé en attente (VIGIE-20)
+    ...(vers === 'EN_COURS' ? echeanceApresAttente(actuel, maintenant) : {}),
   };
   if (resolution) {
     $set.resolution = { ...resolution, auteur: utilisateur.id, date: maintenant };

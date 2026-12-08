@@ -15,6 +15,9 @@ const TITRES = {
   CHANGEMENT_STATUT: 'Statut modifié',
 };
 
+// Alerte SLA (VIGIE-20) : le titre dit le niveau, avec les mêmes mots que le badge de délai
+const TITRES_ALERTE_SLA = { ORANGE: 'Échéance proche', ROUGE: 'En retard' };
+
 function Ligne({ notification, onOuvrir }) {
   const { ticket } = notification;
   return (
@@ -27,7 +30,11 @@ function Ligne({ notification, onOuvrir }) {
         <span className={styles.point} aria-hidden="true" />
         <Ticket size={18} strokeWidth={TRAIT_ICONE} aria-hidden="true" />
         <span className={styles.texte}>
-          <strong>{TITRES[notification.type] ?? 'Notification'}</strong>
+          <strong>
+            {(notification.type === 'ALERTE_SLA' && TITRES_ALERTE_SLA[notification.niveau]) ||
+              TITRES[notification.type] ||
+              'Notification'}
+          </strong>
           {ticket && (
             <>
               {' '}

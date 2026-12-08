@@ -7,6 +7,8 @@ const notificationSchema = new mongoose.Schema(
     destinataire: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
     type: { type: String, enum: TYPES_NOTIFICATION, required: true },
     ticket: { type: mongoose.Schema.Types.ObjectId, ref: 'Ticket' },
+    // Alerte SLA seulement : ORANGE (échéance proche) ou ROUGE (en retard)
+    niveau: { type: String, enum: ['ORANGE', 'ROUGE'] },
     lu: { type: Boolean, default: false },
   },
   { timestamps: { createdAt: 'date', updatedAt: false } },
