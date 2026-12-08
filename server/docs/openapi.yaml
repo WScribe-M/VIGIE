@@ -418,7 +418,7 @@ paths:
             enum: [creation, echeance, priorite, statut]
             default: creation
           description: >-
-            `echeance` (échéance SLA), `priorite` (priorité finale, puis échéance), `statut`
+            `echeance` (échéance SLA ; les tickets en délai d’abord, puis ceux en attente du demandeur, puis les clos, quel que soit le sens), `priorite` (priorité finale, puis échéance), `statut`
             (ordre alphabétique des libellés), `creation` (date de création).
         - in: query
           name: ordre
@@ -449,17 +449,7 @@ paths:
             application/json:
               schema:
                 type: object
-                required:
-                  [
-                    tickets,
-                    total,
-                    page,
-                    parPage,
-                    totalPages,
-                    compteurs,
-                    totalTousStatuts,
-                    minutesParJour,
-                  ]
+                required: [tickets, total, page, parPage, totalPages, minutesParJour]
                 properties:
                   tickets:
                     type: array

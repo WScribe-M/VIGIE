@@ -14,7 +14,7 @@ import {
   UserRound,
 } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router';
+import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { appelerApi } from '../api.js';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { MENU_PAR_ROLE } from '../auth/roles.js';
@@ -219,8 +219,13 @@ export function FicheTicket() {
   const [technicienChoisi, setTechnicienChoisi] = useState('');
 
   const support = ROLES_SUPPORT.includes(utilisateur.role);
-  // Retour vers l'accueil du rôle : « Mes demandes » pour un client, « À traiter » pour le support
+  // Retour vers la liste d'où l'on vient (« Tous les tickets » avec ses filtres), sinon vers
+  // l'accueil du rôle : « Mes demandes » pour un client, « À traiter » pour le support
+  const location = useLocation();
   const accueil = MENU_PAR_ROLE[utilisateur.role]?.[0];
+  const retour = location.state?.retour?.chemin?.startsWith('/')
+    ? location.state.retour
+    : accueil && { chemin: accueil.chemin, libelle: accueil.libelle };
 
   // Gestionnaires proposés pour l'attribution : tout le support peut attribuer (le responsable DSI
   // a le rôle GESTIONNAIRE, cadrage §2)
@@ -687,7 +692,7 @@ export function FicheTicket() {
 
   return (
     <>
-      <PageHeader retour={accueil && { chemin: accueil.chemin, libelle: accueil.libelle }} />
+      <PageHeader retour={retour} />
       <div className={styles.conteneur}>{contenu}</div>
 
       <Modal

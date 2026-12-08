@@ -1,6 +1,6 @@
 import mongoose from 'mongoose';
 import { Notification, Ticket, User } from '../models/index.js';
-import { emettre, ROOM_SUPPORT, roomUtilisateur } from '../socket/index.js';
+import { emettre, ROOM_PILOTAGE, ROOM_SUPPORT, roomUtilisateur } from '../socket/index.js';
 import { ErreurHttp } from '../utils/ErreurHttp.js';
 import { formaterNumero } from './numeroService.js';
 
@@ -58,8 +58,9 @@ export async function notifierNouveauTicket(ticketId, createurId) {
       versClient(notification, ticket),
     );
   }
-  // Pour les listes du support (« À traiter », VIGIE-31) : elles se rechargent par l'API
-  emettre(ROOM_SUPPORT, 'ticket:cree', { _id: String(ticketId) });
+  // Pour les listes du support (« À traiter », VIGIE-31) et « Tous les tickets », que le LECTEUR
+  // consulte aussi (room pilotage) : elles se rechargent par l'API
+  emettre([ROOM_SUPPORT, ROOM_PILOTAGE], 'ticket:cree', { _id: String(ticketId) });
 }
 
 // Notification d'un technicien sur un de ses tickets : contestation par le demandeur ou
