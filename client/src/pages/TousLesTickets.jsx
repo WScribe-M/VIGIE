@@ -1,6 +1,6 @@
 import { ArrowDown, ArrowUp, ArrowUpDown, Eye, Search, X } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
 import { appelerApi } from '../api.js';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { Avatar } from '../composants/Avatar.jsx';
@@ -41,6 +41,10 @@ const ONGLETS = [
   ...STATUTS.map((valeur) => ({ valeur, libelle: LIBELLES_STATUT[valeur] })),
 ];
 const OPTIONS_PRIORITE = options(LIBELLES_PRIORITE);
+const PRIORITES = Object.keys(LIBELLES_PRIORITE);
+const DOMAINES = Object.keys(LIBELLES_DOMAINE);
+const TAILLES_PAGE = ['10', '25', '50'];
+const IDENTIFIANT = /^[0-9a-f]{24}$/i;
 const OPTIONS_DOMAINE = options(LIBELLES_DOMAINE);
 
 // Sens du premier clic sur une colonne : la plus haute priorité et l'échéance la plus proche d'abord
@@ -49,6 +53,49 @@ const TRIS = {
   priorite: { libelle: 'Priorité', premierSens: 'desc' },
   statut: { libelle: 'Statut', premierSens: 'asc' },
 };
+
+// Filtres lus dans l'adresse. Une adresse modifiée à la main ou ancienne peut contenir des valeurs
+// inconnues : on les ignore plutôt que d'envoyer une requête que l'API refuserait à chaque essai.
+// Les filtres à choix multiple sont des listes séparées par des virgules (?priorite=HAUTE,CRITIQUE).
+function lireFiltres(parametres) {
+  const liste = (cle, valide) =>
+    parametres.get(cle)?.split(',').filter(Boolean).filter(valide) ?? [];
+  const tri = Object.hasOwn(TRIS, parametres.get('tri')) ? parametres.get('tri') : 'echeance';
+  const ordre = ['asc', 'desc'].includes(parametres.get('ordre'))
+    ? parametres.get('ordre')
+    : TRIS[tri].premierSens;
+  return {
+    q: parametres.get('q') ?? '',
+    statut: STATUTS.includes(parametres.get('statut')) ? parametres.get('statut') : 'tous',
+    priorites: liste('priorite', (v) => PRIORITES.includes(v)),
+    domaines: liste('domaine', (v) => DOMAINES.includes(v)),
+    techniciens: liste('technicien', (v) => IDENTIFIANT.test(v)),
+    tri,
+    ordre,
+    page: /^[1-9]\d*$/.test(parametres.get('page') ?? '') ? parametres.get('page') : '',
+    parPage: TAILLES_PAGE.includes(parametres.get('parPage')) ? parametres.get('parPage') : '',
+  };
+}
+
+// Requête à l'API construite à partir des seules valeurs reconnues (et non de l'adresse brute).
+// L'API trie par création par défaut ; cet écran trie par échéance (tri toujours envoyé).
+// Elle part du texte de l'adresse et renvoie un texte : une valeur simple, stable d'un rendu à l'autre.
+function requeteApi(texteAdresse) {
+  const filtres = lireFiltres(new URLSearchParams(texteAdresse));
+  return new URLSearchParams(
+    Object.entries({
+      q: filtres.q,
+      statut: filtres.statut === 'tous' ? '' : filtres.statut,
+      priorite: filtres.priorites.join(','),
+      domaine: filtres.domaines.join(','),
+      technicien: filtres.techniciens.join(','),
+      tri: filtres.tri,
+      ordre: filtres.ordre,
+      page: filtres.page,
+      parPage: filtres.parPage,
+    }).filter(([, valeur]) => valeur),
+  ).toString();
+}
 
 function EnteteTriable({ colonne, tri, ordre, onTrier }) {
   const actif = tri === colonne;
@@ -68,14 +115,14 @@ function EnteteTriable({ colonne, tri, ordre, onTrier }) {
   );
 }
 
-function Ligne({ ticket, minutesParJour }) {
+function Ligne({ ticket, minutesParJour, retour }) {
   const navigate = useNavigate();
   const enRetard = ticket.sla?.niveau === 'EN_RETARD';
   const demandeur = ticket.demandeur && `${ticket.demandeur.prenom} ${ticket.demandeur.nom}`;
   return (
     <tr
       className={`${styles.ligne} ${enRetard ? styles.enRetard : ''}`}
-      onClick={() => navigate(`/tickets/${ticket._id}`)}
+      onClick={() => navigate(`/tickets/${ticket._id}`, { state: { retour } })}
     >
       <td className={`${styles.numero} chiffres`}>{ticket.reference}</td>
       <td>
@@ -83,7 +130,12 @@ function Ligne({ ticket, minutesParJour }) {
           <IconeService nom={ticket.service?.nom} size={16} className={styles.iconeService} />
           <div className={styles.textesTitre}>
             {/* Le titre reste un vrai lien : c'est lui qu'on atteint au clavier */}
-            <Link to={`/tickets/${ticket._id}`} className={styles.titre} title={ticket.titre}>
+            <Link
+              to={`/tickets/${ticket._id}`}
+              state={{ retour }}
+              className={styles.titre}
+              title={ticket.titre}
+            >
               {ticket.titre}
             </Link>
             <span className={styles.meta}>
@@ -145,6 +197,7 @@ function Chargement() {
 export function TousLesTickets() {
   const { utilisateur } = useAuth();
   const [parametres, setParametres] = useSearchParams();
+  const location = useLocation();
   const [reponse, setReponse] = useState(null); // null : chargement
   const [erreur, setErreur] = useState(false);
   const [techniciens, setTechniciens] = useState([]);
@@ -152,17 +205,21 @@ export function TousLesTickets() {
   const [recherche, setRecherche] = useState(parametres.get('q') ?? '');
 
   const q = parametres.get('q') ?? '';
-  // Les filtres à choix multiple sont des listes séparées par des virgules (?priorite=HAUTE,CRITIQUE)
-  const liste = (cle) => parametres.get(cle)?.split(',').filter(Boolean) ?? [];
-  const priorites = liste('priorite');
-  const domaines = liste('domaine');
-  const techniciensChoisis = liste('technicien');
-  const statut = STATUTS.includes(parametres.get('statut')) ? parametres.get('statut') : 'tous';
-  const tri = Object.hasOwn(TRIS, parametres.get('tri')) ? parametres.get('tri') : 'echeance';
-  const ordre =
-    parametres.get('ordre') === 'asc' || parametres.get('ordre') === 'desc'
-      ? parametres.get('ordre')
-      : TRIS[tri].premierSens;
+  // La recherche a changé sans passer par le champ (lien de la barre latérale, bouton Précédent) :
+  // le champ la suit, sinon il remettrait l'ancien texte dans l'adresse
+  const [qAffiche, setQAffiche] = useState(q);
+  if (q !== qAffiche) {
+    setQAffiche(q);
+    if (recherche.trim() !== q) setRecherche(q);
+  }
+  const {
+    statut,
+    priorites,
+    domaines,
+    techniciens: techniciensChoisis,
+    tri,
+    ordre,
+  } = lireFiltres(parametres);
   const lecteur = utilisateur.role === 'LECTEUR';
 
   // Change des paramètres de l'adresse ; toute modification de filtre revient à la page 1
@@ -193,16 +250,14 @@ export function TousLesTickets() {
 
   // Une réponse arrivée après une requête plus récente est ignorée (frappe rapide)
   const derniere = useRef(0);
-  const requete = parametres.toString();
+  const requete = requeteApi(parametres.toString());
   const charger = useCallback(() => {
     const numero = ++derniere.current;
-    const appel = new URLSearchParams(requete);
-    // L'API trie par création par défaut ; cet écran trie par échéance
-    if (!appel.has('tri')) appel.set('tri', 'echeance');
-    appelerApi(`/tickets?${appel}`)
+    appelerApi(`/tickets?${requete}`)
       .then((donnees) => {
         if (numero !== derniere.current) return;
-        setReponse(donnees);
+        // On retient pour quelle requête ces lignes ont été chargées
+        setReponse({ ...donnees, requete });
         setErreur(false);
       })
       .catch(() => {
@@ -213,6 +268,10 @@ export function TousLesTickets() {
   useEffect(() => {
     charger();
   }, [charger]);
+
+  // Rechargement après un changement de filtre : les lignes affichées ne correspondent plus
+  // (le temps réel recharge la même requête, en silence)
+  const enCours = Boolean(reponse && reponse.requete !== requete);
 
   // Temps réel : l'API reste la source de vérité, on recharge la page affichée
   useEffect(() => {
@@ -258,15 +317,26 @@ export function TousLesTickets() {
       return noms.length > 0 && `${libelle} : ${noms.join(', ')}`;
     })
     .filter(Boolean);
-  const filtree = Boolean(q || actives.length);
+  // Compte aussi un technicien absent de la liste (désactivé depuis) : « Réinitialiser » doit apparaître
+  const filtree = Boolean(
+    q || statut !== 'tous' || priorites.length || domaines.length || techniciensChoisis.length,
+  );
+  // Retour depuis la fiche : vers cette liste, avec ses filtres
+  const retour = { chemin: location.pathname + location.search, libelle: 'Tous les tickets' };
 
   let contenu;
-  if (erreur && !reponse) {
+  // Une erreur s'affiche même si une page avait déjà été chargée : ces lignes ne correspondent plus
+  // aux filtres choisis
+  if (erreur) {
     contenu = (
       <ErrorState
         titre="Impossible de charger les tickets"
         texte="Le serveur ne répond pas. Réessayez dans un instant."
-        onReessayer={charger}
+        onReessayer={() => {
+          setErreur(false);
+          setReponse(null);
+          charger();
+        }}
       />
     );
   } else if (!reponse) {
@@ -301,7 +371,7 @@ export function TousLesTickets() {
     );
   } else {
     contenu = (
-      <div className={styles.carte}>
+      <div className={`${styles.carte} ${enCours ? styles.rechargement : ''}`} aria-busy={enCours}>
         <div className={styles.defilement}>
           <table className={styles.tableau}>
             <thead>
@@ -317,7 +387,12 @@ export function TousLesTickets() {
             </thead>
             <tbody>
               {reponse.tickets.map((ticket) => (
-                <Ligne key={ticket._id} ticket={ticket} minutesParJour={reponse.minutesParJour} />
+                <Ligne
+                  key={ticket._id}
+                  ticket={ticket}
+                  minutesParJour={reponse.minutesParJour}
+                  retour={retour}
+                />
               ))}
             </tbody>
           </table>
@@ -378,7 +453,7 @@ export function TousLesTickets() {
                 options={OPTIONS_DOMAINE}
                 onChange={choisir('domaine')}
               />
-              {optionsTechnicien.length > 0 && (
+              {(optionsTechnicien.length > 0 || techniciensChoisis.length > 0) && (
                 <PuceFiltre
                   libelle="Technicien"
                   valeurs={techniciensChoisis}

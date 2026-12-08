@@ -6,7 +6,8 @@ import styles from './PuceFiltre.module.css';
 /**
  * Puce de filtre à choix multiple (docs/ecrans/08, barre de filtres) : un bouton qui ouvre une liste
  * de cases à cocher. Active quand au moins une valeur est cochée : bordure Pétrole, fond clair,
- * « Priorité : Haute, Critique » et une croix qui efface le filtre. Échap ou un clic à côté ferme la liste.
+ * « Priorité : Haute, Critique » et une croix qui efface le filtre. Échap, un clic à côté ou la touche
+ * Tab qui sort de la puce ferme la liste.
  *
  * @param libelle nom du filtre (« Priorité »)
  * @param valeurs valeurs cochées
@@ -39,18 +40,24 @@ export function PuceFiltre({ libelle, valeurs, options, onChange }) {
     };
   }, [ouverte]);
 
+  // Le focus quitte la puce et sa liste (Tab) : on ferme, comme au clic à côté
+  function surSortie(event) {
+    if (!racine.current?.contains(event.relatedTarget)) setOuverte(false);
+  }
+
   function basculer(valeur) {
     onChange(valeurs.includes(valeur) ? valeurs.filter((v) => v !== valeur) : [...valeurs, valeur]);
   }
 
   return (
-    <div className={styles.racine} ref={racine}>
+    <div className={styles.racine} ref={racine} onBlur={surSortie}>
       <div className={`${styles.puce} ${active ? styles.active : ''}`}>
         <button
           type="button"
           className={styles.bouton}
           aria-expanded={ouverte}
-          aria-controls={id}
+          // La liste n'existe dans la page qu'une fois ouverte
+          aria-controls={ouverte ? id : undefined}
           onClick={() => setOuverte(!ouverte)}
         >
           {active ? `${libelle} : ${choisies.map((o) => o.libelle).join(', ')}` : libelle}

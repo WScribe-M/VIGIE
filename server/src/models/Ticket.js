@@ -136,5 +136,7 @@ ticketSchema.index({ statut: 1, dateStatut: 1 });
 ticketSchema.index({ technicien: 1, statut: 1, echeanceSla: 1 });
 // Panne collective : tickets récents d'un même service
 ticketSchema.index({ service: 1, createdAt: -1 });
+// Fiche du ticket principal : « Doublons · 1 rattaché (VIG-0026) » (VIGIE-16)
+ticketSchema.index({ doublonDe: 1 });
 
 export const Ticket = mongoose.model('Ticket', ticketSchema);

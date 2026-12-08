@@ -159,6 +159,21 @@ describe('droits sur /api/tickets (sans base : les middlewares répondent avant)
     }
   });
 
+  it('seul le support marque un doublon (403 pour CLIENT et LECTEUR)', async () => {
+    for (const role of ['CLIENT', 'LECTEUR']) {
+      const recherche = await appeler(`/tickets/${ID}/principaux`, {
+        headers: await entetes(role),
+      });
+      const rattachement = await appeler(`/tickets/${ID}/doublon`, {
+        method: 'POST',
+        headers: await entetes(role),
+        body: JSON.stringify({ principalId: ID }),
+      });
+      assert.equal(recherche.status, 403, role);
+      assert.equal(rattachement.status, 403, role);
+    }
+  });
+
   it('« À traiter » est réservée au support (403 pour un CLIENT)', async () => {
     const { status } = await appeler('/tickets/ma-file', { headers: await entetes('CLIENT') });
     assert.equal(status, 403);

@@ -21,8 +21,13 @@ import { masquerConcernes, preparerHistorique } from './historiqueService.js';
 import { formaterNumero, lireNumero, prochainNumeroTicket } from './numeroService.js';
 import { calculerPriorite, verifierRequalification } from './prioriteService.js';
 import { deduireDomaine } from './serviceService.js';
-import { notifierNouveauTicket, notifierTechnicien } from './notificationService.js';
-import { calculerEcheance, niveauSla } from './slaService.js';
+import {
+  notifierNouveauTicket,
+  notifierRattachement,
+  notifierTechnicien,
+} from './notificationService.js';
+import { preparerDoublon } from './doublonService.js';
+import { calculerEcheance, echeanceApresAttente, niveauSla } from './slaService.js';
 import {
   dateLimiteContestation,
   DELAI_CONTESTATION_JOURS,
@@ -53,7 +58,7 @@ const CHAMPS_CREATION = ['titre', 'description', 'service', 'impact', 'urgence']
 // Ni commentaires ni pièces jointes : chaque story les ajoutera avec ses droits. L'historique
 // (VIGIE-9) n'est lu que par lireTicket, jamais dans une liste.
 const CHAMPS_FICHE =
-  'numero titre description service domaine impact urgence prioriteCalculee prioriteFinale statut dateStatut echeanceSla demandeur technicien createdAt updatedAt dateCloture datePriseEnCharge vuParSupportLe resolution nbReouvertures';
+  'numero titre description service domaine impact urgence prioriteCalculee prioriteFinale statut dateStatut echeanceSla demandeur technicien createdAt updatedAt dateCloture datePriseEnCharge vuParSupportLe resolution nbReouvertures doublonDe';
 // Rôles du support : ils font avancer les tickets (une seule équipe, cadrage 3.1)
 const ROLES_SUPPORT = ['GESTIONNAIRE', 'ADMIN'];
 const CHAMPS_LISTE = 'numero titre service statut prioriteFinale echeanceSla createdAt';
@@ -249,6 +254,25 @@ export async function lireTicket(id, utilisateur) {
     );
     ticket.motifAbandon = abandon?.motif ?? null;
   }
+  // Doublon (VIGIE-16) : lien vers le ticket principal, et sur le principal la liste des doublons
+  // rattachés (fiche 06 : « Doublons · 1 rattaché (INC-1026) »)
+  if (ticket.doublonDe) {
+    const principal = await Ticket.findById(ticket.doublonDe).select('numero').lean();
+    ticket.doublonDe = principal && {
+      _id: principal._id,
+      reference: formaterNumero(principal.numero),
+    };
+  }
+  if (ROLES_SUPPORT.includes(utilisateur.role)) {
+    const doublons = await Ticket.find({ doublonDe: ticket._id })
+      .select('numero')
+      .sort({ numero: 1 })
+      .lean();
+    ticket.doublons = doublons.map((doublon) => ({
+      _id: doublon._id,
+      reference: formaterNumero(doublon.numero),
+    }));
+  }
   // Statuts du menu « Changer le statut », calculés ici pour ne pas recopier la règle côté client
   if (ROLES_SUPPORT.includes(utilisateur.role)) {
     ticket.transitionsPossibles = transitionsDuMenu(ticket.statut);
@@ -295,38 +319,52 @@ function entreeHistorique(utilisateur, champ, ancienneValeur, nouvelleValeur, da
   return { auteur: utilisateur.id, champ, ancienneValeur, nouvelleValeur, motif, date };
 }
 
-// Menu « Changer le statut » (GESTIONNAIRE, ADMIN) ; les règles sont dans statutService
-export async function changerStatut(id, donnees, utilisateur) {
-  if (!mongoose.isObjectIdOrHexString(id)) {
-    throw new ErreurHttp(404, 'Ticket introuvable');
-  }
-  const actuel = await Ticket.findById(id).select('statut').lean();
-  if (!actuel) {
-    throw new ErreurHttp(404, 'Ticket introuvable');
-  }
+// Écriture d'un changement de statut du menu « Changer le statut ». Pure (ticket lu et date fournis)
+// pour être testée sans base de données ; les règles de transition sont dans statutService.
+export function preparerChangementStatut(actuel, donnees, utilisateur, maintenant) {
   const vers = donnees?.statut;
   const { motif, resolution } = verifierChangement(actuel.statut, vers, donnees ?? {});
 
-  const maintenant = new Date();
+  // Reprise du décompte : l'échéance est repoussée du temps passé en attente (VIGIE-20)
+  const reprise = vers === 'EN_COURS' ? echeanceApresAttente(actuel, maintenant) : {};
   const $set = {
     statut: vers,
     dateStatut: maintenant,
     // Remplie à la clôture : le délai de contestation de 15 jours part de cette date
     dateCloture: STATUTS_CLOS.includes(vers) ? maintenant : null,
+    ...reprise,
   };
   if (resolution) {
     $set.resolution = { ...resolution, auteur: utilisateur.id, date: maintenant };
   }
-  await appliquerTransition(
-    id,
-    { statut: actuel.statut },
-    {
+  return {
+    // État attendu. Quand l'échéance est repoussée, elle en fait partie : une requalification faite
+    // entre la lecture et l'écriture ne doit pas être écrasée (409, le ticket est à recharger).
+    filtre: reprise.echeanceSla
+      ? { statut: actuel.statut, echeanceSla: actuel.echeanceSla }
+      : { statut: actuel.statut },
+    miseAJour: {
       $set,
       $push: {
         historique: entreeHistorique(utilisateur, 'statut', actuel.statut, vers, maintenant, motif),
       },
     },
-  );
+  };
+}
+
+// Menu « Changer le statut » (GESTIONNAIRE, ADMIN) ; les règles sont dans statutService
+export async function changerStatut(id, donnees, utilisateur) {
+  if (!mongoose.isObjectIdOrHexString(id)) {
+    throw new ErreurHttp(404, 'Ticket introuvable');
+  }
+  const actuel = await Ticket.findById(id)
+    .select('statut dateStatut echeanceSla prioriteFinale niveauAlerteSla')
+    .lean();
+  if (!actuel) {
+    throw new ErreurHttp(404, 'Ticket introuvable');
+  }
+  const { filtre, miseAJour } = preparerChangementStatut(actuel, donnees, utilisateur, new Date());
+  await appliquerTransition(id, filtre, miseAJour);
   return lireTicket(id, utilisateur);
 }
 
@@ -457,13 +495,51 @@ export function lireParametresListe(parametres = {}, idsServicesTrouves = []) {
   const sens = ordre === 'asc' ? 1 : -1;
   // Départage de la priorité par l'échéance, comme la file « À traiter » (cadrage 9.8)
   const departage = tri === 'priorite' ? { echeanceSla: 1 } : {};
+  // Échéance : les tickets clos gardent leur dernière échéance et celle d'un ticket en attente du
+  // demandeur est suspendue ; les trier avec les autres mêlerait des dates sans objet aux retards.
+  // D'abord les tickets en cours de délai, puis ceux en attente, puis les clos, quel que soit le sens.
+  const groupe = tri === 'echeance' ? { etapeEcheance: 1 } : {};
 
   return {
     criteres,
-    tri: { [TRIS[tri].champ]: sens, ...departage, numero: sens },
+    tri: { ...groupe, [TRIS[tri].champ]: sens, ...departage, numero: sens },
     page: entierPositif(parametres.page, 'Page', 1),
     parPage: entierPositif(parametres.parPage, 'Taille de page', PAR_PAGE_DEFAUT, PAR_PAGE_MAX),
   };
+}
+
+// Filtre de la liste : la visibilité du rôle et les critères demandés doivent tous être respectés.
+// $and et non une fusion d'objets : la visibilité d'un CLIENT est un $or, la recherche en est un autre,
+// et le second écraserait le premier.
+export function filtreListe(utilisateur, criteres) {
+  return { $and: [filtreTicketsVisibles(utilisateur), ...criteres] };
+}
+
+// Groupe du tri par échéance (voir lireParametresListe) : 0 en cours de délai, 1 en attente du
+// demandeur, 2 clos. Calculé par MongoDB au moment du tri : rien à tenir à jour dans le ticket.
+const ETAPE_ECHEANCE = {
+  $switch: {
+    branches: [
+      { case: { $in: ['$statut', ['TERMINE', 'ABANDONNE']] }, then: 2 },
+      { case: { $eq: ['$statut', 'EN_ATTENTE_DEMANDEUR'] }, then: 1 },
+    ],
+    default: 0,
+  },
+};
+
+// Une page triée par échéance : find() ne sait pas trier sur une valeur calculée, d'où l'agrégation.
+// Contrairement à find(), aggregate() ne convertit pas les identifiants texte en ObjectId : cast()
+// applique d'abord le schéma au filtre.
+async function pageParEcheance(filtre, tri, champs, saut, limite) {
+  const projection = Object.fromEntries(champs.split(' ').map((champ) => [champ, 1]));
+  return Ticket.aggregate([
+    { $match: Ticket.find(filtre).cast() },
+    { $addFields: { etapeEcheance: ETAPE_ECHEANCE } },
+    { $sort: tri },
+    { $skip: saut },
+    { $limit: limite },
+    { $project: projection },
+  ]);
 }
 
 // Tickets visibles, paginés (VIGIE-6) : « Mes demandes » pour un CLIENT, « Tous les tickets » pour le
@@ -477,20 +553,31 @@ export async function listerTickets(utilisateur, parametres = {}, maintenant = n
     idsServices = await Service.find({ nom: motif }).distinct('_id');
   }
   const { criteres, tri, page, parPage } = lireParametresListe(parametres, idsServices);
-  // $and : la visibilité d'un CLIENT est un $or, la recherche en est un autre
-  const filtre = { $and: [filtreTicketsVisibles(utilisateur), ...criteres] };
+  const filtre = filtreListe(utilisateur, criteres);
 
   const estClient = utilisateur.role === 'CLIENT';
-  const requete = Ticket.find(filtre)
-    .select(estClient ? CHAMPS_LISTE : CHAMPS_LISTE_SUPPORT)
-    .populate('service', 'nom')
-    .sort(tri)
-    .skip((page - 1) * parPage)
-    .limit(parPage);
-  if (!estClient) {
-    requete.populate('demandeur', 'nom prenom').populate('technicien', 'nom prenom');
-  }
-  const [tickets, total] = await Promise.all([requete.lean(), Ticket.countDocuments(filtre)]);
+  const champs = estClient ? CHAMPS_LISTE : CHAMPS_LISTE_SUPPORT;
+  const saut = (page - 1) * parPage;
+  const personnes = estClient
+    ? []
+    : [
+        { path: 'demandeur', select: 'nom prenom' },
+        { path: 'technicien', select: 'nom prenom' },
+      ];
+  const lireTickets = async () => {
+    if (tri.etapeEcheance) {
+      const lignes = await pageParEcheance(filtre, tri, champs, saut, parPage);
+      return Ticket.populate(lignes, [{ path: 'service', select: 'nom' }, ...personnes]);
+    }
+    return Ticket.find(filtre)
+      .select(champs)
+      .populate([{ path: 'service', select: 'nom' }, ...personnes])
+      .sort(tri)
+      .skip(saut)
+      .limit(parPage)
+      .lean();
+  };
+  const [tickets, total] = await Promise.all([lireTickets(), Ticket.countDocuments(filtre)]);
   return {
     // Niveau SLA calculé ici pour ne pas recopier la règle côté client (comme « À traiter »)
     tickets: tickets.map((ticket) =>
@@ -625,14 +712,24 @@ export function preparerRequalification(actuel, donnees, utilisateur, maintenant
     throw new ErreurHttp(409, 'Ticket clos : la priorité ne peut plus être requalifiée');
   }
   const { priorite, motif } = verifierRequalification(actuel.prioriteFinale, donnees);
+  // En attente du demandeur, le nouveau délai complet part de l'entrée en attente (dateStatut), pas de
+  // maintenant : la reprise (echeanceApresAttente) ajoute ensuite toute l'attente, et le ticket garde
+  // le délai complet de sa nouvelle priorité. dateStatut ne bouge pas : il sert aussi à « Suspendu
+  // depuis… » et à l'ordre de l'onglet « En attente » d'« À traiter ».
+  const enAttente = actuel.statut === 'EN_ATTENTE_DEMANDEUR' && actuel.dateStatut;
   return {
-    // État attendu : si un collègue a requalifié ou clos le ticket entre-temps, rien n'est écrit (409)
-    filtre: { prioriteFinale: actuel.prioriteFinale, statut: { $nin: STATUTS_CLOS } },
+    // État attendu : si un collègue a requalifié ou clos le ticket entre-temps, rien n'est écrit (409).
+    // En attente, on attend aussi la même entrée en attente : une reprise entre-temps changerait la base.
+    filtre: {
+      prioriteFinale: actuel.prioriteFinale,
+      statut: { $nin: STATUTS_CLOS },
+      ...(enAttente && { dateStatut: actuel.dateStatut }),
+    },
     miseAJour: {
       $set: {
         prioriteFinale: priorite,
         rangPriorite: RANG_PRIORITE[priorite],
-        echeanceSla: calculerEcheance(maintenant, priorite),
+        echeanceSla: calculerEcheance(enAttente ? actuel.dateStatut : maintenant, priorite),
         niveauAlerteSla: 'AUCUNE',
       },
       $push: {
@@ -654,7 +751,7 @@ export async function requalifierPriorite(id, donnees, utilisateur) {
   if (!mongoose.isObjectIdOrHexString(id)) {
     throw new ErreurHttp(404, 'Ticket introuvable');
   }
-  const actuel = await Ticket.findById(id).select('statut prioriteFinale').lean();
+  const actuel = await Ticket.findById(id).select('statut prioriteFinale dateStatut').lean();
   if (!actuel) {
     throw new ErreurHttp(404, 'Ticket introuvable');
   }
@@ -841,3 +938,56 @@ export async function mesDemandes(utilisateur, maintenant = new Date()) {
     suivis: lignes(suivis),
   };
 }
+
+// « Marquer comme doublon » (VIGIE-16, GESTIONNAIRE et ADMIN) : le ticket est abandonné et rattaché
+// au ticket principal, que son demandeur et ses suiveurs suivent désormais. Les règles et les
+// écritures sont dans doublonService (preparerDoublon).
+// Deux écritures, sans transaction (MongoDB local sans replica set) : le doublon d'abord, avec
+// l'état attendu dans le filtre, car c'est lui qui protège d'un double rattachement ; le
+// principal ensuite, qui ne fait qu'ajouter des suiveurs et une ligne d'historique.
+export async function marquerDoublon(id, donnees, utilisateur) {
+  if (!mongoose.isObjectIdOrHexString(id)) {
+    throw new ErreurHttp(404, 'Ticket introuvable');
+  }
+  const principalId = donnees?.principalId;
+  if (!mongoose.isObjectIdOrHexString(principalId)) {
+    throw new ErreurHttp(400, 'Ticket principal invalide');
+  }
+  const champs = 'numero statut demandeur suiveurs enCopie doublonDe';
+  const [doublon, principal] = await Promise.all([
+    Ticket.findById(id).select(champs).lean(),
+    Ticket.findById(principalId).select(champs).lean(),
+  ]);
+  if (!doublon) {
+    throw new ErreurHttp(404, 'Ticket introuvable');
+  }
+  if (!principal) {
+    throw new ErreurHttp(400, 'Ticket principal introuvable');
+  }
+  const ecritures = preparerDoublon(doublon, principal, utilisateur, new Date());
+  // appliquerTransition ajoute lui-même l'_id au filtre
+  const { statut, doublonDe } = ecritures.doublon.filtre;
+  await appliquerTransition(id, { statut, doublonDe }, ecritures.doublon.miseAJour);
+
+  const principalModifie = await Ticket.findOneAndUpdate(
+    ecritures.principal.filtre,
+    ecritures.principal.miseAJour,
+    { returnDocument: 'after' },
+  )
+    .select('statut demandeur suiveurs enCopie')
+    .lean();
+  if (principalModifie) signalerModification(principalModifie);
+
+  // Le demandeur et les suiveurs du doublon sont prévenus, sauf l'auteur du rattachement
+  const prevenus = [doublon.demandeur, ...(doublon.suiveurs ?? [])]
+    .map(String)
+    .filter(
+      (personne, index, liste) =>
+        personne !== String(utilisateur.id) && liste.indexOf(personne) === index,
+    );
+  await notifierRattachement(principal._id, prevenus);
+  return lireTicket(id, utilisateur);
+}
+
+// Fenêtre « Marquer comme doublon » : tickets ouverts proposés comme principal (doublonService)
+export { chercherPrincipaux } from './doublonService.js';

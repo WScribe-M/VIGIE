@@ -271,3 +271,10 @@
 .formulaireCommentaire button {
   align-self: flex-start;
 }
+
+/* Lien vers un autre ticket (doublon, VIGIE-16) */
+.lienTicket {
+  color: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+}

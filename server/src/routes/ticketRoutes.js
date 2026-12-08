@@ -12,6 +12,8 @@ import {
   modifierDomaine,
   modifierStatut,
   prendre,
+  principauxPossibles,
+  rattacher,
   rejoindre,
   requalifier,
   rouvrir,
@@ -53,6 +55,11 @@ ticketRoutes.patch('/:id/statut', autoriser('GESTIONNAIRE', 'ADMIN'), modifierSt
 // réouverture par le support. Le service vérifie le demandeur et le délai ; le LECTEUR est bloqué
 // en écriture par ROUTES_PROTEGEES (app.js)
 ticketRoutes.post('/:id/reouverture', autoriser('CLIENT', 'GESTIONNAIRE', 'ADMIN'), rouvrir);
+
+// Doublon marqué par le support (VIGIE-16) : tickets ouverts proposés comme principal, puis
+// rattachement. Le support seul : le client, lui, se déclare concerné à la saisie (VIGIE-15)
+ticketRoutes.get('/:id/principaux', autoriser('GESTIONNAIRE', 'ADMIN'), principauxPossibles);
+ticketRoutes.post('/:id/doublon', autoriser('GESTIONNAIRE', 'ADMIN'), rattacher);
 
 // Requalification de la priorité (VIGIE-5) : le support seul, jamais le demandeur
 ticketRoutes.patch('/:id/priorite', autoriser('GESTIONNAIRE', 'ADMIN'), requalifier);

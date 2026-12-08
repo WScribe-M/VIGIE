@@ -1,6 +1,7 @@
 import { chercherSimilaires, rejoindreTicket } from '../services/doublonService.js';
 import {
   changerStatut,
+  chercherPrincipaux,
   corrigerDomaine,
   creerTicket,
   estimerTicket,
@@ -8,6 +9,7 @@ import {
   listerTickets,
   maFile,
   mesDemandes,
+  marquerDoublon,
   prendreEnCharge,
   requalifierPriorite,
   rouvrirTicket,
@@ -84,4 +86,12 @@ export async function gestionnaires(req, res) {
 
 export async function demandes(req, res) {
   res.json(await mesDemandes(req.utilisateur));
+}
+
+export async function principauxPossibles(req, res) {
+  res.json(await chercherPrincipaux(req.params.id, req.query.q));
+}
+
+export async function rattacher(req, res) {
+  res.json(await marquerDoublon(req.params.id, req.body, req.utilisateur));
 }

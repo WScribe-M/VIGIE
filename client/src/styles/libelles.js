@@ -25,6 +25,9 @@ export const LIBELLES_SLA = {
   SUSPENDU: 'Suspendu',
 };
 
+// Niveau d'alerte envoyé (niveauAlerteSla) → niveau affiché par le badge de délai (VIGIE-20)
+export const NIVEAU_SLA_PAR_ALERTE = { ORANGE: 'ECHEANCE_PROCHE', ROUGE: 'EN_RETARD' };
+
 export const LIBELLES_ROLE = {
   CLIENT: 'Client',
   GESTIONNAIRE: 'Gestionnaire',

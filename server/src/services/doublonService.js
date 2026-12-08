@@ -2,7 +2,7 @@ import mongoose from 'mongoose';
 import { Ticket } from '../models/index.js';
 import { emettre, ROOM_SUPPORT, roomsConcernes, roomTicket } from '../socket/index.js';
 import { ErreurHttp } from '../utils/ErreurHttp.js';
-import { formaterNumero } from './numeroService.js';
+import { formaterNumero, lireNumero } from './numeroService.js';
 import { STATUTS_CLOS } from './statutService.js';
 import { peutVoirTicket } from './visibiliteService.js';
 
@@ -193,4 +193,175 @@ export async function rejoindreTicket(id, utilisateur) {
     concernes: resultat.concernes,
   });
   return resultat;
+}
+
+// Doublon marqué par le support (VIGIE-16, cadrage 3.1) ------------------------------------------
+// Un gestionnaire rattache un ticket à un autre, le ticket principal : le doublon passe ABANDONNE
+// avec un lien (doublonDe), et son demandeur et ses suiveurs deviennent suiveurs du principal.
+
+// Entrée d'historique posée sur le ticket principal (« a rattaché VIG-0026 comme doublon »). Elle
+// compte dans les « doublons évités » du pilotage, comme « concerne ».
+export const CHAMP_DOUBLON = 'doublon';
+// Résultats proposés dans la fenêtre « Marquer comme doublon »
+const PRINCIPAUX_MAX = 5;
+const CHAMPS_PRINCIPAL = 'numero titre statut technicien suiveurs';
+
+// Variantes accentuées d'une lettre : « etage » doit trouver « étage », et « étage » trouver « etage »
+const ACCENTS = {
+  a: '[aàâä]',
+  c: '[cç]',
+  e: '[eéèêë]',
+  i: '[iîï]',
+  o: '[oôö]',
+  u: '[uùûü]',
+  y: '[yÿ]',
+};
+
+// Motif d'un morceau de mot saisi, sans tenir compte des majuscules ni des accents. Le texte est
+// littéral : « (VPN » ne doit pas être lu comme une expression.
+export function motifSansAccent(mot) {
+  return new RegExp(
+    mot
+      .normalize('NFD')
+      .replace(/[̀-ͯ]/g, '') // retire les accents de la saisie
+      .toLowerCase()
+      .replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+      .replace(/[aceiouy]/g, (lettre) => ACCENTS[lettre]),
+    'i',
+  );
+}
+
+// Une option de la fenêtre : « VIG-0024 · VPN inaccessible », « En cours · Mamadou Koné · 9 concernés »
+function versPrincipal(ticket) {
+  return {
+    _id: String(ticket._id),
+    reference: formaterNumero(ticket.numero),
+    titre: ticket.titre,
+    statut: ticket.statut,
+    technicien: ticket.technicien ?? null,
+    concernes: 1 + (ticket.suiveurs?.length ?? 0),
+  };
+}
+
+// Tickets ouverts qui peuvent devenir le principal d'un ticket (GESTIONNAIRE, ADMIN). Sans saisie,
+// ceux dont le titre ressemble à celui du ticket (décision du 19/11 : même recherche textuelle que
+// VIGIE-15, sans la restriction d'affichage du cadrage 9.3, le support voyant déjà tous les
+// tickets). Avec une saisie : un numéro (« VIG-0024 », « 24 ») ou des mots du titre.
+export async function chercherPrincipaux(id, q, modele = Ticket) {
+  if (!mongoose.isObjectIdOrHexString(id)) {
+    throw new ErreurHttp(404, 'Ticket introuvable');
+  }
+  if (q !== undefined && typeof q !== 'string') {
+    throw new ErreurHttp(400, 'Recherche invalide');
+  }
+  const ticket = await modele.findById(id).select('titre').lean();
+  if (!ticket) {
+    throw new ErreurHttp(404, 'Ticket introuvable');
+  }
+  const autresOuverts = { _id: { $ne: ticket._id }, ...filtreOuvert };
+  const numero = lireNumero(q);
+  if (numero !== null) {
+    const trouve = await modele
+      .findOne({ numero, ...autresOuverts })
+      .select(CHAMPS_PRINCIPAL)
+      .populate('technicien', 'nom prenom')
+      .lean();
+    return trouve ? [versPrincipal(trouve)] : [];
+  }
+  // Saisie du gestionnaire : des morceaux de mots (« impri »), car la liste suit la frappe et l'index
+  // texte ne reconnaît que des mots entiers. Chaque morceau doit figurer dans le titre.
+  const mots = typeof q === 'string' ? q.trim().slice(0, RECHERCHE_MAX).split(/\s+/) : [];
+  if (mots[0]) {
+    const tickets = await modele
+      .find({
+        $and: mots.map((mot) => ({ titre: motifSansAccent(mot) })),
+        ...autresOuverts,
+      })
+      .select(CHAMPS_PRINCIPAL)
+      .populate('technicien', 'nom prenom')
+      .sort({ numero: -1 })
+      .limit(PRINCIPAUX_MAX)
+      .lean();
+    return tickets.map(versPrincipal);
+  }
+  // Sans saisie : les tickets au titre proche, par l'index texte (même recherche que VIGIE-15)
+  const recherche = texteRecherche(ticket.titre);
+  if (!recherche) return [];
+  const tickets = await modele
+    .find({ $text: { $search: recherche }, ...autresOuverts }, { score: { $meta: 'textScore' } })
+    .select(CHAMPS_PRINCIPAL)
+    .populate('technicien', 'nom prenom')
+    .sort({ score: { $meta: 'textScore' } })
+    .limit(PRINCIPAUX_MAX)
+    .lean();
+  return tickets.map(versPrincipal);
+}
+
+// Vérifie qu'un ticket peut être rattaché au principal choisi. Pure, pour être testée sans base.
+export function verifierDoublon(doublon, principal) {
+  if (!doublon || !principal) {
+    throw new ErreurHttp(404, 'Ticket introuvable');
+  }
+  if (String(doublon._id) === String(principal._id)) {
+    throw new ErreurHttp(400, 'Un ticket ne peut pas être le doublon de lui-même');
+  }
+  if (STATUTS_CLOS.includes(doublon.statut)) {
+    throw new ErreurHttp(409, 'Ce ticket est déjà clos');
+  }
+  if (STATUTS_CLOS.includes(principal.statut)) {
+    throw new ErreurHttp(409, 'Le ticket principal est clos : choisissez un ticket ouvert');
+  }
+}
+
+// Les deux écritures d'un rattachement. Pure (tickets lus et date fournis).
+// - doublon : ABANDONNE avec un lien vers le principal ; l'état lu est dans le filtre, donc un
+//   double clic ou un collègue qui agit en même temps ne le rattache pas deux fois (409) ;
+// - principal : demandeur et suiveurs du doublon ajoutés comme suiveurs ($addToSet : pas de
+//   doublon dans la liste), sauf son propre demandeur ; une entrée « doublon » dans l'historique.
+// Le motif de l'abandon s'adresse au demandeur du doublon (fiche 05 : « Abandonné : rattaché à
+// INC-1015 (doublon). Vous suivez désormais ce ticket. »).
+export function preparerDoublon(doublon, principal, utilisateur, maintenant) {
+  verifierDoublon(doublon, principal);
+  const refPrincipal = formaterNumero(principal.numero);
+  const nouveauxSuiveurs = [doublon.demandeur, ...(doublon.suiveurs ?? [])].filter(
+    (personne) => String(personne) !== String(principal.demandeur),
+  );
+  return {
+    doublon: {
+      filtre: { _id: doublon._id, statut: doublon.statut, doublonDe: null },
+      miseAJour: {
+        $set: {
+          statut: 'ABANDONNE',
+          dateStatut: maintenant,
+          dateCloture: maintenant,
+          doublonDe: principal._id,
+        },
+        $push: {
+          historique: {
+            auteur: utilisateur.id,
+            champ: 'statut',
+            ancienneValeur: doublon.statut,
+            nouvelleValeur: 'ABANDONNE',
+            motif: `rattaché à ${refPrincipal} (doublon)`,
+            date: maintenant,
+          },
+        },
+      },
+    },
+    principal: {
+      filtre: { _id: principal._id },
+      miseAJour: {
+        $addToSet: { suiveurs: { $each: nouveauxSuiveurs } },
+        $push: {
+          historique: {
+            auteur: utilisateur.id,
+            champ: CHAMP_DOUBLON,
+            ancienneValeur: null,
+            nouvelleValeur: formaterNumero(doublon.numero),
+            date: maintenant,
+          },
+        },
+      },
+    },
+  };
 }
