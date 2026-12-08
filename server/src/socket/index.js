@@ -1,9 +1,15 @@
 import { Server } from 'socket.io';
 import { config } from '../config/env.js';
 import { authentifierSocket, couperAExpiration } from './authSocket.js';
-import { quitterTicket, rejoindreTicket, roomsAutomatiques } from './rooms.js';
+import { quitterTicket, rejoindreTicket, roomsAutomatiques, roomUtilisateur } from './rooms.js';
 
-export { ROOM_PILOTAGE, ROOM_SUPPORT, roomTicket, roomUtilisateur } from './rooms.js';
+export {
+  ROOM_ADMINISTRATION,
+  ROOM_PILOTAGE,
+  ROOM_SUPPORT,
+  roomTicket,
+  roomUtilisateur,
+} from './rooms.js';
 
 let io = null;
 
@@ -54,4 +60,17 @@ export function demarrerTempsReel(serveurHttp) {
 // Sans serveur démarré (tests), l'appel ne fait rien.
 export function emettre(rooms, evenement, donnees) {
   io?.to(rooms).emit(evenement, donnees);
+}
+
+// Identifiants des personnes connectées en direct (« en ligne » sur l'écran Utilisateurs, VIGIE-37).
+// Sans serveur démarré (tests), personne n'est en ligne.
+export async function utilisateursEnLigne() {
+  if (!io) return new Set();
+  const sockets = await io.fetchSockets();
+  return new Set(sockets.map((socket) => socket.data.utilisateur.id));
+}
+
+// Coupe les connexions en direct d'une personne (compte désactivé, rôle changé, VIGIE-37)
+export function deconnecterUtilisateur(id) {
+  io?.in(roomUtilisateur(id)).disconnectSockets(true);
 }

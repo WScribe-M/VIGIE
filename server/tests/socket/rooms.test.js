@@ -31,10 +31,21 @@ describe('roomsAutomatiques', () => {
     assert.deepEqual(roomsAutomatiques(CLIENT), [`user:${CLIENT.id}`]);
   });
 
-  it('GESTIONNAIRE et ADMIN : support et pilotage', () => {
-    for (const role of ['GESTIONNAIRE', 'ADMIN']) {
-      assert.deepEqual(roomsAutomatiques({ id: '1', role }), ['user:1', 'support', 'pilotage']);
-    }
+  it('GESTIONNAIRE : support et pilotage', () => {
+    assert.deepEqual(roomsAutomatiques({ id: '1', role: 'GESTIONNAIRE' }), [
+      'user:1',
+      'support',
+      'pilotage',
+    ]);
+  });
+
+  it('ADMIN : en plus, la room administration (écran Utilisateurs, VIGIE-37)', () => {
+    assert.deepEqual(roomsAutomatiques({ id: '1', role: 'ADMIN' }), [
+      'user:1',
+      'support',
+      'pilotage',
+      'administration',
+    ]);
   });
 
   it('LECTEUR : pilotage, mais pas support', () => {

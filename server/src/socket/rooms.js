@@ -7,12 +7,15 @@ import { peutVoirTicket } from '../services/visibiliteService.js';
 
 const ROLES_SUPPORT = ['GESTIONNAIRE', 'ADMIN'];
 const ROLES_PILOTAGE = ['GESTIONNAIRE', 'LECTEUR', 'ADMIN'];
+const ROLES_ADMINISTRATION = ['ADMIN'];
 
 // Noms des rooms, à réutiliser par les services pour émettre (voir emettre() dans index.js)
 export const roomUtilisateur = (id) => `user:${id}`;
 export const roomTicket = (id) => `ticket:${id}`;
 export const ROOM_SUPPORT = 'support';
 export const ROOM_PILOTAGE = 'pilotage';
+// Écran « Utilisateurs » (VIGIE-37) : un autre administrateur voit la liste changer
+export const ROOM_ADMINISTRATION = 'administration';
 
 // Rooms rejointes dès la connexion, selon l'identité et le rôle lus dans le jeton
 export function roomsAutomatiques(utilisateur) {
@@ -22,6 +25,9 @@ export function roomsAutomatiques(utilisateur) {
   }
   if (ROLES_PILOTAGE.includes(utilisateur.role)) {
     rooms.push(ROOM_PILOTAGE);
+  }
+  if (ROLES_ADMINISTRATION.includes(utilisateur.role)) {
+    rooms.push(ROOM_ADMINISTRATION);
   }
   return rooms;
 }

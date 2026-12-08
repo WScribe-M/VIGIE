@@ -35,6 +35,14 @@ export const LIBELLES_ROLE = {
   LECTEUR: 'Lecteur',
 };
 
+// Description de chaque rôle dans la fenêtre « Modifier un utilisateur » (fiche 12)
+export const DESCRIPTIONS_ROLE = {
+  CLIENT: 'Déclare et suit ses tickets',
+  GESTIONNAIRE: 'Traite, accède au pilotage',
+  ADMIN: 'Utilisateurs et services',
+  LECTEUR: 'Tout voir, lecture seule',
+};
+
 // Questions guidées de la création : la priorité n'est jamais choisie, elle est calculée
 export const LIBELLES_IMPACT = {
   FAIBLE: 'Moi seul',
