@@ -258,6 +258,57 @@ describe('droits sur /api/tickets (sans base : les middlewares répondent avant)
   });
 });
 
+describe('droits sur /api/utilisateurs (VIGIE-37, sans base : les middlewares répondent avant)', () => {
+  const ID = '665a1f0c2b7e4a0000000001';
+  const entetes = async (role) => {
+    const { creerJeton } = await import('../src/services/jetonService.js');
+    return {
+      Authorization: `Bearer ${creerJeton({ _id: ID, role })}`,
+      'Content-Type': 'application/json',
+    };
+  };
+
+  it('exige un jeton (401)', async () => {
+    assert.equal((await appeler('/utilisateurs')).status, 401);
+  });
+
+  it('seul un ADMIN liste, crée ou modifie un utilisateur (403 pour les autres rôles)', async () => {
+    for (const role of ['CLIENT', 'GESTIONNAIRE', 'LECTEUR']) {
+      const headers = await entetes(role);
+      assert.equal((await appeler('/utilisateurs', { headers })).status, 403, role);
+      const creation = await appeler('/utilisateurs', { method: 'POST', headers, body: '{}' });
+      assert.equal(creation.status, 403, role);
+      const modification = await appeler(`/utilisateurs/${ID}`, {
+        method: 'PATCH',
+        headers,
+        body: '{"role":"ADMIN"}',
+      });
+      assert.equal(modification.status, 403, role);
+    }
+  });
+
+  it('un ADMIN ne retire pas son propre rôle ni son compte (400), sans toucher à la base', async () => {
+    const headers = await entetes('ADMIN');
+    for (const corps of ['{"role":"CLIENT"}', '{"actif":false}']) {
+      const { status } = await appeler(`/utilisateurs/${ID}`, {
+        method: 'PATCH',
+        headers,
+        body: corps,
+      });
+      assert.equal(status, 400, corps);
+    }
+  });
+
+  it('une création invalide répond 400 sans toucher à la base', async () => {
+    const { status } = await appeler('/utilisateurs', {
+      method: 'POST',
+      headers: await entetes('ADMIN'),
+      body: '{"prenom":"Léa","nom":"Martin","email":"pas-un-email","role":"CLIENT","motDePasse":"12345678"}',
+    });
+    assert.equal(status, 400);
+  });
+});
+
 describe('droits sur /api/notifications', () => {
   it('exige un jeton (401)', async () => {
     assert.equal((await appeler('/notifications')).status, 401);

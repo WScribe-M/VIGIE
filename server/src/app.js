@@ -9,6 +9,7 @@ import { authRoutes } from './routes/authRoutes.js';
 import { notificationRoutes } from './routes/notificationRoutes.js';
 import { serviceRoutes } from './routes/serviceRoutes.js';
 import { ticketRoutes } from './routes/ticketRoutes.js';
+import { utilisateurRoutes } from './routes/utilisateurRoutes.js';
 
 // Routes protégées : jeton obligatoire (401) et LECTEUR en lecture seule (403).
 // Toute nouvelle route se déclare ici, la protection est ajoutée automatiquement,
@@ -18,6 +19,7 @@ const ROUTES_PROTEGEES = {
   '/services': serviceRoutes,
   '/tickets': ticketRoutes,
   '/notifications': notificationRoutes,
+  '/utilisateurs': utilisateurRoutes,
 };
 
 export const app = express();

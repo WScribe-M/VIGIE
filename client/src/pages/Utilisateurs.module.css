@@ -1,0 +1,212 @@
+/* Utilisateurs (docs/ecrans/12-administration.md, capture 12-administration-utilisateurs) */
+
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding-top: var(--space-8);
+}
+
+.titre {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+.titre h1 {
+  margin: 0;
+}
+
+/* Filtres, écart 8 : recherche 280 × 40, puis « Rôle » et « Actifs » */
+.filtres {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.recherche {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 280px;
+  max-width: 100%;
+}
+
+.recherche svg {
+  position: absolute;
+  left: 12px;
+  color: var(--color-neutral-600);
+  pointer-events: none;
+}
+
+.champ {
+  width: 100%;
+  height: 40px;
+  padding: 0 12px 0 36px;
+  border: 1px solid var(--color-neutral-300);
+  border-radius: var(--radius-md);
+  background: var(--color-neutral-0);
+  font: inherit;
+  font-size: 14px;
+  color: var(--color-neutral-900);
+}
+
+.champ::placeholder {
+  color: var(--color-neutral-500);
+}
+
+.champ:hover {
+  border-color: var(--color-neutral-400);
+}
+
+.champ:focus-visible {
+  border-color: var(--color-brand-600);
+  box-shadow: var(--shadow-field-focus);
+}
+
+/* Message de confirmation : vide (sans hauteur) tant qu'aucune action n'a eu lieu */
+.message {
+  margin: 0;
+  font-size: 13px;
+  color: var(--color-neutral-600);
+}
+
+.message:empty {
+  display: none;
+}
+
+/* Tableau : carte blanche, rayon 14 */
+.carte {
+  border-radius: var(--radius-lg);
+  background: var(--color-neutral-0);
+  box-shadow: var(--shadow-xs);
+  overflow: hidden;
+}
+
+.defilement {
+  overflow-x: auto;
+}
+
+.tableau {
+  width: 100%;
+  min-width: 720px;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+/* Colonnes : utilisateur souple, rôle 140, connexion 120, état 110, menu 40 */
+.tableau th:nth-child(2) {
+  width: 140px;
+}
+
+.tableau th:nth-child(3) {
+  width: 120px;
+}
+
+.tableau th:nth-child(4) {
+  width: 110px;
+}
+
+.tableau th:nth-child(5) {
+  width: 40px;
+}
+
+.tableau th {
+  height: 40px;
+  padding: 0 7px;
+  border-bottom: 1px solid var(--color-neutral-200);
+  background: var(--color-neutral-50);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-neutral-600);
+  text-align: left;
+  white-space: nowrap;
+}
+
+.tableau td {
+  height: 56px;
+  padding: 4px 7px;
+  border-bottom: 1px solid var(--color-neutral-100);
+}
+
+.tableau tr:last-child td {
+  border-bottom: 0;
+}
+
+.tableau th:first-child,
+.tableau td:first-child {
+  padding-left: var(--space-4);
+}
+
+.tableau th:last-child,
+.tableau td:last-child {
+  padding-right: var(--space-4);
+}
+
+/* Compte inactif : toute la ligne estompée (l'interrupteur et « Inactif » portent aussi l'état) */
+.inactif td {
+  opacity: 0.6;
+}
+
+.personne {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.textesPersonne {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.nom {
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+  color: var(--color-neutral-900);
+}
+
+.email {
+  overflow: hidden;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--color-neutral-600);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Étiquette de rôle : 13/600, marges 3 × 8, rayon 6, fond Sable clair */
+.role {
+  display: inline-block;
+  padding: 3px var(--space-2);
+  border-radius: var(--radius-sm);
+  background: var(--color-neutral-100);
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 600;
+  color: var(--color-neutral-800);
+  white-space: nowrap;
+}
+
+.connexion {
+  color: var(--color-neutral-600);
+  white-space: nowrap;
+}
+
+.colonneMenu {
+  text-align: right;
+}
+
+.ligneSquelette {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr) 140px 120px;
+  align-items: center;
+  gap: 14px;
+  height: 56px;
+  padding: 0 var(--space-4);
+  border-bottom: 1px solid var(--color-neutral-100);
+}

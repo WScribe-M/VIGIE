@@ -1,0 +1,120 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+
+process.env.MONGODB_URI ??= 'mongodb://localhost:27017/vigie-test';
+process.env.JWT_SECRET ??= 'secret-de-test';
+
+const { ligneUtilisateur, validerUtilisateur, verifierModification } =
+  await import('../../src/services/utilisateurService.js');
+
+const valide = {
+  prenom: ' Léa ',
+  nom: 'Martin',
+  email: ' Lea.Martin@Lamanu-Groupe.fr ',
+  role: 'CLIENT',
+  motDePasse: 'provisoire1',
+};
+
+const refuse = (fonction, message) => assert.throws(fonction, { status: 400, message });
+
+describe('validerUtilisateur (VIGIE-37)', () => {
+  it('à la création, nettoie les champs et met l’e-mail en minuscules', () => {
+    assert.deepEqual(validerUtilisateur(valide, { creation: true }), {
+      prenom: 'Léa',
+      nom: 'Martin',
+      email: 'lea.martin@lamanu-groupe.fr',
+      role: 'CLIENT',
+      motDePasse: 'provisoire1',
+    });
+  });
+
+  it('à la création, tout est obligatoire', () => {
+    for (const champ of ['prenom', 'nom', 'email', 'role']) {
+      assert.throws(() => validerUtilisateur({ ...valide, [champ]: '' }, { creation: true }), {
+        status: 400,
+      });
+    }
+    refuse(
+      () => validerUtilisateur({ ...valide, motDePasse: undefined }, { creation: true }),
+      /Mot de passe provisoire : 8 caractères au minimum/,
+    );
+  });
+
+  it('refuse un e-mail mal formé, un rôle inconnu, un mot de passe trop court ou trop long', () => {
+    refuse(
+      () => validerUtilisateur({ ...valide, email: 'lea@' }, { creation: true }),
+      /E-mail invalide/,
+    );
+    refuse(
+      () => validerUtilisateur({ ...valide, role: 'admin' }, { creation: true }),
+      /Rôle invalide/,
+    );
+    refuse(() => validerUtilisateur({ ...valide, motDePasse: '1234567' }, { creation: true }), /8/);
+    refuse(
+      () => validerUtilisateur({ ...valide, motDePasse: 'x'.repeat(73) }, { creation: true }),
+      /72/,
+    );
+    refuse(
+      () => validerUtilisateur({ ...valide, prenom: 'x'.repeat(61) }, { creation: true }),
+      /60/,
+    );
+  });
+
+  it('en modification, ne garde que les champs envoyés (ni mot de passe, ni date de connexion)', () => {
+    assert.deepEqual(
+      validerUtilisateur({ role: 'LECTEUR', motDePasse: 'nouveau123', derniereConnexion: 'x' }),
+      { role: 'LECTEUR' },
+    );
+    assert.deepEqual(validerUtilisateur({ actif: false }), { actif: false });
+  });
+
+  it('en modification, refuse un état qui n’est pas un booléen et une demande vide', () => {
+    refuse(() => validerUtilisateur({ actif: 'false' }), /État invalide/);
+    refuse(() => validerUtilisateur({}), /Aucune modification/);
+    refuse(() => validerUtilisateur(null), /Données invalides/);
+    refuse(() => validerUtilisateur({ role: { $ne: 'ADMIN' } }), /Rôle invalide/);
+  });
+});
+
+describe('verifierModification : un administrateur ne se retire pas ses droits', () => {
+  const admin = { id: '665a1f0c2b7e4a0000000001', role: 'ADMIN' };
+
+  it('refuse de retirer son propre rôle ADMIN ou de désactiver son propre compte', () => {
+    refuse(
+      () => verifierModification(admin.id, { role: 'GESTIONNAIRE' }, admin),
+      /propre rôle Administrateur/,
+    );
+    refuse(() => verifierModification(admin.id, { actif: false }, admin), /propre compte/);
+  });
+
+  it('accepte de modifier son nom, ou de garder le rôle ADMIN', () => {
+    verifierModification(admin.id, { nom: 'Benali', role: 'ADMIN', actif: true }, admin);
+  });
+
+  it('accepte de changer le rôle ou de désactiver le compte d’un autre administrateur', () => {
+    verifierModification('665a1f0c2b7e4a0000000002', { role: 'CLIENT', actif: false }, admin);
+  });
+});
+
+describe('ligneUtilisateur', () => {
+  it('ne renvoie jamais le mot de passe', () => {
+    const ligne = ligneUtilisateur({
+      _id: 'u1',
+      ...valide,
+      motDePasse: '$2b$10$hash',
+      actif: true,
+    });
+    assert.equal('motDePasse' in ligne, false);
+    assert.deepEqual(ligne, {
+      _id: 'u1',
+      prenom: ' Léa ',
+      nom: 'Martin',
+      email: valide.email,
+      role: 'CLIENT',
+      actif: true,
+      derniereConnexion: null,
+      enLigne: false,
+      ticketsOuverts: 0,
+    });
+  });
+});

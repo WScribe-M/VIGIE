@@ -28,6 +28,8 @@ tags:
     description: Catalogue des services IT ; le domaine technique du ticket en est déduit.
   - name: Tickets
     description: Déclaration et suivi des incidents.
+  - name: Utilisateurs
+    description: Administration des comptes et des rôles (ADMIN seulement).
   - name: Notifications
     description: >-
       Enregistrées en base puis émises en direct (`notification:nouvelle`, room `user:<id>`) ;
@@ -331,6 +333,143 @@ paths:
           $ref: '#/components/responses/Introuvable'
         '409':
           $ref: '#/components/responses/NomServiceDejaPris'
+
+  /utilisateurs:
+    get:
+      tags: [Utilisateurs]
+      summary: Lister les utilisateurs (ADMIN)
+      description: >-
+        Tous les comptes, actifs ou non, triés par nom. Le mot de passe n'est jamais renvoyé.
+        `enLigne` : la personne a une connexion en direct ouverte ; `ticketsOuverts` : tickets
+        non clos dont elle est le demandeur. Mise à jour en direct : `utilisateur:modifie`
+        (room `administration`, ADMIN).
+      responses:
+        '200':
+          description: Liste des utilisateurs.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/LigneUtilisateur'
+        '401':
+          $ref: '#/components/responses/NonAuthentifie'
+        '403':
+          $ref: '#/components/responses/Interdit'
+    post:
+      tags: [Utilisateurs]
+      summary: Créer un utilisateur (ADMIN)
+      description: >-
+        L'administrateur donne un mot de passe provisoire (8 à 72 caractères), haché avec bcrypt.
+        Le compte est créé actif.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [prenom, nom, email, role, motDePasse]
+              properties:
+                prenom:
+                  type: string
+                  maxLength: 60
+                nom:
+                  type: string
+                  maxLength: 60
+                email:
+                  type: string
+                  format: email
+                  maxLength: 120
+                role:
+                  $ref: '#/components/schemas/Role'
+                motDePasse:
+                  type: string
+                  format: password
+                  minLength: 8
+                  maxLength: 72
+      responses:
+        '201':
+          description: Utilisateur créé.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LigneUtilisateur'
+        '400':
+          description: Champ manquant ou invalide.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erreur'
+              example:
+                message: E-mail invalide
+        '401':
+          $ref: '#/components/responses/NonAuthentifie'
+        '403':
+          $ref: '#/components/responses/Interdit'
+        '409':
+          $ref: '#/components/responses/EmailDejaPris'
+
+  /utilisateurs/{id}:
+    patch:
+      tags: [Utilisateurs]
+      summary: Modifier ou désactiver un utilisateur (ADMIN)
+      description: >-
+        Seuls les champs envoyés changent. Désactiver (`actif: false`) empêche la connexion ; les
+        tickets de la personne restent visibles. Un administrateur ne peut ni retirer son propre
+        rôle ADMIN, ni désactiver son propre compte. Un rôle changé ou un compte désactivé coupe les
+        connexions en direct de la personne.
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+          description: Identifiant MongoDB de l'utilisateur.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              minProperties: 1
+              properties:
+                prenom:
+                  type: string
+                  maxLength: 60
+                nom:
+                  type: string
+                  maxLength: 60
+                email:
+                  type: string
+                  format: email
+                  maxLength: 120
+                role:
+                  $ref: '#/components/schemas/Role'
+                actif:
+                  type: boolean
+      responses:
+        '200':
+          description: Utilisateur modifié.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LigneUtilisateur'
+        '400':
+          description: Champ invalide, demande vide, ou administrateur qui se retire ses propres droits.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erreur'
+              example:
+                message: Vous ne pouvez pas retirer votre propre rôle Administrateur
+        '401':
+          $ref: '#/components/responses/NonAuthentifie'
+        '403':
+          $ref: '#/components/responses/Interdit'
+        '404':
+          $ref: '#/components/responses/Introuvable'
+        '409':
+          $ref: '#/components/responses/EmailDejaPris'
 
   /tickets:
     post:
@@ -1260,6 +1399,15 @@ components:
           example:
             message: Un service portant ce nom existe déjà
 
+    EmailDejaPris:
+      description: Un autre compte utilise déjà cet e-mail.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Erreur'
+          example:
+            message: Un compte utilise déjà cet e-mail
+
   schemas:
     Erreur:
       type: object
@@ -1310,6 +1458,34 @@ components:
           format: email
         role:
           $ref: '#/components/schemas/Role'
+
+    LigneUtilisateur:
+      type: object
+      description: Ligne de l'écran Utilisateurs ; le mot de passe n'est jamais renvoyé.
+      properties:
+        _id:
+          type: string
+        prenom:
+          type: string
+        nom:
+          type: string
+        email:
+          type: string
+          format: email
+        role:
+          $ref: '#/components/schemas/Role'
+        actif:
+          type: boolean
+        derniereConnexion:
+          type: string
+          format: date-time
+          nullable: true
+          description: Dernière connexion réussie ; null si la personne ne s'est jamais connectée.
+        enLigne:
+          type: boolean
+        ticketsOuverts:
+          type: integer
+          description: Tickets non clos dont la personne est le demandeur.
 
     Connexion:
       type: object

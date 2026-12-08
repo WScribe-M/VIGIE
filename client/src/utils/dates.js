@@ -65,3 +65,18 @@ export function formaterDepuis(valeur, maintenant = new Date()) {
   }
   return `le ${formaterDateHeure(date)}`;
 }
+
+const JOUR_MOIS_COURT = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short' });
+
+// Dernière connexion (écran Utilisateurs, fiche 12) : « aujourd’hui, 10:20 », « 12 nov., 09:02 »,
+// avec l'année si elle n'est pas l'année en cours ; « jamais » pour un compte jamais utilisé
+export function formaterDerniereConnexion(valeur, maintenant = new Date()) {
+  if (!valeur) return 'jamais';
+  const date = new Date(valeur);
+  const heureMinutes = HEURE_MINUTES.format(date);
+  if (date.toDateString() === maintenant.toDateString()) return `aujourd’hui, ${heureMinutes}`;
+  if (date.getFullYear() === maintenant.getFullYear()) {
+    return `${JOUR_MOIS_COURT.format(date)}, ${heureMinutes}`;
+  }
+  return formaterDateHeure(date);
+}
