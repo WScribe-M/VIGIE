@@ -31,7 +31,8 @@ ticketRoutes.get('/ma-file', autoriser('GESTIONNAIRE', 'ADMIN'), file);
 // Réservée au CLIENT, qui déclare ses incidents : le support voit déjà tous les tickets.
 ticketRoutes.get('/similaires', autoriser('CLIENT'), similaires);
 // Gestionnaires actifs proposés pour l'attribution (VIGIE-29), elle aussi avant '/:id'
-ticketRoutes.get('/gestionnaires', autoriser('GESTIONNAIRE', 'ADMIN'), gestionnaires);
+// Le LECTEUR la lit aussi : elle alimente le filtre « Technicien » de la liste (VIGIE-6)
+ticketRoutes.get('/gestionnaires', autoriser('GESTIONNAIRE', 'ADMIN', 'LECTEUR'), gestionnaires);
 ticketRoutes.get('/:id', lire);
 
 // « Je suis aussi concerné » (VIGIE-15) : le client connecté devient suiveur du ticket

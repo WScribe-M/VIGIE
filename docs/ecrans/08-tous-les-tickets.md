@@ -60,6 +60,13 @@ Bandeau : fond `--color-neutral-200`, rayon 10, marges 10 × 14, écart 10, `eye
 
 ## ⚠ Écarts avec les règles
 
+- **VIGIE-6, version réduite** : onglets par statut (sans compteurs, décision du 8/12 : trop chargé), recherche, filtres Priorité / Domaine / Technicien
+  (choix multiple), tri par colonne (Statut, Priorité, Échéance) et pagination côté serveur. Pas encore :
+  cases à cocher, « Nouveau ticket » (fiche 04), filtres Service et SLA, « Résolu en… » des tickets terminés,
+  surbrillance de la ligne modifiée en temps réel (la page se recharge).
+- **Recherche** : « Titre, n°, service » (critère VIGIE-6). La recherche par demandeur de la maquette n'est
+  pas dans la story.
+
 - « Prise en charge · reste 25 min » sur les tickets Nouveau : une seule échéance SLA (cadrage 9.2) ; afficher
   l'échéance de résolution, comme pour les autres tickets (décision 9.11).
 - Lecteur : « export CSV autorisé » dans la maquette, sans story.

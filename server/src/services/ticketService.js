@@ -1,11 +1,18 @@
 import mongoose from 'mongoose';
 import { config } from '../config/env.js';
-import { DOMAINES, IMPACTS, RANG_PRIORITE, URGENCES } from '../models/constantes.js';
-import { Ticket } from '../models/index.js';
+import {
+  DOMAINES,
+  IMPACTS,
+  PRIORITES,
+  RANG_PRIORITE,
+  STATUTS,
+  URGENCES,
+} from '../models/constantes.js';
+import { Service, Ticket } from '../models/index.js';
 import { emettre, ROOM_PILOTAGE, ROOM_SUPPORT, roomTicket } from '../socket/index.js';
 import { ErreurHttp } from '../utils/ErreurHttp.js';
 import { masquerConcernes, preparerHistorique } from './historiqueService.js';
-import { formaterNumero, prochainNumeroTicket } from './numeroService.js';
+import { formaterNumero, lireNumero, prochainNumeroTicket } from './numeroService.js';
 import { calculerPriorite, verifierRequalification } from './prioriteService.js';
 import { deduireDomaine } from './serviceService.js';
 import { notifierNouveauTicket, notifierTechnicien } from './notificationService.js';
@@ -43,8 +50,14 @@ const CHAMPS_FICHE =
 // Rôles du support : ils font avancer les tickets (une seule équipe, cadrage 3.1)
 const ROLES_SUPPORT = ['GESTIONNAIRE', 'ADMIN'];
 const CHAMPS_LISTE = 'numero titre service statut prioriteFinale echeanceSla createdAt';
-// Liste minimale de VIGIE-3, sans pagination : VIGIE-6 ajoutera tri, filtres et pagination
-const LISTE_MAX = 50;
+// « Tous les tickets » (fiche 08) : en plus, le domaine, le demandeur, le technicien et la dernière
+// mise à jour. Réservés au support et au LECTEUR : un CLIENT qui est suiveur d'un ticket n'a pas à
+// voir qui d'autre l'a déclaré ni qui le traite.
+const CHAMPS_LISTE_SUPPORT = `${CHAMPS_LISTE} domaine dateStatut updatedAt demandeur technicien`;
+// Pagination côté serveur (VIGIE-6) : 10 par page par défaut (fiche 08), 50 au plus
+const PAR_PAGE_DEFAUT = 10;
+const PAR_PAGE_MAX = 50;
+const RECHERCHE_MAX = 100;
 
 function texte(valeur, { libelle, max, obligatoire = true }) {
   if (valeur === undefined || valeur === null || valeur === '') {
@@ -338,15 +351,150 @@ export async function prendreEnCharge(id, utilisateur) {
   return lireTicket(id, utilisateur);
 }
 
-// Tickets visibles, les plus récents d'abord : « Mes demandes » pour un CLIENT
-export async function listerTickets(utilisateur) {
-  const tickets = await Ticket.find(filtreTicketsVisibles(utilisateur))
-    .select(CHAMPS_LISTE)
+// Tris de la liste (VIGIE-6). Chaque tri finit par le numéro : sans lui, deux tickets de même
+// échéance changeraient de page d'une requête à l'autre. La priorité se trie sur rangPriorite, jamais
+// sur prioriteFinale (ordre alphabétique). Le statut se trie sur sa valeur : l'ordre alphabétique
+// de ABANDONNE, EN_ATTENTE_DEMANDEUR, EN_COURS, NOUVEAU, TERMINE est aussi celui des libellés affichés.
+const TRIS = {
+  echeance: { champ: 'echeanceSla', ordreDefaut: 'asc' },
+  priorite: { champ: 'rangPriorite', ordreDefaut: 'desc' },
+  statut: { champ: 'statut', ordreDefaut: 'asc' },
+  creation: { champ: 'createdAt', ordreDefaut: 'desc' },
+};
+
+// Un paramètre de requête peut arriver en « a,b », en tableau (?a=1&a=2) ou en objet (?a[x]=1) :
+// on ne garde que des textes, jamais un objet qui servirait d'opérateur MongoDB ($ne, $gt…).
+function listeDeTextes(valeur, nom) {
+  if (valeur === undefined || valeur === '') return [];
+  const brut = Array.isArray(valeur) ? valeur : [valeur];
+  if (brut.some((element) => typeof element !== 'string')) {
+    throw new ErreurHttp(400, `${nom} : valeur invalide`);
+  }
+  return brut.flatMap((element) => element.split(',')).filter(Boolean);
+}
+
+// Une ou plusieurs valeurs d'une liste autorisée (« HAUTE,CRITIQUE »)
+function valeursAutorisees(valeur, nom, autorisees) {
+  const valeurs = listeDeTextes(valeur, nom);
+  if (valeurs.some((element) => !autorisees.includes(element))) {
+    throw new ErreurHttp(400, `${nom} invalide`);
+  }
+  return valeurs;
+}
+
+// Le texte cherché est littéral : « C++ » ou « (VPN » ne doivent pas être lus comme une expression
+function motifRecherche(q) {
+  return new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+}
+
+function entierPositif(valeur, nom, defaut, max = Infinity) {
+  if (valeur === undefined || valeur === '') return defaut;
+  const nombre = Number(valeur);
+  if (typeof valeur !== 'string' || !Number.isInteger(nombre) || nombre < 1) {
+    throw new ErreurHttp(400, `${nom} invalide`);
+  }
+  return Math.min(nombre, max);
+}
+
+// Transforme les paramètres de GET /api/tickets en filtre, tri et pagination MongoDB. Pure : la
+// visibilité du rôle est ajoutée par l'appelant, et les services qui correspondent à la recherche
+// sont fournis (ils viennent de la base).
+export function lireParametresListe(parametres = {}, idsServicesTrouves = []) {
+  const statuts = valeursAutorisees(parametres.statut, 'Statut', STATUTS);
+  const priorites = valeursAutorisees(parametres.priorite, 'Priorité', PRIORITES);
+  const domaines = valeursAutorisees(parametres.domaine, 'Domaine', DOMAINES);
+  const techniciens = listeDeTextes(parametres.technicien, 'Technicien');
+  const services = listeDeTextes(parametres.service, 'Service');
+  if (techniciens.some((id) => !mongoose.isObjectIdOrHexString(id))) {
+    throw new ErreurHttp(400, 'Technicien invalide');
+  }
+  if (services.some((id) => !mongoose.isObjectIdOrHexString(id))) {
+    throw new ErreurHttp(400, 'Service invalide');
+  }
+
+  const criteres = [];
+  if (statuts.length) criteres.push({ statut: { $in: statuts } });
+  // Le filtre porte sur prioriteFinale, la priorité affichée (prioriteCalculee n'est qu'une trace)
+  if (priorites.length) criteres.push({ prioriteFinale: { $in: priorites } });
+  if (domaines.length) criteres.push({ domaine: { $in: domaines } });
+  if (techniciens.length) criteres.push({ technicien: { $in: techniciens } });
+  if (services.length) criteres.push({ service: { $in: services } });
+
+  // Recherche : un numéro (« VIG-0042 », « vig42 », « 42 ») ou un morceau du titre ou du nom du service
+  const q = typeof parametres.q === 'string' ? parametres.q.trim() : '';
+  if (parametres.q !== undefined && typeof parametres.q !== 'string') {
+    throw new ErreurHttp(400, 'Recherche invalide');
+  }
+  if (q.length > RECHERCHE_MAX) {
+    throw new ErreurHttp(400, `Recherche : ${RECHERCHE_MAX} caractères au maximum`);
+  }
+  if (q) {
+    const numero = lireNumero(q);
+    const motif = motifRecherche(q);
+    const alternatives = [{ titre: motif }, { service: { $in: idsServicesTrouves } }];
+    if (numero !== null) alternatives.push({ numero });
+    criteres.push({ $or: alternatives });
+  }
+
+  const tri = parametres.tri ?? 'creation';
+  if (!Object.hasOwn(TRIS, tri)) {
+    throw new ErreurHttp(400, 'Tri invalide');
+  }
+  const ordre = parametres.ordre ?? TRIS[tri].ordreDefaut;
+  if (!['asc', 'desc'].includes(ordre)) {
+    throw new ErreurHttp(400, 'Ordre invalide');
+  }
+  const sens = ordre === 'asc' ? 1 : -1;
+  // Départage de la priorité par l'échéance, comme la file « À traiter » (cadrage 9.8)
+  const departage = tri === 'priorite' ? { echeanceSla: 1 } : {};
+
+  return {
+    criteres,
+    tri: { [TRIS[tri].champ]: sens, ...departage, numero: sens },
+    page: entierPositif(parametres.page, 'Page', 1),
+    parPage: entierPositif(parametres.parPage, 'Taille de page', PAR_PAGE_DEFAUT, PAR_PAGE_MAX),
+  };
+}
+
+// Tickets visibles, paginés (VIGIE-6) : « Mes demandes » pour un CLIENT, « Tous les tickets » pour le
+// support. La visibilité du rôle s'applique toujours, quels que soient les filtres demandés.
+export async function listerTickets(utilisateur, parametres = {}, maintenant = new Date()) {
+  // Les services dont le nom correspond à la recherche : le ticket ne porte que l'identifiant du service
+  const q = typeof parametres.q === 'string' ? parametres.q.trim() : '';
+  let idsServices = [];
+  if (q && q.length <= RECHERCHE_MAX) {
+    const motif = motifRecherche(q);
+    idsServices = await Service.find({ nom: motif }).distinct('_id');
+  }
+  const { criteres, tri, page, parPage } = lireParametresListe(parametres, idsServices);
+  // $and : la visibilité d'un CLIENT est un $or, la recherche en est un autre
+  const filtre = { $and: [filtreTicketsVisibles(utilisateur), ...criteres] };
+
+  const estClient = utilisateur.role === 'CLIENT';
+  const requete = Ticket.find(filtre)
+    .select(estClient ? CHAMPS_LISTE : CHAMPS_LISTE_SUPPORT)
     .populate('service', 'nom')
-    .sort({ createdAt: -1 })
-    .limit(LISTE_MAX)
-    .lean();
-  return tickets.map(avecReference);
+    .sort(tri)
+    .skip((page - 1) * parPage)
+    .limit(parPage);
+  if (!estClient) {
+    requete.populate('demandeur', 'nom prenom').populate('technicien', 'nom prenom');
+  }
+  const [tickets, total] = await Promise.all([requete.lean(), Ticket.countDocuments(filtre)]);
+  return {
+    // Niveau SLA calculé ici pour ne pas recopier la règle côté client (comme « À traiter »)
+    tickets: tickets.map((ticket) =>
+      estClient
+        ? avecReference(ticket)
+        : { ...avecReference(ticket), sla: niveauSla(ticket, maintenant) },
+    ),
+    // Pour afficher « reste 1 j » : longueur d'une journée ouvrée, en minutes
+    minutesParJour: config.sla.fin - config.sla.debut,
+    total,
+    page,
+    parPage,
+    totalPages: Math.max(1, Math.ceil(total / parPage)),
+  };
 }
 
 // « À traiter » (VIGIE-31, fiche 07) : ce que le technicien doit traiter maintenant.
