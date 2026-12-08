@@ -22,7 +22,6 @@ const ROUTES_PROTEGEES = {
   '/notifications': notificationRoutes,
   '/pilotage': pilotageRoutes,
   '/utilisateurs': utilisateurRoutes,
-  '/pilotage': pilotageRoutes,
 };
 
 export const app = express();

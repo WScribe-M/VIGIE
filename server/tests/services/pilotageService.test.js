@@ -6,8 +6,14 @@ import { DOMAINES } from '../../src/models/constantes.js';
 process.env.MONGODB_URI ??= 'mongodb://localhost:27017/vigie-test';
 process.env.JWT_SECRET ??= 'secret-de-test';
 
-const { calculerDelaisParDomaine, mettreEnFormeDelais, pipelinePriseEnCharge, pipelineResolution } =
-  await import('../../src/services/pilotageService.js');
+const {
+  calculerDelaisParDomaine,
+  compteursPilotage,
+  construireCompteursPilotage,
+  mettreEnFormeDelais,
+  pipelinePriseEnCharge,
+  pipelineResolution,
+} = await import('../../src/services/pilotageService.js');
 
 // Étapes d'un pipeline, par nom d'opérateur ($match, $group, $sort)
 const etape = (pipeline, nom) => pipeline.find((element) => nom in element)?.[nom];
@@ -108,5 +114,46 @@ describe('délais du pilotage : calcul', () => {
       priseEnCharge: { moyenneMinutes: 30, nbTickets: 4 },
       resolution: { moyenneMinutes: 120, nbTickets: 3 },
     });
+  });
+});
+
+describe('VIGIE-32 : compteurs de pilotage', () => {
+  it('initialise les statuts absents à zéro et somme le total', () => {
+    assert.deepEqual(construireCompteursPilotage([{ _id: 'NOUVEAU', total: 3 }], 1), {
+      total: 3,
+      ouverts: 3,
+      enRetard: 1,
+      parStatut: { NOUVEAU: 3, EN_COURS: 0, EN_ATTENTE_DEMANDEUR: 0, TERMINE: 0, ABANDONNE: 0 },
+    });
+  });
+  it('ne compte ni tickets clos parmi les ouverts, ni statuts inconnus', () => {
+    assert.equal(
+      construireCompteursPilotage(
+        [
+          { _id: 'NOUVEAU', total: 2 },
+          { _id: 'EN_ATTENTE_DEMANDEUR', total: 1 },
+          { _id: 'TERMINE', total: 4 },
+          { _id: 'ABANDONNE', total: 1 },
+        ],
+        0,
+      ).ouverts,
+      3,
+    );
+    assert.equal(construireCompteursPilotage([{ _id: '__proto__', total: 99 }], 0).total, 0);
+  });
+  it('exclut les tickets clos et en attente du retard', async () => {
+    const maintenant = new Date('2026-12-08T10:00:00Z');
+    let filtre;
+    const modele = {
+      aggregate: async () => [{ _id: 'EN_COURS', total: 3 }],
+      countDocuments: async (recu) => {
+        filtre = recu;
+        return 2;
+      },
+    };
+    const resultat = await compteursPilotage(maintenant, modele);
+    assert.equal(resultat.enRetard, 2);
+    assert.deepEqual(filtre.statut.$nin, ['TERMINE', 'ABANDONNE', 'EN_ATTENTE_DEMANDEUR']);
+    assert.deepEqual(filtre.echeanceSla, { $lte: maintenant });
   });
 });

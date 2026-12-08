@@ -1,7 +1,9 @@
-import { ChartColumn, Clock3, Layers3, Ticket } from 'lucide-react';
+import { ChartColumn, Clock3, Ticket } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { appelerApi } from '../api.js';
+import { DelaisParDomaine } from '../composants/DelaisParDomaine.jsx';
 import { EmptyState, ErrorState, Skeleton } from '../composants/Etats.jsx';
+import { StatusBadge } from '../composants/StatusBadge.jsx';
 import { PageHeader } from '../composants/PageHeader.jsx';
 import { TRAIT_ICONE } from '../styles/icones.js';
 import { LIBELLES_STATUT } from '../styles/libelles.js';
@@ -11,16 +13,16 @@ import styles from './Pilotage.module.css';
 const STATUTS = Object.entries(LIBELLES_STATUT);
 
 export function Pilotage() {
-  const [compteurs, setCompteurs] = useState(null);
+  const [donnees, setDonnees] = useState(null);
   const [erreur, setErreur] = useState(false);
   const derniereRequete = useRef(0);
 
   const actualiser = useCallback(() => {
     const numero = ++derniereRequete.current;
-    appelerApi('/pilotage/compteurs')
-      .then((donnees) => {
+    Promise.all([appelerApi('/pilotage/compteurs'), appelerApi('/pilotage/delais')])
+      .then(([compteurs, delais]) => {
         if (numero !== derniereRequete.current) return;
-        setCompteurs(donnees);
+        setDonnees({ compteurs, delais });
         setErreur(false);
       })
       .catch(() => {
@@ -47,9 +49,9 @@ export function Pilotage() {
     };
   }, [actualiser]);
 
+  const compteurs = donnees?.compteurs;
   const cartes = compteurs && [
     { titre: 'Tickets ouverts', nombre: compteurs.ouverts, icone: Ticket },
-    { titre: 'Tous les incidents', nombre: compteurs.total, icone: Layers3 },
     { titre: 'En retard', nombre: compteurs.enRetard, icone: Clock3, alerte: true },
   ];
 
@@ -59,7 +61,7 @@ export function Pilotage() {
       <section className={styles.page} aria-label="Pilotage des incidents">
         <div className={styles.entete}>
           <h1 className="text-display-lg">Pilotage</h1>
-          <p>Vue d’ensemble des incidents · mise à jour en direct</p>
+          <p>Mis à jour en direct</p>
         </div>
 
         {erreur ? (
@@ -73,43 +75,47 @@ export function Pilotage() {
           />
         ) : !compteurs ? (
           <div className={styles.kpis} aria-label="Chargement des indicateurs" aria-busy="true">
-            {[1, 2, 3].map((n) => (
+            {[1, 2].map((n) => (
               <div className={styles.kpi} key={n}>
-                <Skeleton largeur="60%" hauteur={12} />
-                <Skeleton largeur="45%" hauteur={36} />
+                <Skeleton largeur="60%" hauteur={10} />
+                <Skeleton largeur="45%" hauteur={28} />
               </div>
             ))}
           </div>
         ) : compteurs.total === 0 ? (
-          <EmptyState icone={ChartColumn} titre="Aucun ticket pour l’instant" />
+          <EmptyState icone={ChartColumn} titre="Aucun ticket sur cette période" />
         ) : (
           <>
-            <div className={styles.kpis} aria-live="polite" aria-atomic="true">
+            <div className={styles.kpis}>
               {cartes.map(({ titre, nombre, icone: Icone, alerte }) => (
                 <div className={`${styles.kpi} ${alerte ? styles.alerte : ''}`} key={titre}>
                   <div className={styles.kpiTitre}>
                     <span>{titre}</span>
                     <Icone size={18} strokeWidth={TRAIT_ICONE} aria-hidden="true" />
                   </div>
-                  <strong className={styles.kpiNombre}>{nombre}</strong>
+                  <strong className="text-numeric-xl chiffres">{nombre}</strong>
                 </div>
               ))}
             </div>
             <section className={styles.detail} aria-labelledby="statuts-titre">
               <h2 id="statuts-titre" className="text-heading-lg">
-                Incidents par statut
+                Tickets ouverts par statut
               </h2>
               <ul className={styles.statuts}>
-                {STATUTS.map(([cle, libelle]) => (
+                {STATUTS.map(([cle]) => (
                   <li className={styles.statut} key={cle}>
-                    <span>{libelle}</span>
+                    <StatusBadge statut={cle} />
                     <strong className="chiffres">{compteurs.parStatut[cle] ?? 0}</strong>
                   </li>
                 ))}
               </ul>
+              <p className={styles.total}>
+                Total des tickets : <strong className="chiffres">{compteurs.total}</strong>
+              </p>
             </section>
           </>
         )}
+        {donnees && !erreur && <DelaisParDomaine {...donnees.delais} />}
       </section>
     </>
   );

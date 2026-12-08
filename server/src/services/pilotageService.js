@@ -1,5 +1,5 @@
 import { config } from '../config/env.js';
-import { DOMAINES } from '../models/constantes.js';
+import { DOMAINES, STATUTS } from '../models/constantes.js';
 import { Ticket } from '../models/Ticket.js';
 import { filtreTicketsVisibles } from './visibiliteService.js';
 
@@ -79,4 +79,31 @@ export async function calculerDelaisParDomaine(utilisateur, modele = Ticket) {
     modele.aggregate(pipelineResolution(visibles)),
   ]);
   return mettreEnFormeDelais(priseEnCharge, resolution);
+}
+
+// Statuts exclus du retard : délai suspendu ou ticket clos.
+const STATUTS_HORS_RETARD = ['TERMINE', 'ABANDONNE', 'EN_ATTENTE_DEMANDEUR'];
+
+// Compteurs stables : les statuts absents dans l'agrégation valent zéro.
+export function construireCompteursPilotage(groupes, enRetard) {
+  const parStatut = Object.fromEntries(STATUTS.map((statut) => [statut, 0]));
+  for (const groupe of groupes) {
+    if (Object.hasOwn(parStatut, groupe._id)) parStatut[groupe._id] = groupe.total;
+  }
+  const total = Object.values(parStatut).reduce((somme, nombre) => somme + nombre, 0);
+  return { total, parStatut, ouverts: total - parStatut.TERMINE - parStatut.ABANDONNE, enRetard };
+}
+
+export async function compteursPilotage(maintenant = new Date(), modele = Ticket) {
+  const [groupes, enRetard] = await Promise.all([
+    modele.aggregate([{ $group: { _id: '$statut', total: { $sum: 1 } } }]),
+    modele.countDocuments({
+      statut: { $nin: STATUTS_HORS_RETARD },
+      echeanceSla: { $lte: maintenant },
+    }),
+  ]);
+  return {
+    ...construireCompteursPilotage(groupes, enRetard),
+    misAJourLe: maintenant.toISOString(),
+  };
 }

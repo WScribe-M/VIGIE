@@ -204,7 +204,7 @@ export async function creerTicket(donnees, utilisateur, piecesJointes = []) {
     console.error('Notification du nouveau ticket impossible :', err);
   }
   // « Mes demandes » du demandeur (VIGIE-18), ouverte dans un autre onglet ou sur un autre appareil
-  emettre([ROOM_PILOTAGE, ...roomsConcernes(ticket)], 'ticket:cree', { _id: String(ticket._id) });
+  emettre(roomsConcernes(ticket), 'ticket:cree', { _id: String(ticket._id) });
   return lireTicket(ticket._id, utilisateur);
 }
 
