@@ -178,7 +178,7 @@ function avecReference(ticket) {
   return { ...ticket, reference: formaterNumero(ticket.numero) };
 }
 
-export async function creerTicket(donnees, utilisateur) {
+export async function creerTicket(donnees, utilisateur, piecesJointes = []) {
   // Tout est vérifié avant de prendre un numéro : une requête invalide ne consomme pas de numéro
   const champs = validerCreation(donnees);
   let domaine;
@@ -190,9 +190,10 @@ export async function creerTicket(donnees, utilisateur) {
     throw err.status === 404 ? new ErreurHttp(400, 'Service inconnu') : err;
   }
   const numero = await prochainNumeroTicket();
-  const ticket = await Ticket.create(
-    preparerTicket(champs, utilisateur, { numero, domaine, maintenant: new Date() }),
-  );
+  const ticket = await Ticket.create({
+    ...preparerTicket(champs, utilisateur, { numero, domaine, maintenant: new Date() }),
+    piecesJointes,
+  });
   // Le ticket est enregistré : une panne de notification ne doit pas faire échouer la création
   // (le demandeur recevrait une erreur pour un ticket bien créé). On la journalise.
   try {
@@ -239,7 +240,7 @@ export async function lireTicket(id, utilisateur) {
   }
   const ticket = await Ticket.findById(id)
     // Commentaires publics (VIGIE-29) : les notes internes (VIGIE-47) devront être retirées pour un CLIENT
-    .select(`${CHAMPS_FICHE} suiveurs enCopie historique commentaires`)
+    .select(`${CHAMPS_FICHE} suiveurs enCopie historique commentaires piecesJointes`)
     .populate('service', 'nom')
     .populate('commentaires.auteur', 'nom prenom')
     .populate('demandeur', 'nom prenom')
