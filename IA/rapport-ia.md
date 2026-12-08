@@ -72,6 +72,31 @@ Les prompts sont reproduits tels qu'envoyés (fautes de frappe comprises). Le r�
 
 **Résultat** : code, tests, vérification de bout en bout et pull request respectant la Definition of Done. Chaque pull request a été relue et fusionnée par un membre de l'équipe.
 
+### 4.2.8 Déléguer à des sous-agents
+
+> « tu mettras un sous agent sur la review de zaid en parrallèle stp : https://github.com/WScribe-M/VIGIE/pull/17 »
+> « mets un sous agent sur la vigie 9 avec le modele opus ou fable si j'ai » / « lance vigie 15 en opus sur un autre sous agent »
+
+Claude Code peut lancer des **sous-agents** : d'autres instances de l'IA qui travaillent en arrière-plan sur une tâche précise, puis rendent un compte rendu à la session principale. Nous les avons utilisés de deux façons.
+
+- **Revues de pull request** (#8, #11, #17, #20 et les changements de VIGIE-12) : un sous-agent relit le code avec un regard neuf, sans connaître les choix faits dans la conversation. La session principale vérifie ensuite chaque remarque avant de la publier en commentaire sur GitHub.
+- **Développement de deux stories en parallèle** (VIGIE-9 et VIGIE-15, le 20/11) : un sous-agent par story, chacun dans sa propre copie du dépôt (`git worktree`), pour ne pas se marcher dessus.
+
+**Règles fixées pour garder la main** :
+
+- un brief complet : story Jira à lire, `AGENTS.md`, cadrage, fiche d'écran et captures, stories voisines à ne pas toucher ;
+- une base de données jetable, jamais la base de développement ;
+- un commit local seulement : **ni push ni pull request** sans validation humaine ;
+- au retour, la session principale **revérifie** : tests, lint, et fusion d'essai avec `main` et avec les autres branches en cours.
+
+**Ce que cela a appris** :
+
+- Chaque sous-agent avait des tests verts **seul**, mais les deux branches réunies cassaient l'application : VIGIE-9 fermait la liste des champs autorisés dans l'historique, VIGIE-15 y ajoutait une entrée « concerné ». Résultat : une erreur 500 à l'enregistrement. Le problème n'a été vu que par la fusion d'essai des deux branches, puis corrigé avant la pull request.
+- Un sous-agent a échoué en cours de route : le modèle demandé avait atteint sa limite de dépense. Il a été relancé avec un autre modèle (Opus).
+- Les comptes rendus des sous-agents arrivaient dans la conversation comme des messages, et le hook du journal les enregistrait comme des prompts de l’équipe (15 entrées). Le hook les ignore désormais et le journal a été nettoyé : [prompts.md](prompts.md) ne contient que des messages écrits par l'équipe.
+
+**Enseignement** : déléguer fait gagner du temps, mais la responsabilité ne se délègue pas. Le compte rendu d'un sous-agent est une affirmation à vérifier, pas un résultat acquis.
+
 ## 4.3 Analyse critique des résultats obtenus
 
 ### Ce qui a bien fonctionné
@@ -91,6 +116,7 @@ Les prompts sont reproduits tels qu'envoyés (fautes de frappe comprises). Le r�
 | Un test unitaire **mal écrit** (il testait une copie de la requête)                             | Le test échouait alors que le code était correct                                   | Test corrigé                                 |
 | Test de bout en bout lancé **sur le mauvais serveur** (port déjà occupé par une autre instance) | Réponse vide inattendue, analyse des journaux                                      | Test relancé sur un port libre               |
 | Informations **non vérifiables** sur les connecteurs ChatGPT (sources : articles de blog)       | L'IA l'a signalé elle-même ; l'option n'était pas disponible avec l'offre utilisée | Méthode de repli (copier-coller du contexte) |
+| Deux sous-agents aux tests verts, mais **incompatibles une fois réunis** (erreur 500)           | Fusion d'essai des deux branches avant la pull request                             | Champ ajouté à la liste de l'historique      |
 
 **Enseignement** : l'IA se trompe surtout sur les détails techniques (sens d'un paramètre, échappement de caractères) et quand elle recopie une information sans la revérifier. Ses erreurs ont été trouvées parce que **chaque action était suivie d'une vérification** (relecture de l'état dans Jira, tests, relecture humaine). Sans ces vérifications, les dépendances inversées seraient restées dans le projet.
 
@@ -101,7 +127,7 @@ L'IA a proposé, l'équipe a décidé : matrice de priorité, seuils SLA, passag
 ### Limites et risques
 
 - **Compréhension du code** : le code généré doit être compris par l'équipe pour la soutenance et la maintenance. D'où la relecture obligatoire en pull request par un autre membre.
-- **Interface non testée par l'IA** : elle n'a pas pu piloter un navigateur ; l'affichage a été vérifié par l'équipe.
+- **Interface peu testée par l'IA** : au début, elle ne pilotait pas de navigateur et l'affichage a été vérifié par l'équipe. À partir du 20/11, elle a pu ouvrir les écrans dans Chrome, mais pas à chaque story : les sous-agents ne le faisaient pas toujours, et la vérification revenait à la session principale ou à l'équipe.
 - **Dépendance à l'outil** : sur un projet de 7 jours, le risque est de livrer plus que ce que l'équipe maîtrise. Le découpage en petites stories et la Definition of Done limitent ce risque.
 - **Confidentialité** : aucun secret n'a été transmis dans les prompts. Le jeton Jira est resté dans une variable d'environnement, jamais dans la conversation.
 
