@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { DOMAINES } from '../../src/models/constantes.js';
+import { CANAUX, DOMAINES } from '../../src/models/constantes.js';
 
 // Le service lit la configuration (journée ouvrée) : variables minimales avant l'import
 process.env.MONGODB_URI ??= 'mongodb://localhost:27017/vigie-test';
@@ -155,5 +155,76 @@ describe('VIGIE-32 : compteurs de pilotage', () => {
     assert.equal(resultat.enRetard, 2);
     assert.deepEqual(filtre.statut.$nin, ['TERMINE', 'ABANDONNE', 'EN_ATTENTE_DEMANDEUR']);
     assert.deepEqual(filtre.echeanceSla, { $lte: maintenant });
+  });
+});
+
+describe('indicateurs de qualité du pilotage (VIGIE-26)', () => {
+  it('pipelineQualite : un seul $group, requalification sur les entrées « priorite »', async () => {
+    const { pipelineQualite } = await import('../../src/services/pilotageService.js');
+    const pipeline = pipelineQualite();
+    assert.equal(pipeline.length, 1);
+    const groupe = etape(pipeline, '$group');
+    assert.equal(groupe._id, null);
+    assert.deepEqual(groupe.requalifies.$sum.$cond[0], { $in: ['priorite', '$historique.champ'] });
+    assert.deepEqual(groupe.satisfactionMoyenne, { $avg: '$satisfaction' });
+    // Seules les entrées « concerne » sont des doublons évités
+    assert.equal(groupe.doublonsEvites.$sum.$size.$filter.cond.$eq[1], 'concerne');
+  });
+
+  it('pourcentage : arrondi, et null sans dénominateur', async () => {
+    const { pourcentage } = await import('../../src/services/pilotageService.js');
+    assert.equal(pourcentage(29, 240), 12);
+    assert.equal(pourcentage(0, 10), 0);
+    assert.equal(pourcentage(3, 0), null);
+  });
+
+  it('mise en forme : calcule les taux et garde les 4 canaux dans l’ordre', async () => {
+    const { mettreEnFormeQualite } = await import('../../src/services/pilotageService.js');
+    const qualite = mettreEnFormeQualite(
+      {
+        total: 240,
+        requalifies: 29,
+        termines: 196,
+        reouverts: 8,
+        doublonsEvites: 17,
+        satisfactionMoyenne: 4.5667,
+        nbAvis: 52,
+      },
+      [{ _id: 'EMAIL', nbTickets: 22 }],
+      { enRetard: 6, ouverts: 54 },
+    );
+    assert.deepEqual(qualite.retard, { enRetard: 6, ouverts: 54, taux: 11 });
+    assert.equal(qualite.requalification.taux, 12);
+    assert.equal(qualite.reouverture.taux, 4);
+    assert.deepEqual(
+      qualite.canaux.map((c) => c.canal),
+      CANAUX,
+    );
+    assert.equal(qualite.canaux.find((c) => c.canal === 'EMAIL').nbTickets, 22);
+    assert.equal(qualite.canaux.find((c) => c.canal === 'DIRECT').nbTickets, 0);
+    assert.deepEqual(qualite.satisfaction, { moyenne: 4.6, nbAvis: 52 });
+    assert.equal(qualite.doublonsEvites, 17);
+  });
+
+  it('sans ticket : taux et satisfaction à null, compteurs à zéro', async () => {
+    const { mettreEnFormeQualite } = await import('../../src/services/pilotageService.js');
+    const qualite = mettreEnFormeQualite(undefined, [], {});
+    assert.equal(qualite.retard.taux, null);
+    assert.equal(qualite.requalification.taux, null);
+    assert.equal(qualite.reouverture.taux, null);
+    assert.deepEqual(qualite.satisfaction, { moyenne: null, nbAvis: 0 });
+    assert.equal(qualite.doublonsEvites, 0);
+  });
+
+  it('indicateursQualite : assemble les agrégations du modèle injecté', async () => {
+    const { indicateursQualite } = await import('../../src/services/pilotageService.js');
+    const modele = {
+      aggregate: async (pipeline) =>
+        pipeline[0].$group._id === null ? [{ total: 10, requalifies: 1 }] : [],
+      countDocuments: async () => 2,
+    };
+    const qualite = await indicateursQualite(modele);
+    assert.equal(qualite.total, 10);
+    assert.equal(qualite.retard.taux, 100);
   });
 });

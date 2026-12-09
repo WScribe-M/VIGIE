@@ -1574,6 +1574,91 @@ paths:
         '403':
           $ref: '#/components/responses/Interdit'
 
+  /pilotage/qualite:
+    get:
+      tags: [Pilotage]
+      summary: Indicateurs de qualité du support (GESTIONNAIRE, ADMIN, LECTEUR)
+      description: >-
+        Calculés par agrégation MongoDB sur tous les tickets (VIGIE-26). Les taux sont des
+        pourcentages entiers, `null` quand le dénominateur est nul. **Retard** : tickets en retard
+        (mêmes règles que `/pilotage/compteurs`) sur les tickets ouverts. **Requalification** :
+        tickets dont la priorité a été requalifiée au moins une fois, sur tous les tickets.
+        **Réouverture** : tickets rouverts après contestation, sur les tickets terminés (rouverts
+        compris). **Canaux** : un élément par canal, dans l'ordre de `Canal`. **Doublons évités** :
+        rattachements « Je suis aussi concerné » (les doublons marqués par le support ne comptent
+        pas). **Satisfaction** : moyenne des notes de 1 à 5 sur une décimale, `null` sans avis.
+      responses:
+        '200':
+          description: Indicateurs de qualité.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  [
+                    total,
+                    retard,
+                    requalification,
+                    reouverture,
+                    canaux,
+                    doublonsEvites,
+                    satisfaction,
+                  ]
+                properties:
+                  total: { type: integer, minimum: 0 }
+                  retard:
+                    type: object
+                    required: [enRetard, ouverts, taux]
+                    properties:
+                      enRetard: { type: integer }
+                      ouverts: { type: integer }
+                      taux: { type: integer, nullable: true }
+                  requalification:
+                    type: object
+                    required: [nbTickets, total, taux]
+                    properties:
+                      nbTickets: { type: integer }
+                      total: { type: integer }
+                      taux: { type: integer, nullable: true }
+                  reouverture:
+                    type: object
+                    required: [nbTickets, termines, taux]
+                    properties:
+                      nbTickets: { type: integer }
+                      termines: { type: integer }
+                      taux: { type: integer, nullable: true }
+                  canaux:
+                    type: array
+                    items:
+                      type: object
+                      required: [canal, nbTickets]
+                      properties:
+                        canal: { type: string, enum: [APPLICATION, TELEPHONE, EMAIL, DIRECT] }
+                        nbTickets: { type: integer }
+                  doublonsEvites: { type: integer, minimum: 0 }
+                  satisfaction:
+                    type: object
+                    required: [moyenne, nbAvis]
+                    properties:
+                      moyenne: { type: number, nullable: true, minimum: 1, maximum: 5 }
+                      nbAvis: { type: integer, minimum: 0 }
+              example:
+                total: 240
+                retard: { enRetard: 6, ouverts: 54, taux: 11 }
+                requalification: { nbTickets: 29, total: 240, taux: 12 }
+                reouverture: { nbTickets: 8, termines: 196, taux: 4 }
+                canaux:
+                  - { canal: APPLICATION, nbTickets: 170 }
+                  - { canal: TELEPHONE, nbTickets: 40 }
+                  - { canal: EMAIL, nbTickets: 22 }
+                  - { canal: DIRECT, nbTickets: 8 }
+                doublonsEvites: 17
+                satisfaction: { moyenne: 4.6, nbAvis: 52 }
+        '401':
+          $ref: '#/components/responses/NonAuthentifie'
+        '403':
+          $ref: '#/components/responses/Interdit'
+
   /tickets/{id}/pieces-jointes/{pieceJointeId}:
     get:
       tags: [Tickets]

@@ -1,4 +1,8 @@
-import { calculerDelaisParDomaine, compteursPilotage } from '../services/pilotageService.js';
+import {
+  calculerDelaisParDomaine,
+  compteursPilotage,
+  indicateursQualite,
+} from '../services/pilotageService.js';
 
 // Délais moyens de prise en charge et de résolution par domaine (VIGIE-24)
 export async function delais(req, res) {
@@ -10,4 +14,9 @@ export async function delais(req, res) {
 // VIGIE-32 : aucun calcul métier dans la route ni le contrôleur.
 export async function compteurs(req, res) {
   res.status(200).json(await compteursPilotage());
+}
+
+// Indicateurs de qualité du support (VIGIE-26)
+export async function qualite(req, res) {
+  res.status(200).json(await indicateursQualite());
 }

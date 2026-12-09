@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { appelerApi } from '../api.js';
 import { DelaisParDomaine } from '../composants/DelaisParDomaine.jsx';
 import { EmptyState, ErrorState, Skeleton } from '../composants/Etats.jsx';
+import { IndicateursQualite } from '../composants/IndicateursQualite.jsx';
 import { StatusBadge } from '../composants/StatusBadge.jsx';
 import { PageHeader } from '../composants/PageHeader.jsx';
 import { TRAIT_ICONE } from '../styles/icones.js';
@@ -19,10 +20,14 @@ export function Pilotage() {
 
   const actualiser = useCallback(() => {
     const numero = ++derniereRequete.current;
-    Promise.all([appelerApi('/pilotage/compteurs'), appelerApi('/pilotage/delais')])
-      .then(([compteurs, delais]) => {
+    Promise.all([
+      appelerApi('/pilotage/compteurs'),
+      appelerApi('/pilotage/delais'),
+      appelerApi('/pilotage/qualite'),
+    ])
+      .then(([compteurs, delais, qualite]) => {
         if (numero !== derniereRequete.current) return;
-        setDonnees({ compteurs, delais });
+        setDonnees({ compteurs, delais, qualite });
         setErreur(false);
       })
       .catch(() => {
@@ -114,6 +119,9 @@ export function Pilotage() {
               </p>
             </section>
           </>
+        )}
+        {donnees && !erreur && compteurs.total > 0 && (
+          <IndicateursQualite qualite={donnees.qualite} />
         )}
         {donnees && !erreur && <DelaisParDomaine {...donnees.delais} />}
       </section>
