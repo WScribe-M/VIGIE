@@ -95,6 +95,23 @@ export function dateLimiteSatisfaction(dateCloture) {
   return new Date(new Date(dateCloture).getTime() + DELAI_SATISFACTION_JOURS * MS_PAR_JOUR);
 }
 
+// La note se corrige tant que le demandeur reste sur la fiche (décision du 09/12) : le serveur, qui
+// ne voit pas la page, l'accepte pendant 10 minutes après la première note. La fenêtre part de la
+// première note : une modification ne la prolonge pas, sinon la note ne serait jamais définitive.
+export const DELAI_MODIFICATION_SATISFACTION_MINUTES = 10;
+const MS_PAR_MINUTE = 60 * 1000;
+
+// Première note la plus ancienne encore modifiable à cet instant (condition du filtre de mise à jour)
+export function premiereNoteMinPourModifier(maintenant) {
+  return new Date(maintenant.getTime() - DELAI_MODIFICATION_SATISFACTION_MINUTES * MS_PAR_MINUTE);
+}
+
+// La note déjà donnée peut-elle encore être remplacée ?
+export function peutModifierNote(ticket, maintenant = new Date()) {
+  if (ticket.satisfaction == null || !ticket.dateSatisfaction) return false;
+  return new Date(ticket.dateSatisfaction) >= premiereNoteMinPourModifier(maintenant);
+}
+
 // Plus ancienne clôture encore notable à cet instant : sert de condition dans le filtre de la mise
 // à jour (dateCloture >= limite), pour que la base refuse elle aussi une note hors délai
 export function clotureMinPourNoter(maintenant) {

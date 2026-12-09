@@ -231,8 +231,8 @@ describe('ajouterCommentaire', () => {
   });
 });
 
-/// Note de satisfaction (VIGIE-25) : demandeur seul, ticket terminé, définitive, une semaine après
-// la clôture (décisions du 09/12)
+// Note de satisfaction (VIGIE-25) : demandeur seul, ticket terminé, une semaine après la clôture,
+// modifiable 10 minutes puis définitive (décisions du 09/12)
 const SUIVEUR = { id: '665a1f0c2b7e4a0000000002', role: 'CLIENT' };
 // Clos 2 jours avant MAINTENANT : encore dans la semaine
 const CLOTURE = new Date('2026-11-18T10:00:00Z');
@@ -244,6 +244,7 @@ const TERMINE = {
   dateCloture: CLOTURE,
 };
 const JOUR = 24 * 60 * 60 * 1000;
+const MINUTE = 60 * 1000;
 
 describe('verifierSatisfaction', () => {
   const verifier = (donnees, utilisateur = CLIENT, actuel = TERMINE, maintenant = MAINTENANT) =>
@@ -251,7 +252,7 @@ describe('verifierSatisfaction', () => {
 
   it('accepte les entiers de 1 à 5', () => {
     for (const note of [1, 2, 3, 4, 5]) {
-      assert.equal(verifier({ satisfaction: note }), note);
+      assert.deepEqual(verifier({ satisfaction: note }), { note, premiere: true });
     }
   });
 
@@ -285,16 +286,39 @@ describe('verifierSatisfaction', () => {
     }
   });
 
-  it('déjà noté : la note est définitive, 409', () => {
+  it('déjà noté : corrigeable pendant 10 minutes après la première note', () => {
+    const note = { ...TERMINE, satisfaction: 2, dateSatisfaction: MAINTENANT };
+    const dans10min = new Date(MAINTENANT.getTime() + 10 * MINUTE);
+    assert.deepEqual(verifier({ satisfaction: 5 }, CLIENT, note, dans10min), {
+      note: 5,
+      premiere: false,
+    });
+  });
+
+  it('déjà noté depuis plus de 10 minutes : définitive, 409', () => {
+    const note = { ...TERMINE, satisfaction: 2, dateSatisfaction: MAINTENANT };
+    const apres = new Date(MAINTENANT.getTime() + 10 * MINUTE + 1);
+    assert.throws(() => verifier({ satisfaction: 5 }, CLIENT, note, apres), {
+      status: 409,
+      message:
+        'Vous avez déjà noté ce ticket : la note ne se modifie que 10 minutes après l’avoir donnée',
+    });
+    // Une note sans heure (donnée avant ce changement) n'est pas modifiable
     assert.throws(() => verifier({ satisfaction: 5 }, CLIENT, { ...TERMINE, satisfaction: 2 }), {
       status: 409,
-      message: 'Vous avez déjà noté ce ticket',
     });
+  });
+
+  it('une correction reste permise juste après la fin de la semaine', () => {
+    const limite = new Date(CLOTURE.getTime() + 7 * JOUR);
+    const note = { ...TERMINE, satisfaction: 2, dateSatisfaction: limite };
+    const ensuite = new Date(limite.getTime() + 5 * MINUTE);
+    assert.equal(verifier({ satisfaction: 4 }, CLIENT, note, ensuite).note, 4);
   });
 
   it('une semaine pour noter, depuis la dernière clôture : 409 au-delà', () => {
     const limite = new Date(CLOTURE.getTime() + 7 * JOUR);
-    assert.equal(verifier({ satisfaction: 3 }, CLIENT, TERMINE, limite), 3);
+    assert.equal(verifier({ satisfaction: 3 }, CLIENT, TERMINE, limite).note, 3);
     assert.throws(
       () => verifier({ satisfaction: 3 }, CLIENT, TERMINE, new Date(limite.getTime() + 1)),
       { status: 409, message: 'Le délai de 7 jours pour noter ce ticket est dépassé' },
@@ -303,7 +327,7 @@ describe('verifierSatisfaction', () => {
 
   it('accepte un demandeur peuplé ({ _id, nom, prenom })', () => {
     const peuple = { ...TERMINE, demandeur: { _id: CLIENT.id, nom: 'Diallo' } };
-    assert.equal(verifier({ satisfaction: 2 }, CLIENT, peuple), 2);
+    assert.equal(verifier({ satisfaction: 2 }, CLIENT, peuple).note, 2);
   });
 });
 
@@ -323,12 +347,35 @@ describe('noterSatisfaction', () => {
       satisfaction: null,
       dateCloture: { $gte: new Date(MAINTENANT.getTime() - 7 * JOUR) },
     });
-    // Ni historique ni autre champ : la note n'est pas un changement de statut
-    assert.deepEqual(miseAJour, { $set: { satisfaction: 4 } });
+    // Ni historique ni statut : la note et son heure, qui ouvre les 10 minutes de correction
+    assert.deepEqual(miseAJour, { $set: { satisfaction: 4, dateSatisfaction: MAINTENANT } });
   });
 
-  it('déjà noté : 409, rien n’est écrit', async () => {
-    mock.method(Ticket, 'findById', () => requete(ticketLu({ ...TERMINE, satisfaction: 2 })));
+  it('correction dans les 10 minutes : filtre sur l’heure de la première note, heure inchangée', async () => {
+    const premiere = new Date(MAINTENANT.getTime() - 3 * MINUTE);
+    mock.method(Ticket, 'findById', () =>
+      requete(ticketLu({ ...TERMINE, satisfaction: 2, dateSatisfaction: premiere })),
+    );
+    const ecriture = mock.method(Ticket, 'findOneAndUpdate', () =>
+      requete({ _id: TICKET_ID, statut: 'TERMINE', demandeur: CLIENT.id }),
+    );
+    await noterSatisfaction(TICKET_ID, { satisfaction: 5 }, CLIENT, MAINTENANT);
+    const [filtre, miseAJour] = ecriture.mock.calls[0].arguments;
+    assert.deepEqual(filtre, {
+      _id: TICKET_ID,
+      demandeur: CLIENT.id,
+      statut: 'TERMINE',
+      dateSatisfaction: { $gte: new Date(MAINTENANT.getTime() - 10 * MINUTE) },
+    });
+    // La fenêtre part de la première note : une correction ne la prolonge pas
+    assert.deepEqual(miseAJour, { $set: { satisfaction: 5 } });
+  });
+
+  it('déjà noté depuis plus de 10 minutes : 409, rien n’est écrit', async () => {
+    const ancienne = new Date(MAINTENANT.getTime() - 11 * MINUTE);
+    mock.method(Ticket, 'findById', () =>
+      requete(ticketLu({ ...TERMINE, satisfaction: 2, dateSatisfaction: ancienne })),
+    );
     const ecriture = mock.method(Ticket, 'findOneAndUpdate', () => requete(null));
     await assert.rejects(noterSatisfaction(TICKET_ID, { satisfaction: 5 }, CLIENT, MAINTENANT), {
       status: 409,

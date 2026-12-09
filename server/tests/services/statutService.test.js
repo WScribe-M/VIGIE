@@ -5,9 +5,12 @@ import {
   clotureMinPourNoter,
   dateLimiteContestation,
   dateLimiteSatisfaction,
+  DELAI_MODIFICATION_SATISFACTION_MINUTES,
   DELAI_SATISFACTION_JOURS,
   peutContester,
+  peutModifierNote,
   peutNoter,
+  premiereNoteMinPourModifier,
   TRANSITIONS,
   transitionsDuMenu,
   verifierChangement,
@@ -230,6 +233,19 @@ describe('Satisfaction : une semaine pour noter (VIGIE-25)', () => {
     assert.equal(peutNoter({ ...ticket, dateCloture: null }, awa, limite), false);
     assert.equal(peutNoter(ticket, { id: 'lea', role: 'CLIENT' }, limite), false);
     assert.equal(peutNoter(ticket, { id: 'awa', role: 'GESTIONNAIRE' }, limite), false);
+  });
+
+  it('note modifiable 10 minutes après la première, puis définitive', () => {
+    assert.equal(DELAI_MODIFICATION_SATISFACTION_MINUTES, 10);
+    const premiere = new Date('2026-11-19T10:00:00Z');
+    const note = { ...ticket, satisfaction: 3, dateSatisfaction: premiere };
+    const limite = new Date(premiere.getTime() + 10 * 60 * 1000);
+    assert.equal(peutModifierNote(note, limite), true);
+    assert.equal(peutModifierNote(note, new Date(limite.getTime() + 1)), false);
+    // Pas encore noté, ou note sans heure : rien à modifier
+    assert.equal(peutModifierNote(ticket, premiere), false);
+    assert.equal(peutModifierNote({ ...ticket, satisfaction: 3 }, premiere), false);
+    assert.deepEqual(premiereNoteMinPourModifier(limite), premiere);
   });
 
   it('après une réouverture puis une nouvelle clôture : nouvelle semaine', () => {

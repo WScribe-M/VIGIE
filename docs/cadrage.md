@@ -100,7 +100,7 @@ Rendu attendu (détaillé dans [ecrans/](ecrans/README.md) et [ecrans/parcours.m
 ### 3.4 Délais et qualité
 
 - **SLA** : échéance déduite de la priorité, calculée à l'ouverture, suspendue en `EN_ATTENTE_DEMANDEUR`, recalculée en cas de requalification ou de réouverture. Le client ne saisit aucun délai. Détails en section 9.2. Niveaux affichés : **Dans les temps**, **Échéance proche** (75 %), **En retard** (100 %), **Suspendu** (`EN_ATTENTE_DEMANDEUR`).
-- **Satisfaction** (VIGIE-25) : note de 1 à 5, facultative, proposée au passage à `TERMINE`, au **demandeur seul** (pas aux suiveurs). Décision du 09/12 : elle est **définitive** une fois donnée et se donne dans les **7 jours** qui suivent la dernière clôture (`dateCloture`, comme la contestation) ; une **réouverture l'efface**, et le demandeur peut noter de nouveau après la clôture suivante. Pas de note sur un ticket `ABANDONNE`.
+- **Satisfaction** (VIGIE-25) : note de 1 à 5, facultative, proposée au passage à `TERMINE`, au **demandeur seul** (pas aux suiveurs). Décision du 09/12 : elle se **corrige pendant 10 minutes** après la première note (l'interface la laisse modifiable tant que le demandeur reste sur la fiche), puis elle est **définitive** ; elle se donne dans les **7 jours** qui suivent la dernière clôture (`dateCloture`, comme la contestation) ; une **réouverture l'efface**, et le demandeur peut noter de nouveau après la clôture suivante. Pas de note sur un ticket `ABANDONNE`.
 
 ### 3.5 Connexion et rôles
 
@@ -274,7 +274,7 @@ En MongoDB, on modélise pour les requêtes : chaque requête de l'application (
 Le handoff de design du 17 nov. 2026 a été transféré dans le code (`client/src/styles/`, `client/src/composants/`, page `/styleguide`) et dans les fiches d'écran ([ecrans/](ecrans/README.md)). Quand il diverge de ce cadrage, l'équipe a tranché ainsi (revue du 19/11) :
 
 - **Contestation** : 15 jours (section 3.1), et non 7 jours comme dans les maquettes.
-- **Fin d'un ticket terminé** (décision du 09/12) : pas de bouton « Confirmer la résolution ». Un ticket clos par le technicien est résolu par défaut ; le demandeur ne fait rien s'il est d'accord, sinon il conteste. La note de satisfaction (VIGIE-25, section 3.4) est définitive, se donne dans les 7 jours après la clôture et s'efface à la réouverture ; une fois donnée, les étoiles sont figées.
+- **Fin d'un ticket terminé** (décision du 09/12) : pas de bouton « Confirmer la résolution ». Un ticket clos par le technicien est résolu par défaut ; le demandeur ne fait rien s'il est d'accord, sinon il conteste. La note de satisfaction (VIGIE-25, section 3.4) se corrige tant que le demandeur reste sur la fiche (10 minutes au plus côté serveur), puis elle est définitive ; elle se donne dans les 7 jours après la clôture et s'efface à la réouverture. En revenant sur la fiche, les étoiles sont figées.
 - **Notes internes** (VIGIE-47, `Should`) : invisibles de tout `CLIENT` dans l'API et dans Socket.io (sections 3.1 et 5).
 - **Une seule équipe support** : le toast « nouveau ticket » va à tous les gestionnaires, pas aux « gestionnaires du domaine » ; « À traiter » n'est pas filtrée par domaine.
 - **Suivi de la demande** : **4 jalons** — Reçu → Vu par le support → Pris en charge → Terminé (« Pris en charge » et « En cours » arrivent au même instant). La frise est codée **avec la fiche ticket (VIGIE-7)**, même sans VIGIE-41 (champ `vuParSupportLe`). En attente du demandeur : frise sur « Pris en charge » + « En attente de votre réponse ». Abandonné : pas de frise, un message avec le motif.

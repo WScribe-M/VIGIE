@@ -922,7 +922,7 @@ export function Styleguide() {
 
       <Bloc
         titre="Contestation"
-        note="Demandeur seul · 15 jours après la clôture · motif de 10 caractères minimum · satisfaction de 1 à 5, facultative, définitive, 7 jours"
+        note="Demandeur seul · 15 jours après la clôture · motif de 10 caractères minimum · satisfaction de 1 à 5, facultative, 7 jours, corrigeable sur la page puis définitive"
       >
         {/* VIGIE-25 : étoiles proposées (pas encore noté), puis note donnée, figée ; la dernière
             carte est hors délai pour contester et pour noter */}

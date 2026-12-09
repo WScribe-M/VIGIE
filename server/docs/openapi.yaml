@@ -1342,8 +1342,9 @@ paths:
       description: >-
         Note de satisfaction facultative, de 1 à 5 (VIGIE-25, cadrage 3.4), enregistrée dans le champ
         `satisfaction` du ticket. Réservée au **demandeur** (un suiveur ne note pas), sur un ticket
-        `TERMINE`, dans les **7 jours** qui suivent la dernière clôture (`dateCloture`). La note est
-        **définitive** : une seconde note est refusée. Une réouverture du ticket l'efface ; après la
+        `TERMINE`, dans les **7 jours** qui suivent la dernière clôture (`dateCloture`). La note se
+        **corrige pendant 10 minutes** après la première (l'heure de la première note ne change pas),
+        puis elle est **définitive** : une note plus tardive est refusée. Une réouverture du ticket l'efface ; après la
         clôture suivante, le demandeur peut noter de nouveau. Pas d'entrée d'historique (ce n'est pas
         un changement de statut). Émet `ticket:modifie`.
       parameters:
@@ -1390,7 +1391,7 @@ paths:
           $ref: '#/components/responses/Introuvable'
         '409':
           description: >-
-            Ticket pas terminé, déjà noté, délai de 7 jours après la clôture dépassé, ou ticket
+            Ticket pas terminé, déjà noté depuis plus de 10 minutes, délai de 7 jours après la clôture dépassé, ou ticket
             noté ou rouvert entre la lecture et l'écriture.
           content:
             application/json:
@@ -1402,7 +1403,7 @@ paths:
                     message: Seul un ticket terminé peut être noté
                 dejaNote:
                   value:
-                    message: Vous avez déjà noté ce ticket
+                    message: 'Vous avez déjà noté ce ticket : la note ne se modifie que 10 minutes après l’avoir donnée'
                 delaiDepasse:
                   value:
                     message: Le délai de 7 jours pour noter ce ticket est dépassé
@@ -2396,7 +2397,7 @@ components:
               maximum: 5
               nullable: true
               description: >-
-                Note de satisfaction du demandeur (VIGIE-25), définitive ; absente tant qu'il n'a pas
+                Note de satisfaction du demandeur (VIGIE-25), corrigeable 10 minutes puis définitive ; absente tant qu'il n'a pas
                 noté, effacée à la réouverture.
             motifAbandon:
               type: string

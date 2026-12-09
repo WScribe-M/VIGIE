@@ -92,8 +92,9 @@ Carte blanche, marges 20, écart 16 :
 - « 4/5 · Satisfaite » → « 4/5 » : formulation neutre, sans accord (décision 9.11).
 - « Confirmer la résolution » + « Contester » → **« Contester » seul** (décision du 09/12, cadrage 9.11) :
   un ticket clos par le technicien est résolu par défaut, le demandeur ne fait rien s'il est d'accord.
-- Satisfaction (VIGIE-25, décision du 09/12, cadrage 3.4) : un clic sur une étoile enregistre la note, qui est
-  **définitive** : ensuite les étoiles sont **figées** (plus cliquables) et affichent la note avec « 4/5 ». Les
+- Satisfaction (VIGIE-25, décision du 09/12, cadrage 3.4) : un clic sur une étoile enregistre la note ; tant que le
+  demandeur reste sur la fiche, un autre clic la **corrige** (10 minutes au plus côté serveur). En revenant sur la
+  fiche, les étoiles sont **figées** (plus cliquables) et affichent la note avec « 4/5 ». Les
   étoiles ne sont proposées que pendant les **7 jours** qui suivent la clôture ; passé ce délai, sans note, le
   bloc « Votre satisfaction » n'apparaît pas. Une réouverture efface la note.
 - « Notifications activées » (suivre ou non le ticket) : sans story.

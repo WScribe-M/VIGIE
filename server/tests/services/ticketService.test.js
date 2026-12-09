@@ -399,7 +399,10 @@ describe('preparerReouverture (VIGIE-30)', () => {
 
   it('efface la note de satisfaction, par le demandeur comme par le support (VIGIE-25)', () => {
     for (const utilisateur of [DEMANDEUR, GESTIONNAIRE]) {
-      assert.deepEqual(preparer(utilisateur).miseAJour.$unset, { satisfaction: 1 });
+      assert.deepEqual(preparer(utilisateur).miseAJour.$unset, {
+        satisfaction: 1,
+        dateSatisfaction: 1,
+      });
     }
   });
 });

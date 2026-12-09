@@ -892,7 +892,7 @@ export function preparerReouverture(actuel, donnees, utilisateur, maintenant) {
       },
       // La note de satisfaction jugeait une résolution qui n'a pas tenu : elle est effacée, et le
       // demandeur pourra noter de nouveau après la prochaine clôture (VIGIE-25, décision du 09/12)
-      $unset: { satisfaction: 1 },
+      $unset: { satisfaction: 1, dateSatisfaction: 1 },
       $inc: { nbReouvertures: 1 },
       $push,
     },

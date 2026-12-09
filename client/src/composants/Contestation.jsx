@@ -20,8 +20,9 @@ const nomComplet = (personne) => (personne ? `${personne.prenom} ${personne.nom}
 const NOTES = [1, 2, 3, 4, 5];
 
 /**
- * « Votre satisfaction » (VIGIE-25) : 5 étoiles en boutons. Un clic enregistre la note, qui est
- * définitive (décision du 09/12) : ensuite, les étoiles sont figées et affichent la note.
+ * « Votre satisfaction » (VIGIE-25) : 5 étoiles en boutons. Un clic enregistre la note ; tant que le
+ * demandeur reste sur la fiche, un autre clic la corrige (le serveur l'accepte 10 minutes). En
+ * revenant plus tard, les étoiles sont figées et affichent la note (décisions du 09/12).
  * Des boutons plutôt que des boutons radio : avec des radios, chaque flèche du clavier
  * enregistrerait une note. Ici, Tab passe d'une étoile à l'autre et Entrée ou Espace valide.
  * @param note    note enregistrée (1 à 5), absente si le demandeur n'a pas encore noté
@@ -49,6 +50,7 @@ function NoteSatisfaction({ note, onNoter, enCours, erreur }) {
                 type="button"
                 className={classe(valeur)}
                 aria-label={`${valeur} sur 5`}
+                aria-pressed={note === valeur}
                 disabled={enCours}
                 onClick={() => onNoter(valeur)}
               >
@@ -99,11 +101,19 @@ export function CarteContestation({ ticket, onRouvrir, enCours, onNoter, notatio
   const [erreurMotif, setErreurMotif] = useState(null);
   // La fiche n'a qu'un message d'erreur : on l'affiche sous l'action qui vient d'échouer
   const [derniereAction, setDerniereAction] = useState(null); // 'note' | 'contestation'
+  // Note donnée sur cette page : elle reste corrigeable tant qu'on ne quitte pas la fiche. Si le
+  // serveur refuse une correction (plus de 10 minutes), les étoiles se figent.
+  const [noteeIci, setNoteeIci] = useState(false);
 
-  function noter(valeur) {
+  async function noter(valeur) {
     setDerniereAction('note');
-    return onNoter(valeur);
+    const correction = ticket.satisfaction != null;
+    const enregistree = await onNoter(valeur);
+    if (enregistree) setNoteeIci(true);
+    else if (correction) setNoteeIci(false);
+    return enregistree;
   }
+  const etoilesCliquables = ticket.notationPossible || noteeIci;
 
   const { possible, jusquau } = ticket.contestation ?? {};
   const auteur = nomComplet(ticket.resolution?.auteur) || 'Le support';
@@ -144,12 +154,12 @@ export function CarteContestation({ ticket, onRouvrir, enCours, onNoter, notatio
       </p>
 
       {/* Facultative (cadrage 3.4) : étoiles proposées tant que le serveur l'autorise
-          (notationPossible : pas encore noté, semaine qui suit la clôture) ; une note déjà
-          donnée reste affichée, figée */}
-      {onNoter && (ticket.notationPossible || ticket.satisfaction != null) && (
+          (notationPossible : pas encore noté, semaine qui suit la clôture) ou après une note donnée
+          sur cette page (correction) ; en revenant plus tard, la note reste affichée, figée */}
+      {onNoter && (etoilesCliquables || ticket.satisfaction != null) && (
         <NoteSatisfaction
           note={ticket.satisfaction}
-          onNoter={ticket.notationPossible ? noter : null}
+          onNoter={etoilesCliquables ? noter : null}
           enCours={notation}
           erreur={derniereAction === 'note' ? erreur : null}
         />

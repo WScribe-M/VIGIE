@@ -14,6 +14,9 @@ import {
   clotureMinPourNoter,
   DELAI_SATISFACTION_JOURS,
   dateLimiteSatisfaction,
+  DELAI_MODIFICATION_SATISFACTION_MINUTES,
+  peutModifierNote,
+  premiereNoteMinPourModifier,
   STATUTS_CLOS,
 } from './statutService.js';
 import { lireTicket } from './ticketService.js';
@@ -178,8 +181,9 @@ export const SATISFACTION_MAX = 5;
 //   une seule note par ticket garde la moyenne juste ;
 // - sur un ticket TERMINE seulement : avant, il n'y a rien à juger ; un ticket abandonné n'a pas
 //   été résolu ;
-// - la note est définitive (décision du 09/12) : une seconde note est refusée ;
-// - pendant une semaine après la dernière clôture (DELAI_SATISFACTION_JOURS, statutService).
+// - pendant une semaine après la dernière clôture (DELAI_SATISFACTION_JOURS, statutService) ;
+// - une note donnée se corrige pendant 10 minutes, puis elle est définitive (décision du 09/12).
+// Renvoie { note, premiere } : premiere est vrai pour la première note du ticket.
 export function verifierSatisfaction(actuel, donnees, utilisateur, maintenant = new Date()) {
   const demandeur = actuel.demandeur?._id ?? actuel.demandeur;
   if (utilisateur.role !== 'CLIENT' || String(demandeur) !== String(utilisateur.id)) {
@@ -188,11 +192,16 @@ export function verifierSatisfaction(actuel, donnees, utilisateur, maintenant = 
   if (actuel.statut !== 'TERMINE') {
     throw new ErreurHttp(409, 'Seul un ticket terminé peut être noté');
   }
-  if (actuel.satisfaction != null) {
-    throw new ErreurHttp(409, 'Vous avez déjà noté ce ticket');
+  const premiere = actuel.satisfaction == null;
+  if (!premiere && !peutModifierNote(actuel, maintenant)) {
+    throw new ErreurHttp(
+      409,
+      `Vous avez déjà noté ce ticket : la note ne se modifie que ${DELAI_MODIFICATION_SATISFACTION_MINUTES} minutes après l’avoir donnée`,
+    );
   }
   const limite = dateLimiteSatisfaction(actuel.dateCloture);
-  if (!limite || maintenant > limite) {
+  // Le délai d'une semaine vaut pour la première note ; une correction juste après reste permise
+  if (premiere && (!limite || maintenant > limite)) {
     throw new ErreurHttp(
       409,
       `Le délai de ${DELAI_SATISFACTION_JOURS} jours pour noter ce ticket est dépassé`,
@@ -206,7 +215,7 @@ export function verifierSatisfaction(actuel, donnees, utilisateur, maintenant = 
       `La note doit être un nombre entier de ${SATISFACTION_MIN} à ${SATISFACTION_MAX}`,
     );
   }
-  return note;
+  return { note, premiere };
 }
 
 // Enregistre la note sur le ticket. Ce n'est ni un statut, ni une assignation, ni une priorité :
@@ -214,26 +223,29 @@ export function verifierSatisfaction(actuel, donnees, utilisateur, maintenant = 
 export async function noterSatisfaction(id, donnees, utilisateur, maintenant = new Date()) {
   verifierId(id);
   const actuel = await Ticket.findById(id)
-    .select('statut demandeur suiveurs enCopie dateCloture satisfaction')
+    .select('statut demandeur suiveurs enCopie dateCloture satisfaction dateSatisfaction')
     .lean();
   // Un ticket invisible répond comme un ticket inexistant
   if (!actuel || !peutVoirTicket(utilisateur, actuel)) {
     throw new ErreurHttp(404, 'Ticket introuvable');
   }
-  const satisfaction = verifierSatisfaction(actuel, donnees, utilisateur, maintenant);
+  const { note, premiere } = verifierSatisfaction(actuel, donnees, utilisateur, maintenant);
 
-  // État attendu dans le filtre (CONTRIBUTING, requêtes MongoDB) : pas encore noté
-  // (satisfaction: null vaut aussi pour un champ absent), toujours terminé, clôture de moins
-  // d'une semaine. Deux clics simultanés ou une réouverture entre-temps : rien n'est écrit (409)
+  // État attendu dans le filtre (CONTRIBUTING, requêtes MongoDB), toujours terminé :
+  // - première note : pas encore noté (satisfaction: null vaut aussi pour un champ absent),
+  //   clôture de moins d'une semaine ; on retient l'heure, qui ouvre les 10 minutes de correction ;
+  // - correction : première note de moins de 10 minutes ; l'heure n'est pas changée.
+  // Deux clics simultanés ou une réouverture entre-temps : rien n'est écrit (409)
+  const filtre = premiere
+    ? { satisfaction: null, dateCloture: { $gte: clotureMinPourNoter(maintenant) } }
+    : { dateSatisfaction: { $gte: premiereNoteMinPourModifier(maintenant) } };
   const ticket = await Ticket.findOneAndUpdate(
+    { _id: id, demandeur: utilisateur.id, statut: 'TERMINE', ...filtre },
     {
-      _id: id,
-      demandeur: utilisateur.id,
-      statut: 'TERMINE',
-      satisfaction: null,
-      dateCloture: { $gte: clotureMinPourNoter(maintenant) },
+      $set: premiere
+        ? { satisfaction: note, dateSatisfaction: maintenant }
+        : { satisfaction: note },
     },
-    { $set: { satisfaction } },
     { returnDocument: 'after' },
   )
     .select('_id statut demandeur suiveurs enCopie')
