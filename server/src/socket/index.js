@@ -2,6 +2,7 @@ import { Server } from 'socket.io';
 import { config } from '../config/env.js';
 import { authentifierSocket, couperAExpiration } from './authSocket.js';
 import { quitterTicket, rejoindreTicket, roomsAutomatiques, roomUtilisateur } from './rooms.js';
+import { diffuserPresence } from './presenceTicket.js';
 
 export {
   ROOM_ADMINISTRATION,
@@ -19,10 +20,18 @@ let io = null;
 // Usage côté client : socket.emit('ticket:rejoindre', ticketId, (reponse) => …)
 function ecouterClient(socket) {
   socket.on('ticket:rejoindre', (ticketId, repondre) =>
-    repondreA(ticketId, repondre, () => rejoindreTicket(socket, ticketId)),
+    repondreA(ticketId, repondre, async () => {
+      const reponse = await rejoindreTicket(socket, ticketId);
+      if (reponse.ok) diffuserPresence(io, ticketId);
+      return reponse;
+    }),
   );
   socket.on('ticket:quitter', (ticketId, repondre) =>
-    repondreA(ticketId, repondre, () => quitterTicket(socket, ticketId)),
+    repondreA(ticketId, repondre, async () => {
+      const reponse = await quitterTicket(socket, ticketId);
+      if (reponse.ok) diffuserPresence(io, ticketId);
+      return reponse;
+    }),
   );
 }
 
@@ -52,6 +61,16 @@ export function demarrerTempsReel(serveurHttp) {
     couperAExpiration(socket);
     socket.join(roomsAutomatiques(socket.data.utilisateur));
     ecouterClient(socket);
+    // Le socket a déjà quitté toutes ses rooms au moment de « disconnect ».
+    let anciensTickets = [];
+    socket.on('disconnecting', () => {
+      anciensTickets = [...socket.rooms]
+        .filter((room) => room.startsWith('ticket:'))
+        .map((room) => room.slice('ticket:'.length));
+    });
+    socket.on('disconnect', () => {
+      for (const ticketId of anciensTickets) diffuserPresence(io, ticketId);
+    });
   });
   return io;
 }

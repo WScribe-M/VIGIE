@@ -278,3 +278,13 @@
   font-weight: 600;
   text-decoration: underline;
 }
+
+/* VIGIE-17 : présence du support, sans verrouillage ni données persistées. */
+.presence {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--color-neutral-700);
+  font-size: 13px;
+  margin: 0;
+}

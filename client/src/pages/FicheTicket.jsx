@@ -12,6 +12,7 @@ import {
   Ticket,
   User,
   UserRound,
+  Users,
 } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
@@ -221,6 +222,8 @@ export function FicheTicket() {
   const [erreurCommentaire, setErreurCommentaire] = useState(null);
   const [gestionnaires, setGestionnaires] = useState([]);
   const [technicienChoisi, setTechnicienChoisi] = useState('');
+  // Présence volatile : la room Socket.io ne stocke rien en base.
+  const [presence, setPresence] = useState({ ticketId: null, personnes: [] });
 
   const support = ROLES_SUPPORT.includes(utilisateur.role);
   // Retour vers la liste d'où l'on vient (« Tous les tickets » avec ses filtres), sinon vers
@@ -255,11 +258,19 @@ export function FicheTicket() {
   useEffect(() => {
     const rejoindre = () => socket.emit('ticket:rejoindre', id, () => {});
     const surModification = (evenement) => evenement._id === id && charger();
-    rejoindre();
+    const surPresence = (evenement) => {
+      if (evenement.ticketId === id) setPresence(evenement);
+    };
+    const surDeconnexion = () => setPresence({ ticketId: null, personnes: [] });
+    socket.on('ticket:presence', surPresence);
+    socket.on('disconnect', surDeconnexion);
     socket.on('connect', rejoindre);
     socket.on('ticket:modifie', surModification);
+    if (socket.connected) rejoindre();
     return () => {
-      socket.emit('ticket:quitter', id, () => {});
+      if (socket.connected) socket.emit('ticket:quitter', id, () => {});
+      socket.off('ticket:presence', surPresence);
+      socket.off('disconnect', surDeconnexion);
       socket.off('connect', rejoindre);
       socket.off('ticket:modifie', surModification);
     };
@@ -458,6 +469,26 @@ export function FicheTicket() {
             {support && <PriorityBadge priorite={ticket.prioriteFinale} />}
           </div>
         </div>
+
+        {support &&
+          presence.ticketId === id &&
+          presence.personnes.some((personne) => personne.id !== utilisateur.id) && (
+            <p className={styles.presence}>
+              <Users size={16} strokeWidth={TRAIT_ICONE} aria-hidden="true" />
+              {(() => {
+                const autres = presence.personnes.filter(
+                  (personne) => personne.id !== utilisateur.id,
+                );
+                const noms = autres.map((personne) =>
+                  [personne.prenom, personne.nom].filter(Boolean).join(' '),
+                );
+                if (noms.length === 1) return noms[0] + ' consulte aussi ce ticket';
+                if (noms.length === 2)
+                  return noms[0] + ' et ' + noms[1] + ' consultent aussi ce ticket';
+                return noms[0] + ' et ' + (noms.length - 1) + ' autres consultent aussi ce ticket';
+              })()}
+            </p>
+          )}
 
         {support && (
           <ActionsSupport
