@@ -4,7 +4,7 @@ import { autoriser } from '../middlewares/auth.js';
 
 export const utilisateurRoutes = Router();
 
-// Annuaire des demandeurs (VIGIE-10) : le support y cherche le Client pour qui il crée un ticket.
+// Annuaire des demandeurs (VIGIE-14) : le support y cherche le Client pour qui il crée un ticket.
 // Déclarée avant le filtre ADMIN ci-dessous, avec ses propres rôles.
 utilisateurRoutes.get('/annuaire', autoriser('GESTIONNAIRE', 'ADMIN'), rechercher);
 

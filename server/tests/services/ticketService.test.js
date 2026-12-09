@@ -646,7 +646,7 @@ describe('filtreListe (VIGIE-6, visibilité de la liste)', () => {
   });
 });
 
-describe('création pour un tiers (VIGIE-10)', () => {
+describe('création pour un tiers (VIGIE-14)', () => {
   const DEMANDEUR = '665a1f0c2b7e4a0000000077';
   const GESTIONNAIRE = { id: '665a1f0c2b7e4a0000000002', role: 'GESTIONNAIRE' };
   const pourTiers = (champs = {}) =>
@@ -700,8 +700,8 @@ describe('création pour un tiers (VIGIE-10)', () => {
     assert.equal(ticket.demandeur, DEMANDEUR);
     assert.equal(ticket.createur, GESTIONNAIRE.id);
     assert.equal(ticket.canal, 'DIRECT');
-    // Le support est aussi l'auteur de la première entrée de l'historique
-    assert.equal(ticket.historique[0].auteur, GESTIONNAIRE.id);
+    // La première entrée de l'historique est au nom du demandeur : « a signalé l'incident »
+    assert.equal(ticket.historique[0].auteur, DEMANDEUR);
   });
 
   it('un ticket créé par le client lui-même : il est demandeur et créateur, canal APPLICATION', () => {

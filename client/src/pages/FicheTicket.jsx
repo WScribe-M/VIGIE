@@ -570,7 +570,7 @@ export function FicheTicket() {
                   <Information icone={<UserRound {...ICONE_16} />} libelle="Demandeur">
                     <Personne personne={ticket.demandeur} />
                   </Information>
-                  {/* VIGIE-10 : canal d'origine, et créateur quand le ticket est saisi pour un tiers */}
+                  {/* VIGIE-14 : canal d'origine, et créateur quand le ticket est saisi pour un tiers */}
                   {ticket.canal && (
                     <Information icone={iconeCanal(ticket.canal)} libelle="Canal">
                       {LIBELLES_CANAL[ticket.canal]}

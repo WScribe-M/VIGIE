@@ -130,7 +130,7 @@ export async function notifierAlerteSla(
   }
 }
 
-// Ticket créé au nom d'un tiers (VIGIE-10, fiche 04) : le demandeur apprend qu'un ticket a été ouvert
+// Ticket créé au nom d'un tiers (VIGIE-14, fiche 04) : le demandeur apprend qu'un ticket a été ouvert
 // pour lui. Enregistrée en base puis émise dans sa room personnelle, comme les autres. Le modèle et
 // la diffusion s'injectent pour tester sans base de données.
 export async function notifierCreationPourTiers(

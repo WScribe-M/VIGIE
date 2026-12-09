@@ -265,7 +265,7 @@ describe('droits sur /api/tickets (sans base : les middlewares répondent avant)
   });
 });
 
-describe('annuaire /api/utilisateurs/annuaire (VIGIE-10, sans base : les middlewares répondent avant)', () => {
+describe('annuaire /api/utilisateurs/annuaire (VIGIE-14, sans base : les middlewares répondent avant)', () => {
   const entetes = async (role) => {
     const { creerJeton } = await import('../src/services/jetonService.js');
     return { Authorization: `Bearer ${creerJeton({ _id: '665a1f0c2b7e4a0000000001', role })}` };

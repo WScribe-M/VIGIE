@@ -106,7 +106,7 @@ describe('notifierAlerteSla : destinataires d’une alerte SLA (VIGIE-20)', () =
   });
 });
 
-describe('notifierCreationPourTiers : le tiers est prévenu (VIGIE-10)', () => {
+describe('notifierCreationPourTiers : le tiers est prévenu (VIGIE-14)', () => {
   it('enregistre une notification TICKET_CREE_POUR_VOUS pour le demandeur et l’émet dans sa room', async () => {
     const creees = [];
     const diffusions = [];

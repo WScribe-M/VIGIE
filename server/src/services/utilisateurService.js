@@ -8,7 +8,7 @@ import {
   utilisateursEnLigne,
 } from '../socket/index.js';
 import { ErreurHttp } from '../utils/ErreurHttp.js';
-import { motifRecherche } from '../utils/recherche.js';
+import { motifSansAccent } from './doublonService.js';
 import { hacherMotDePasse } from './authService.js';
 import { STATUTS_CLOS } from './statutService.js';
 
@@ -192,7 +192,7 @@ export async function modifierUtilisateur(id, donnees, auteur) {
   return ligneUtilisateur(utilisateur);
 }
 
-// Annuaire pour choisir le demandeur d'un ticket créé pour un tiers (VIGIE-10, fiche 04).
+// Annuaire pour choisir le demandeur d'un ticket créé pour un tiers (VIGIE-14, fiche 04).
 // Réservé au support. On ne renvoie que ce qui sert à reconnaître la personne : jamais l'e-mail ni
 // le mot de passe.
 const RECHERCHE_MIN = 2;
@@ -200,7 +200,7 @@ const RECHERCHE_MAX = 100;
 const RESULTATS_MAX = 8;
 
 // Filtre MongoDB : comptes CLIENT actifs dont le nom ou le prénom contient chaque mot saisi
-// (« léa mar » trouve Léa Martin). Pure, pour être testée sans base de données.
+// (« lea mar » comme « léa mar » trouve Léa Martin : sans tenir compte des accents). Pure, pour être testée sans base de données.
 export function filtreRecherche(q) {
   if (typeof q !== 'string') {
     throw new ErreurHttp(400, 'Recherche invalide');
@@ -217,7 +217,7 @@ export function filtreRecherche(q) {
     role: 'CLIENT',
     actif: true,
     $and: mots.map((mot) => ({
-      $or: [{ nom: motifRecherche(mot) }, { prenom: motifRecherche(mot) }],
+      $or: [{ nom: motifSansAccent(mot) }, { prenom: motifSansAccent(mot) }],
     })),
   };
 }

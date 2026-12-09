@@ -63,7 +63,7 @@ export const RUBRIQUES_DESCRIPTION = [
 ];
 
 const CHAMPS_CREATION = ['titre', 'description', 'service', 'impact', 'urgence'];
-// Le support crée pour un tiers (VIGIE-10) : il choisit en plus le demandeur et le canal d'origine.
+// Le support crée pour un tiers (VIGIE-14) : il choisit en plus le demandeur et le canal d'origine.
 // C'est la seule exception à « l'identité vient du jeton » : réservée à ces rôles, et le créateur
 // reste toujours lu dans le jeton.
 const CHAMPS_CREATION_SUPPORT = [...CHAMPS_CREATION, 'demandeur', 'canal'];
@@ -181,7 +181,14 @@ export function preparerTicket(champs, utilisateur, { numero, domaine, maintenan
     canal: champs.canal ?? 'APPLICATION',
     // Première entrée de l'historique : la création, base du jalon « Reçu » (cadrage 9.8)
     historique: [
-      { auteur: utilisateur.id, champ: 'statut', ancienneValeur: null, nouvelleValeur: 'NOUVEAU' },
+      {
+        // Le demandeur « signale l'incident », même saisi par le support : la frise ne montre pas
+        // le créateur à un CLIENT (lireTicket le lui cache)
+        auteur: champs.demandeur ?? utilisateur.id,
+        champ: 'statut',
+        ancienneValeur: null,
+        nouvelleValeur: 'NOUVEAU',
+      },
     ],
   };
 }
@@ -232,16 +239,23 @@ export async function creerTicket(donnees, utilisateur, piecesJointes = []) {
   // (le demandeur recevrait une erreur pour un ticket bien créé). On la journalise.
   try {
     await notifierNouveauTicket(ticket._id, utilisateur.id);
-    // Le tiers est prévenu qu'un ticket a été ouvert à son nom
-    if (champs.demandeur) {
-      await notifierCreationPourTiers(ticket._id, champs.demandeur);
-    }
   } catch (err) {
     console.error('Notification du nouveau ticket impossible :', err);
   }
+  // Le tiers est prévenu qu'un ticket a été ouvert à son nom. Dans son propre try : une panne de la
+  // notification du support ne doit pas le priver de la sienne.
+  if (champs.demandeur) {
+    try {
+      await notifierCreationPourTiers(ticket._id, champs.demandeur);
+    } catch (err) {
+      console.error('Notification du demandeur impossible :', err);
+    }
+  }
   // « Mes demandes » du demandeur (VIGIE-18), ouverte dans un autre onglet ou sur un autre appareil
   emettre(roomsConcernes(ticket), 'ticket:cree', { _id: String(ticket._id) });
-  return lireTicket(ticket._id, utilisateur);
+  // Relecture sans jalon : créer un ticket n'est pas l'avoir « vu » (cadrage 9.8), y compris pour
+  // un GESTIONNAIRE qui le crée pour un tiers
+  return lireTicket(ticket._id, utilisateur, { marquerVu: false });
 }
 
 // Rooms prévenues d'une modification : la fiche ouverte, le support, le pilotage, et « Mes
@@ -272,7 +286,7 @@ async function marquerVuParSupport(ticket, utilisateur) {
 
 // Un ticket invisible pour cet utilisateur répond comme un ticket inexistant : on ne révèle pas
 // quels numéros existent
-export async function lireTicket(id, utilisateur) {
+export async function lireTicket(id, utilisateur, { marquerVu = true } = {}) {
   if (!mongoose.isObjectIdOrHexString(id)) {
     throw new ErreurHttp(404, 'Ticket introuvable');
   }
@@ -290,7 +304,7 @@ export async function lireTicket(id, utilisateur) {
   if (!ticket || !peutVoirTicket(utilisateur, ticket)) {
     throw new ErreurHttp(404, 'Ticket introuvable');
   }
-  await marquerVuParSupport(ticket, utilisateur);
+  if (marquerVu) await marquerVuParSupport(ticket, utilisateur);
 
   // Motif du dernier abandon, affiché à la place de la frise (fiche 05)
   if (ticket.statut === 'ABANDONNE') {
@@ -357,7 +371,7 @@ export async function lireTicket(id, utilisateur) {
   // suiveurs et enCopie ne servent qu'au contrôle de visibilité : on ne les renvoie pas
   delete ticket.suiveurs;
   delete ticket.enCopie;
-  // Canal d'origine et créateur (VIGIE-10) : une information du support. Un CLIENT, y compris celui
+  // Canal d'origine et créateur (VIGIE-14) : une information du support. Un CLIENT, y compris celui
   // pour qui le ticket a été créé, ne voit pas qui l'a saisi ni par quel canal.
   if (!ROLES_SUPPORT.includes(utilisateur.role) && utilisateur.role !== 'LECTEUR') {
     delete ticket.canal;

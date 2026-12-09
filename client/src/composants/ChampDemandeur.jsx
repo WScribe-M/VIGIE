@@ -108,9 +108,10 @@ export function ChampDemandeur({
     } else if (event.key === 'ArrowUp' && personnes.length) {
       event.preventDefault();
       setActif((indexActif - 1 + personnes.length) % personnes.length);
-    } else if (event.key === 'Enter' && liste && personnes.length) {
+    } else if (event.key === 'Enter') {
+      // Jamais d'envoi du formulaire depuis ce champ ; on choisit seulement s'il y a un résultat
       event.preventDefault();
-      choisir(personnes[indexActif]);
+      if (liste && personnes.length) choisir(personnes[indexActif]);
     } else if (event.key === 'Escape') {
       setOuvert(false);
     }

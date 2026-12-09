@@ -180,7 +180,7 @@ function Confirmation({ ticket, demandeur }) {
       <p className={styles.texteConfirmation}>
         Résolution prévue avant {formaterEcheance(ticket.echeanceSla)}.{' '}
         {demandeur
-          ? `${demandeur.prenom} ${demandeur.nom} est prévenu(e) de la création.`
+          ? 'Le demandeur est prévenu de la création.'
           : 'Chaque étape vous sera notifiée ici et par e-mail.'}
       </p>
       <Button onClick={() => navigate(`/tickets/${ticket._id}`)}>
@@ -190,14 +190,14 @@ function Confirmation({ ticket, demandeur }) {
   );
 }
 
-// Annuaire des demandeurs : GET /utilisateurs?q= (Gestionnaire et Administrateur)
+// Annuaire des demandeurs : GET /utilisateurs/annuaire?q= (Gestionnaire et Administrateur)
 const rechercherDemandeurs = (q) =>
   appelerApi(`/utilisateurs/annuaire?${new URLSearchParams({ q })}`);
 
 export function NouveauTicket() {
   const navigate = useNavigate();
   const { utilisateur } = useAuth();
-  // Gestionnaire et Administrateur créent pour un tiers (VIGIE-10, fiche 04)
+  // Gestionnaire et Administrateur créent pour un tiers (VIGIE-14, fiche 04)
   const support = utilisateur.role !== 'CLIENT';
   const pageParente = support
     ? { chemin: '/tickets', libelle: 'Tous les tickets' }
@@ -348,7 +348,7 @@ export function NouveauTicket() {
       corps.append('service', champs.service);
       corps.append('impact', reponses.impact);
       corps.append('urgence', reponses.urgence);
-      // Création pour un tiers (VIGIE-10) : demandeur et canal, acceptés seulement du support
+      // Création pour un tiers (VIGIE-14) : demandeur et canal, acceptés seulement du support
       if (support) {
         corps.append('demandeur', champs.demandeur._id);
         corps.append('canal', champs.canal);

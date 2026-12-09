@@ -19,7 +19,7 @@ export async function modifier(req, res) {
   res.json(await modifierUtilisateur(req.params.id, req.body, req.utilisateur));
 }
 
-// Annuaire des demandeurs pour le support (VIGIE-10)
+// Annuaire des demandeurs pour le support (VIGIE-14)
 export async function rechercher(req, res) {
   res.json(await rechercherDemandeurs(req.query.q ?? ''));
 }

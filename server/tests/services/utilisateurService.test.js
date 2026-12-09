@@ -7,7 +7,7 @@ process.env.JWT_SECRET ??= 'secret-de-test';
 const { filtreRecherche, ligneUtilisateur, validerUtilisateur, verifierModification } =
   await import('../../src/services/utilisateurService.js');
 
-describe('filtreRecherche : annuaire des demandeurs (VIGIE-10)', () => {
+describe('filtreRecherche : annuaire des demandeurs (VIGIE-14)', () => {
   it('ne cherche que les comptes CLIENT actifs', () => {
     const filtre = filtreRecherche('léa');
     assert.equal(filtre.role, 'CLIENT');
@@ -21,6 +21,13 @@ describe('filtreRecherche : annuaire des demandeurs (VIGIE-10)', () => {
       condition.$or.some((critere) => critere.nom?.test(nom) || critere.prenom?.test(prenom));
     assert.ok($and.every((condition) => trouve(condition, 'Martin', 'Léa')));
     assert.ok(!$and.every((condition) => trouve(condition, 'Diallo', 'Awa')));
+  });
+
+  it('ne tient pas compte des accents : « lea mar » trouve Léa Martin', () => {
+    const { $and } = filtreRecherche('lea mar');
+    const trouve = (condition, nom, prenom) =>
+      condition.$or.some((critere) => critere.nom?.test(nom) || critere.prenom?.test(prenom));
+    assert.ok($and.every((condition) => trouve(condition, 'Martin', 'Léa')));
   });
 
   it('lit le texte tel quel : une expression régulière ne passe pas', () => {

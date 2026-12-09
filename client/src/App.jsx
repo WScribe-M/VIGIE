@@ -47,7 +47,7 @@ function App() {
               <Route element={<RouteProtegee roles={['CLIENT']} />}>
                 <Route path="/mes-demandes" element={<MesDemandes />} />
               </Route>
-              {/* Client : pour lui-même ; Gestionnaire et Administrateur : pour un tiers (VIGIE-10) */}
+              {/* Client : pour lui-même ; Gestionnaire et Administrateur : pour un tiers (VIGIE-14) */}
               <Route element={<RouteProtegee roles={['CLIENT', 'GESTIONNAIRE', 'ADMIN']} />}>
                 <Route path="/tickets/nouveau" element={<NouveauTicket />} />
               </Route>

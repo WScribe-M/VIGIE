@@ -538,7 +538,7 @@ paths:
         je ne sais pas » donne `A_QUALIFIER`. Le ticket est créé au statut `NOUVEAU`, avec un numéro
         lisible (`reference`, VIG-0042). Interdit au `LECTEUR`.
 
-        Un `GESTIONNAIRE` ou un `ADMIN` crée pour un tiers (VIGIE-10) : il fournit `demandeur` et
+        Un `GESTIONNAIRE` ou un `ADMIN` crée pour un tiers (VIGIE-14) : il fournit `demandeur` et
         `canal`. Le tiers devient le demandeur (il voit le ticket dans « Mes demandes » et reçoit une
         notification `TICKET_CREE_POUR_VOUS`), le support reste tracé comme créateur.
       requestBody:
@@ -1868,7 +1868,7 @@ components:
         demandeur:
           type: string
           description: >-
-            Création pour un tiers (VIGIE-10), `GESTIONNAIRE` et `ADMIN` : obligatoire. Identifiant d'un
+            Création pour un tiers (VIGIE-14), `GESTIONNAIRE` et `ADMIN` : obligatoire. Identifiant d'un
             compte `CLIENT` actif (GET /utilisateurs/annuaire). Refusé (400) pour un `CLIENT`, dont le demandeur
             est toujours lui-même, lu dans le jeton.
           example: 665a1f0c2b7e4a0012345600
@@ -2219,12 +2219,12 @@ components:
               type: string
               enum: [APPLICATION, TELEPHONE, EMAIL, DIRECT]
               description: >-
-                Canal d'origine (VIGIE-10) : `APPLICATION` quand le demandeur crée lui-même. Absent
+                Canal d'origine (VIGIE-14) : `APPLICATION` quand le demandeur crée lui-même. Absent
                 pour un `CLIENT`.
             createur:
               $ref: '#/components/schemas/Personne'
               description: >-
-                Qui a saisi le ticket, différent du demandeur s'il est créé pour un tiers (VIGIE-10).
+                Qui a saisi le ticket, différent du demandeur s'il est créé pour un tiers (VIGIE-14).
                 Absent pour un `CLIENT`.
             domaine:
               $ref: '#/components/schemas/Domaine'
