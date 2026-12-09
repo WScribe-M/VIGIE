@@ -19,6 +19,8 @@ function textePersonne(personne) {
  * @param valeur     personne choisie ({ _id, prenom, nom, ticketsOuverts }) ou null
  * @param onChoisir  appelé avec la personne choisie, ou null quand on clique « Changer »
  * @param rechercher fonction asynchrone (texte) => liste de personnes
+ * @param texteDetail texte affiché sous le nom (par défaut : nombre de tickets ouverts)
+ * @param placeholder et messages variantes du champ pour VIGIE-28
  */
 export function ChampDemandeur({
   libelle = 'Demandeur',
@@ -28,6 +30,11 @@ export function ChampDemandeur({
   valeur,
   onChoisir,
   rechercher,
+  texteDetail = textePersonne,
+  placeholder = 'Rechercher une personne dans l’annuaire…',
+  messageChargement = 'Recherche dans l’annuaire…',
+  messageVide = 'Aucun utilisateur ne correspond à cette recherche.',
+  messageErreur = 'Impossible de lire l’annuaire. Réessayez.',
 }) {
   const id = useId();
   const [texte, setTexte] = useState('');
@@ -43,7 +50,8 @@ export function ChampDemandeur({
     if (!assezLong) return;
     let annulee = false;
     const minuteur = setTimeout(() => {
-      rechercher(saisie)
+      Promise.resolve()
+        .then(() => rechercher(saisie))
         .then((personnes) => !annulee && setReponse({ texte: saisie, personnes }))
         .catch(() => !annulee && setReponse({ texte: saisie, erreur: true }));
     }, DELAI_RECHERCHE);
@@ -78,13 +86,17 @@ export function ChampDemandeur({
             <span className={styles.nom}>
               {valeur.prenom} {valeur.nom}
             </span>
-            <span className={styles.detail}>{textePersonne(valeur)}</span>
+            <span className={styles.detail}>{texteDetail(valeur)}</span>
           </span>
           <button type="button" className={styles.changer} onClick={() => onChoisir(null)}>
             Changer
           </button>
         </div>
-        {aide && <p className={styles.aide}>{aide}</p>}
+        {aide && (
+          <p id={`${id}-aide`} className={styles.aide}>
+            {aide}
+          </p>
+        )}
       </div>
     );
   }
@@ -135,13 +147,13 @@ export function ChampDemandeur({
           type="text"
           role="combobox"
           aria-expanded={liste}
-          aria-controls={`${id}-liste`}
+          aria-controls={liste ? `${id}-liste` : undefined}
           aria-autocomplete="list"
           aria-invalid={erreur ? true : undefined}
           aria-describedby={erreur ? `${id}-erreur` : aide ? `${id}-aide` : undefined}
           aria-activedescendant={liste && personnes.length ? `${id}-${indexActif}` : undefined}
           className={`${styles.saisie} ${erreur ? styles.enErreur : ''}`}
-          placeholder="Rechercher une personne dans l’annuaire…"
+          placeholder={placeholder}
           autoComplete="off"
           value={texte}
           onChange={(event) => {
@@ -172,16 +184,16 @@ export function ChampDemandeur({
                       <span className={styles.nom}>
                         {personne.prenom} {personne.nom}
                       </span>
-                      <span className={styles.detail}>{textePersonne(personne)}</span>
+                      <span className={styles.detail}>{texteDetail(personne)}</span>
                     </span>
                   </li>
                 ))}
               </ul>
             ) : (
               <p id={`${id}-liste`} className={styles.message} role="status">
-                {etat === 'chargement' && 'Recherche dans l’annuaire…'}
-                {etat === 'vide' && 'Aucun utilisateur ne correspond à cette recherche.'}
-                {etat === 'erreur' && 'Impossible de lire l’annuaire. Réessayez.'}
+                {etat === 'chargement' && messageChargement}
+                {etat === 'vide' && messageVide}
+                {etat === 'erreur' && messageErreur}
               </p>
             )}
           </div>

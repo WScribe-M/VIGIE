@@ -12,6 +12,7 @@ Couleurs : uniquement les tokens de `client/src/styles/tokens.css`.
 | Button, IconButton                                                          | **Fait** | `composants-03-boutons.png`                       |
 | StatusBadge, PriorityBadge, SlaBadge                                        | **Fait** | voir `/styleguide`                                |
 | Avatar                                                                      | **Fait** | `composants-03-echanges.png`                      |
+| PersonnesEnCopie (VIGIE-28, variante de ChampDemandeur)                     | **Fait** | `/styleguide`                                     |
 | Sidebar (barre haute sous 768 px)                                           | **Fait** | `composants-03-barre-laterale-et-en-tete.png`     |
 | TextField, TextArea (SearchField, FileDrop : à faire)                       | **Fait** | `composants-03-champs.png`                        |
 | ServiceSelect                                                               | À faire  | `composants-03-liste-de-choix.png`                |
@@ -60,6 +61,16 @@ Champ de recherche dans l'annuaire des Clients (fiche 04) : combobox ARIA, reche
 (2 caractères minimum), résultats « Prénom Nom · Client · N tickets ouverts », états « Recherche dans
 l'annuaire… », aucun résultat, erreur. Une fois choisie, la personne s'affiche avec « Changer ». Visible sur
 `/styleguide`.
+
+## PersonnesEnCopie (VIGIE-28)
+
+Sur l'écran 03, le client choisit jusqu'à 20 collègues CLIENT actifs. Réutilise `ChampDemandeur`
+(300 ms, flèches haut/bas, Entrée, Échap, `listbox` / `option`, `aria-describedby`) avec
+une fonction de recherche différente et `texteDetail` personnalisable. Les personnes choisies
+s'affichent en puces supprimables au-dessus du champ. Libellé `.text-label` (13/600),
+champ 44 px, aide Taupe 12/16 sous le champ. Voir la fiche [03](03-creer-un-ticket.md).
+Une personne en copie peut consulter **et commenter** le ticket, comme un suiveur.
+La variante est présentée sur `/styleguide`.
 
 ## ServiceSelect
 

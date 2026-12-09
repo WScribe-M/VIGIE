@@ -3,107 +3,47 @@
   flex-direction: column;
   gap: var(--space-2);
 }
-.libelle {
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--color-neutral-900);
-}
-.aide {
-  font-size: 13px;
-  color: var(--color-neutral-600);
-  margin: 0 0 var(--space-1);
-}
+
 .choisies {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);
-  margin: 0;
   padding: 0;
+  margin: 0;
   list-style: none;
 }
+
 .puce {
   display: inline-flex;
-  gap: var(--space-2);
   align-items: center;
-  padding: 6px 10px;
-  background: var(--color-neutral-100);
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-3);
   border-radius: var(--radius-full);
-  font-size: 13px;
+  background: var(--color-neutral-100);
+  color: var(--color-neutral-900);
+  font-size: var(--text-label-size);
 }
+
 .puce button {
   display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-1);
   border: 0;
-  padding: 2px;
   border-radius: var(--radius-full);
-  cursor: pointer;
   background: transparent;
   color: inherit;
+  cursor: pointer;
 }
-.puce button:hover {
+
+.puce button:hover,
+.puce button:focus-visible {
   background: var(--color-neutral-200);
 }
-.recherche {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 10px 12px;
-  border: 1px solid var(--color-neutral-300);
-  border-radius: var(--radius-md);
-}
-.recherche:focus-within {
-  outline: 2px solid var(--color-brand-600);
-  outline-offset: 1px;
-}
-.recherche input {
-  width: 100%;
-  min-width: 0;
-  outline: 0;
-  border: 0;
-  background: transparent;
-  font: inherit;
-  font-size: 14px;
-}
-.panneau {
-  position: absolute;
-  z-index: 20;
-  top: calc(100% + 4px);
-  left: 0;
-  right: 0;
-  padding: 6px;
-  border-radius: var(--radius-md);
-  background: var(--color-neutral-0);
-  box-shadow: var(--shadow-md);
-}
-.panneau p {
-  padding: 8px;
+
+.aide {
   margin: 0;
-  font-size: 13px;
+  font-size: var(--text-caption-size);
+  line-height: var(--text-caption-line);
   color: var(--color-neutral-600);
-}
-.panneau ul {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-.panneau li button {
-  width: 100%;
-  text-align: left;
-  padding: 9px;
-  border: 0;
-  border-radius: var(--radius-sm);
-  background: transparent;
-  cursor: pointer;
-  font: inherit;
-  font-size: 14px;
-}
-.panneau li button:hover,
-.panneau li button:focus-visible {
-  background: var(--color-neutral-100);
-}
-.panneau .erreur {
-  display: flex;
-  gap: 6px;
-  align-items: center;
-  color: var(--color-feedback-danger-fg);
 }

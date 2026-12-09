@@ -19,6 +19,7 @@ import { Avatar } from '../composants/Avatar.jsx';
 import { Button, IconButton } from '../composants/Button.jsx';
 import { Select, TextArea, TextField } from '../composants/Champs.jsx';
 import { ChampDemandeur } from '../composants/ChampDemandeur.jsx';
+import { PersonnesEnCopie } from '../composants/PersonnesEnCopie.jsx';
 import { ChoiceGroup } from '../composants/ChoiceCard.jsx';
 import { CommentBubble } from '../composants/CommentBubble.jsx';
 import { CarteContestation, EncartRouvert } from '../composants/Contestation.jsx';
@@ -534,6 +535,7 @@ const rechercherDemo = async (q) =>
 
 function DemoChoix() {
   const [demandeur, setDemandeur] = useState(null);
+  const [copies, setCopies] = useState([]);
   const [impact, setImpact] = useState('MOYEN');
   const [service, setService] = useState(null);
   return (
@@ -545,6 +547,7 @@ function DemoChoix() {
         onChoisir={setDemandeur}
         rechercher={rechercherDemo}
       />
+      <PersonnesEnCopie personnes={copies} onChange={setCopies} rechercher={rechercherDemo} />
       <ChoiceGroup
         question="Qui est touché ?"
         obligatoire

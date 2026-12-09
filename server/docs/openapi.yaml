@@ -152,6 +152,14 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/Personne'
+        '400':
+          description: Recherche absente, trop courte (moins de 2 caractères) ou trop longue.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erreur'
+              example:
+                message: 'Recherche : 2 caractères au minimum'
         '401':
           $ref: '#/components/responses/NonAuthentifie'
         '403':

@@ -213,7 +213,7 @@ describe('ajouterCommentaire', () => {
     const [filtre] = ecriture.mock.calls[0].arguments;
     assert.deepEqual(filtre, {
       _id: TICKET_ID,
-      $or: [{ demandeur: CLIENT.id }, { suiveurs: CLIENT.id }],
+      $or: [{ demandeur: CLIENT.id }, { suiveurs: CLIENT.id }, { enCopie: CLIENT.id }],
     });
   });
 

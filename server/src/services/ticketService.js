@@ -417,12 +417,6 @@ export async function lireTicket(id, utilisateur, { marquerVu = true } = {}) {
   // Seul leur nombre est renvoyé, pour le champ de réponse du support (« Répondre à Awa Diallo et
   // aux 8 personnes concernées… », VIGIE-52) ; leurs identifiants ne servent qu'au contrôle de
   // visibilité. enCopie non plus n'est pas renvoyé.
-  ticket.peutRepondre =
-    utilisateur.role === 'LECTEUR'
-      ? false
-      : utilisateur.role !== 'CLIENT' ||
-        String(ticket.demandeur?._id ?? ticket.demandeur) === String(utilisateur.id) ||
-        (ticket.suiveurs ?? []).some((id) => String(id?._id ?? id) === String(utilisateur.id));
   ticket.nbSuiveurs = ticket.suiveurs?.length ?? 0;
   delete ticket.suiveurs;
   delete ticket.enCopie;

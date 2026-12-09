@@ -168,7 +168,7 @@ export function roomsDuCommentaire(ticket, interne) {
   return interne ? [roomTicketInterne(ticket._id)] : roomsPubliques(ticket);
 }
 
-// Tous ceux qui voient le ticket peuvent y commenter (demandeur, suiveurs, support), sauf le
+// Tous ceux qui voient le ticket peuvent y commenter (demandeur, suiveurs, personnes en copie, support), sauf le
 // LECTEUR, en lecture seule. Le support peut cocher « Note interne » (VIGIE-47) : la note est
 // retirée des réponses de l'API pour un CLIENT (lireTicket) et n'est émise que vers le support.
 export async function ajouterCommentaire(id, donnees, utilisateur, maintenant = new Date()) {
@@ -181,12 +181,7 @@ export async function ajouterCommentaire(id, donnees, utilisateur, maintenant = 
 
   // Le filtre de visibilité dans la mise à jour : un ticket invisible n'est pas modifié
   const ticket = await Ticket.findOneAndUpdate(
-    {
-      _id: id,
-      ...(utilisateur.role === 'CLIENT'
-        ? { $or: [{ demandeur: utilisateur.id }, { suiveurs: utilisateur.id }] }
-        : filtreTicketsVisibles(utilisateur)),
-    },
+    { _id: id, ...filtreTicketsVisibles(utilisateur) },
     { $push: { commentaires: { auteur: utilisateur.id, texte, interne, date: maintenant } } },
     // Une note interne ne change pas updatedAt : le demandeur le voit (« Dernière modification »,
     // ordre de « Mes demandes ») et en déduirait qu'il s'est passé quelque chose sur son ticket
