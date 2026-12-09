@@ -4,6 +4,7 @@ import { appelerApi } from '../api.js';
 import { DelaisParDomaine } from '../composants/DelaisParDomaine.jsx';
 import { EmptyState, ErrorState, Skeleton } from '../composants/Etats.jsx';
 import { IndicateursQualite } from '../composants/IndicateursQualite.jsx';
+import { VolumetrieCharge } from '../composants/VolumetrieCharge.jsx';
 import { StatusBadge } from '../composants/StatusBadge.jsx';
 import { PageHeader } from '../composants/PageHeader.jsx';
 import { TRAIT_ICONE } from '../styles/icones.js';
@@ -24,10 +25,11 @@ export function Pilotage() {
       appelerApi('/pilotage/compteurs'),
       appelerApi('/pilotage/delais'),
       appelerApi('/pilotage/qualite'),
+      appelerApi('/pilotage/volumetrie'),
     ])
-      .then(([compteurs, delais, qualite]) => {
+      .then(([compteurs, delais, qualite, volumetrie]) => {
         if (numero !== derniereRequete.current) return;
-        setDonnees({ compteurs, delais, qualite });
+        setDonnees({ compteurs, delais, qualite, volumetrie });
         setErreur(false);
       })
       .catch(() => {
@@ -138,7 +140,10 @@ export function Pilotage() {
           </>
         )}
         {donnees && !erreur && compteurs.total > 0 && (
-          <IndicateursQualite qualite={donnees.qualite} />
+          <>
+            <VolumetrieCharge volumetrie={donnees.volumetrie} />
+            <IndicateursQualite qualite={donnees.qualite} />
+          </>
         )}
         {donnees && !erreur && <DelaisParDomaine {...donnees.delais} />}
       </section>

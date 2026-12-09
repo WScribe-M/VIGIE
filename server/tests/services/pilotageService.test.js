@@ -228,3 +228,153 @@ describe('indicateurs de qualité du pilotage (VIGIE-34)', () => {
     assert.equal(qualite.retard.taux, 100);
   });
 });
+
+describe('volumétrie et charge du pilotage (VIGIE-33)', () => {
+  it('semainesRecentes : 8 semaines ISO, de la plus ancienne à la semaine en cours', async () => {
+    const { semainesRecentes } = await import('../../src/services/pilotageService.js');
+    // Mercredi 9 décembre 2026 : semaine ISO 50, qui commence le lundi 7
+    const semaines = semainesRecentes(new Date('2026-12-09T10:00:00Z'));
+    assert.equal(semaines.length, 8);
+    assert.deepEqual(semaines.at(-1), { cle: '2026-W50', numero: 50, debut: '2026-12-07' });
+    assert.deepEqual(semaines[0], { cle: '2026-W43', numero: 43, debut: '2026-10-19' });
+  });
+
+  it('semainesRecentes : lundi à 00 h 30 à Paris est déjà dans la nouvelle semaine', async () => {
+    const { semainesRecentes } = await import('../../src/services/pilotageService.js');
+    // Dimanche 6 décembre 2026, 23 h 30 UTC = lundi 7 décembre, 00 h 30 à Paris
+    assert.equal(semainesRecentes(new Date('2026-12-06T23:30:00Z')).at(-1).cle, '2026-W50');
+    // Une minute plus tôt, c'est encore dimanche à Paris : semaine 49
+    assert.equal(semainesRecentes(new Date('2026-12-06T22:59:00Z')).at(-1).cle, '2026-W49');
+  });
+
+  it('semainesRecentes : franchit le changement d’année ISO', async () => {
+    const { semainesRecentes } = await import('../../src/services/pilotageService.js');
+    // Le 1er janvier 2027 est un vendredi : semaine 53 de 2026
+    const semaines = semainesRecentes(new Date('2027-01-01T12:00:00Z'), 3);
+    assert.deepEqual(
+      semaines.map((s) => s.cle),
+      ['2026-W51', '2026-W52', '2026-W53'],
+    );
+  });
+
+  it('pipelines : visibilité en tête, top des services limité à 5 et trié', async () => {
+    const { pipelineServices, pipelineCharge, pipelinePriorites } =
+      await import('../../src/services/pilotageService.js');
+    const visibles = { $or: [{ demandeur: 'x' }] };
+    assert.deepEqual(etape(pipelinePriorites(visibles), '$match'), visibles);
+    assert.equal(etape(pipelineServices(), '$limit'), 5);
+    assert.deepEqual(etape(pipelineServices(), '$sort'), { nbTickets: -1, _id: 1 });
+    assert.deepEqual(etape(pipelineCharge(visibles), '$match'), {
+      $or: [{ demandeur: 'x' }],
+      statut: { $in: ['EN_COURS', 'EN_ATTENTE_DEMANDEUR'] },
+      technicien: { $ne: null },
+    });
+  });
+
+  it('résolus : tickets TERMINE seulement, par date de clôture', async () => {
+    const { pipelineResolus, pipelineCrees, semainesRecentes } =
+      await import('../../src/services/pilotageService.js');
+    const semaines = semainesRecentes(new Date('2026-12-09T10:00:00Z'));
+    const resolus = etape(pipelineResolus(semaines), '$match');
+    assert.equal(resolus.statut, 'TERMINE');
+    assert.ok(resolus.dateCloture.$gte instanceof Date);
+    // Un jour de marge avant le lundi 19 octobre (minuit à Paris est la veille en UTC)
+    assert.equal(resolus.dateCloture.$gte.toISOString(), '2026-10-18T00:00:00.000Z');
+    assert.ok(etape(pipelineCrees(semaines), '$match').createdAt.$gte instanceof Date);
+  });
+
+  it('mise en forme : toutes les priorités et domaines, du plus urgent au moins urgent', async () => {
+    const { mettreEnFormeVolumetrie } = await import('../../src/services/pilotageService.js');
+    const volumetrie = mettreEnFormeVolumetrie({ priorites: [{ _id: 'HAUTE', nbTickets: 3 }] });
+    assert.deepEqual(
+      volumetrie.priorites.map((p) => p.priorite),
+      ['CRITIQUE', 'HAUTE', 'MOYENNE', 'BASSE'],
+    );
+    assert.equal(volumetrie.priorites[1].nbTickets, 3);
+    assert.equal(volumetrie.total, 3);
+    assert.deepEqual(
+      volumetrie.domaines.map((d) => d.domaine),
+      DOMAINES,
+    );
+  });
+
+  it('mise en forme : semaines vides à zéro, créés et résolus mis en face', async () => {
+    const { mettreEnFormeVolumetrie } = await import('../../src/services/pilotageService.js');
+    const volumetrie = mettreEnFormeVolumetrie({
+      semaines: [
+        { cle: '2026-W49', numero: 49, debut: '2026-11-30' },
+        { cle: '2026-W50', numero: 50, debut: '2026-12-07' },
+      ],
+      crees: [{ _id: '2026-W50', nbTickets: 12 }],
+      resolus: [{ _id: '2026-W49', nbTickets: 5 }],
+    });
+    assert.deepEqual(
+      volumetrie.semaines.map(({ cle, crees, resolus }) => [cle, crees, resolus]),
+      [
+        ['2026-W49', 0, 5],
+        ['2026-W50', 12, 0],
+      ],
+    );
+  });
+
+  it('mise en forme : charge triée, gestionnaire sans ticket présent à zéro', async () => {
+    const { mettreEnFormeVolumetrie } = await import('../../src/services/pilotageService.js');
+    const volumetrie = mettreEnFormeVolumetrie({
+      charge: [
+        { _id: 'a', nbTickets: 7 },
+        { _id: 'b', nbTickets: 2 },
+      ],
+      personnes: [
+        { _id: 'c', prenom: 'Nora', nom: 'Laurent' },
+        { _id: 'b', prenom: 'Karim', nom: 'Morel' },
+        { _id: 'a', prenom: 'Hugo', nom: 'Bernard' },
+      ],
+    });
+    assert.deepEqual(
+      volumetrie.charge.map(({ id, nbTickets }) => [id, nbTickets]),
+      [
+        ['a', 7],
+        ['b', 2],
+        ['c', 0],
+      ],
+    );
+  });
+
+  it('mise en forme : nom du service lu à part, repli si inconnu', async () => {
+    const { mettreEnFormeVolumetrie } = await import('../../src/services/pilotageService.js');
+    const volumetrie = mettreEnFormeVolumetrie({
+      services: [
+        { _id: 's1', nbTickets: 9 },
+        { _id: 's2', nbTickets: 4 },
+      ],
+      nomsServices: new Map([['s1', 'VPN']]),
+    });
+    assert.deepEqual(
+      volumetrie.services.map(({ nom, nbTickets }) => [nom, nbTickets]),
+      [
+        ['VPN', 9],
+        ['Service inconnu', 4],
+      ],
+    );
+  });
+
+  it('indicateursVolumetrie : assemble les agrégations et les noms des modèles injectés', async () => {
+    const { indicateursVolumetrie } = await import('../../src/services/pilotageService.js');
+    const lecture = (resultat) => ({ select: () => ({ lean: async () => resultat }) });
+    const modeles = {
+      Ticket: { aggregate: async () => [{ _id: 'u1', nbTickets: 2 }] },
+      Service: { find: () => lecture([{ _id: 'u1', nom: 'VPN' }]) },
+      User: { find: () => lecture([{ _id: 'u1', prenom: 'Hugo', nom: 'Bernard' }]) },
+    };
+    const volumetrie = await indicateursVolumetrie(
+      { id: 'x', role: 'LECTEUR' },
+      new Date('2026-12-09T10:00:00Z'),
+      modeles,
+    );
+    assert.equal(volumetrie.semaines.length, 8);
+    assert.deepEqual(volumetrie.services, [{ id: 'u1', nom: 'VPN', nbTickets: 2 }]);
+    assert.deepEqual(volumetrie.charge, [
+      { id: 'u1', prenom: 'Hugo', nom: 'Bernard', nbTickets: 2 },
+    ]);
+  });
+});

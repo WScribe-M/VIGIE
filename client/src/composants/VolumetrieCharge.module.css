@@ -1,0 +1,201 @@
+/* Volumétrie et charge du Pilotage (VIGIE-33) : évolution hebdomadaire, charge, priorités, domaines,
+   services (fiche 09) */
+.carte {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-5);
+  border-radius: var(--radius-lg);
+  background: var(--color-neutral-0);
+  box-shadow: var(--shadow-xs);
+}
+
+.carte h2,
+.sousTitre {
+  margin: 0;
+}
+
+.grille {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-6);
+}
+
+.legende {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--color-neutral-600);
+}
+
+.legende li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.pastille {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+}
+
+/* Évolution : 8 semaines, deux colonnes de 18 px par semaine, ligne de base pleine */
+.semaines {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: var(--space-2);
+  height: 220px;
+}
+
+.semaine {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.barres {
+  display: flex;
+  flex: 1;
+  justify-content: center;
+  align-items: stretch;
+  gap: 2px;
+  border-bottom: 1px solid var(--color-neutral-300);
+}
+
+.emplacement {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  width: 18px;
+}
+
+.valeur {
+  height: 20px;
+  font-size: 12px;
+  line-height: 20px;
+  color: var(--color-neutral-600);
+}
+
+.colonne {
+  display: block;
+  width: 18px;
+  border-radius: var(--radius-xs) var(--radius-xs) 0 0;
+  transition: height var(--duration-base) var(--ease-out);
+}
+
+.etiquette {
+  padding-top: var(--space-2);
+  text-align: center;
+  font-size: 12px;
+  color: var(--color-neutral-600);
+}
+
+/* Listes à barres horizontales */
+.liste,
+.classement {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ligneCharge {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.personne {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: 13px;
+}
+
+.nom {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.piste {
+  display: block;
+  height: 10px;
+  overflow: hidden;
+  border-radius: var(--radius-xs);
+  background: var(--color-neutral-100);
+}
+
+.remplissage {
+  display: block;
+  height: 100%;
+  border-radius: var(--radius-xs);
+  transition: width var(--duration-base) var(--ease-out);
+}
+
+.ligneRepartition {
+  display: grid;
+  grid-template-columns: 100px minmax(0, 1fr) 40px;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+}
+
+.ligneRepartition strong {
+  text-align: right;
+}
+
+.libelleDomaine {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sousTitre {
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--color-neutral-200);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.ligneService {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 36px;
+  border-bottom: 1px solid var(--color-neutral-200);
+  font-size: 14px;
+}
+
+.ligneService:last-child {
+  border-bottom: 0;
+}
+
+.rang {
+  width: 16px;
+  font-size: 13px;
+  color: var(--color-neutral-600);
+}
+
+.note {
+  margin: 0;
+  font-size: 12px;
+  color: var(--color-neutral-600);
+}
+
+@media (max-width: 900px) {
+  .grille {
+    grid-template-columns: 1fr;
+  }
+}
