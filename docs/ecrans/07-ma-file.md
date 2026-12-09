@@ -47,7 +47,14 @@ Contenu, colonne, écart 24 :
      « Ouvrir » / « Relancer » = Secondaire sm.
    - Ligne arrivée en direct : étiquette « Nouveau · à l’instant » (11/700 `--color-brand-700` sur
      `--color-brand-200`, rayon 4, marges 1 × 6) + surbrillance `vigie-surbrillance`.
-5. **Toast temps réel** en haut à droite (top 80, right 32) : voir [composants.md](composants.md), Toast.
+5. **Alerte « Panne probable »** (VIGIE-42, AlertesPanne) entre le titre et les cartes KPI : bandeau
+   `--color-feedback-warning-bg` / `-fg`, marges 12 × 14, rayon 10, `activity` 18 ; « **Panne probable :**
+   Messagerie, 7 tickets en 30 min » (texte de la story) + lien « Voir l’état des services » (`arrow-right` 16)
+   _(proposé)_. Une alerte par service ayant reçu au moins 5 tickets ouverts en 30 min (`.env`), sauf « Autre »,
+   tant que le service n'est pas déclaré perturbé. Relue par l'API à chaque création ou modification de ticket ;
+   `panne:detectee` (room `support`, une fois par fenêtre) ajoute l'étiquette « Nouveau · à l’instant ».
+   Pas de toast : les toasts sont réservés aux notifications.
+6. **Toast temps réel** en haut à droite (top 80, right 32) : voir [composants.md](composants.md), Toast.
 
 Maquette (VIGIE-50) :
 

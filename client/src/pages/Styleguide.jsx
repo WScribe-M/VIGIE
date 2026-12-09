@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { useState } from 'react';
 import { Avatar } from '../composants/Avatar.jsx';
+import { BandeauPerturbation } from '../composants/BandeauPerturbation.jsx';
 import { Button, IconButton } from '../composants/Button.jsx';
 import { Select, TextArea, TextField } from '../composants/Champs.jsx';
 import { ChampDemandeur } from '../composants/ChampDemandeur.jsx';
@@ -28,6 +29,8 @@ import { DuplicatePanel } from '../composants/DuplicatePanel.jsx';
 import { EchangesTicket } from '../composants/EchangesTicket.jsx';
 import { FileDrop } from '../composants/FileDrop.jsx';
 import { EmptyState, ErrorState, Skeleton } from '../composants/Etats.jsx';
+import { EtatServiceBadge } from '../composants/EtatServiceBadge.jsx';
+import { FenetreEtatService } from '../composants/FenetreEtatService.jsx';
 import { HistoriqueTicket } from '../composants/HistoriqueTicket.jsx';
 import { Interrupteur } from '../composants/Interrupteur.jsx';
 import { MenuStatut } from '../composants/MenuStatut.jsx';
@@ -732,6 +735,49 @@ function DoublonsDemo() {
   );
 }
 
+// Bandeau d'un service perturbé (VIGIE-42) : message public du support, sans aucun ticket visible
+const PERTURBATION_DEMO = {
+  nom: 'VPN',
+  message: 'Connexion impossible depuis le site de Lyon. Le support est mobilisé.',
+  depuis: new Date(Date.now() - 40 * 60000).toISOString(),
+  ticketSuivi: { _id: 'demo-1027', dejaConcerne: false },
+};
+
+function PerturbationDemo() {
+  const [rejoint, setRejoint] = useState(null);
+  const [fenetre, setFenetre] = useState(null);
+  return (
+    <div className={styles.colonneDemo}>
+      <div className={styles.rangeeBadges}>
+        <EtatServiceBadge etat="OPERATIONNEL" />
+        <EtatServiceBadge etat="PERTURBE" />
+        <EtatServiceBadge etat="OPERATIONNEL" discret />
+      </div>
+      <BandeauPerturbation
+        service={PERTURBATION_DEMO}
+        rejoint={rejoint}
+        onRejoindre={() => setRejoint({ _id: 'demo-1027', reference: 'VIG-1027', concernes: 8 })}
+      />
+      <BandeauPerturbation service={{ ...PERTURBATION_DEMO, ticketSuivi: null }} />
+      <div className={styles.rangee}>
+        <Button variante="secondaire" taille="sm" onClick={() => setFenetre('OPERATIONNEL')}>
+          Signaler une perturbation
+        </Button>
+        <Button variante="secondaire" taille="sm" onClick={() => setFenetre('PERTURBE')}>
+          Déclarer rétabli
+        </Button>
+      </div>
+      {fenetre && (
+        <FenetreEtatService
+          service={{ nom: 'VPN', etat: fenetre }}
+          onFermer={() => setFenetre(null)}
+          onValider={async () => setFenetre(null)}
+        />
+      )}
+    </div>
+  );
+}
+
 function LigneDemo({ ligne }) {
   return (
     <div className={`${styles.ligne} ${ligne.sla.niveau === 'EN_RETARD' ? styles.enRetard : ''}`}>
@@ -1073,6 +1119,13 @@ export function Styleguide() {
         note="Dès 3 caractères, 300 ms après la dernière frappe · 1 à 3 tickets"
       >
         <DoublonsDemo />
+      </Bloc>
+
+      <Bloc
+        titre="État des services (VIGIE-42)"
+        note="EtatServiceBadge · BandeauPerturbation (service perturbé) · FenetreEtatService"
+      >
+        <PerturbationDemo />
       </Bloc>
 
       <Bloc titre="Avatars" note="24 · 32 · 36 · 40 px · une paire de couleurs par personne">

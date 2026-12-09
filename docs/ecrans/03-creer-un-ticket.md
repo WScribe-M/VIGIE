@@ -49,6 +49,13 @@ Contenu, colonne, écart 24 :
   votre déclaration. » 13 `--color-neutral-700`. Apparaît dès **3 caractères**, **300 ms** après la
   dernière frappe, **1 à 3 tickets**.
 - Encart sous le panneau : blanc, rayon 14, marges 14 × 16, écart 10, icône `info` 18 Taupe, 13/18.
+- **Bandeau « Perturbation en cours »** (VIGIE-42, BandeauPerturbation, Client seulement) : sous « Service
+  concerné », dès que le client choisit un service **déclaré perturbé par le support** (jamais sur une simple
+  rafale de tickets). Même allure que le panneau de doublons. Il montre le service, l'heure et le **message
+  public** du support : aucun titre, aucune description, aucun nom de demandeur, aucun nombre de personnes avant
+  d'avoir rejoint. « Je suis aussi concerné » réutilise la route de VIGIE-15 (`POST /tickets/:id/suiveurs`) sur le
+  plus ancien ticket ouvert du service depuis le début de la perturbation ; sans ticket, pas de bouton. Non
+  bloquant : le client peut continuer. Mis à jour en direct (`service:etat`), région `aria-live="polite"`.
 
 ### Étape 2 — Évaluer la situation
 
@@ -72,6 +79,11 @@ Contenu, colonne, écart 24 :
 - Champs : « Titre * » · « Description * » (placeholder « Que se passe-t-il ? Depuis quand ? Qu’avez-vous déjà essayé ? ») · « Service concerné * » · « Pièces jointes (facultatif) »
 - Panneau : « Ce problème est peut-être déjà signalé » · « 2 tickets ouverts ressemblent à « vpn ne marche plus ». Rejoignez-en un : chaque avancée vous sera signalée. » · « Je suis aussi concerné » · « Ce n’est pas le même problème ? Continuez votre déclaration. »
 - Encart : « N’indiquez jamais de mot de passe dans un ticket. Le support ne vous le demandera pas. »
+- Bandeau de perturbation _(proposé, VIGIE-42)_ : « Perturbation en cours sur VPN » · badge « Perturbé » +
+  « depuis 09:40 » · message public du support · « Rejoignez le signalement en cours : chaque avancée vous sera
+  signalée. » · « Je suis aussi concerné » → « Vous suivez maintenant VIG-0027 · 8 personnes concernées. Voir le
+  ticket » (ou « Vous êtes concerné » s'il le suivait déjà) · « Ce n’est pas le même problème ? Continuez votre
+  déclaration. »
 - Questions : « Qui est touché ? » (Moi seul / Mon équipe / Toute l’entreprise) · « Pouvez-vous continuer à travailler ? » (Je peux continuer / Mode dégradé / Je suis bloqué) ; descriptions dans `libelles.js` et [composants.md](composants.md).
 - Délai : « Délai de traitement estimé » · valeur = **échéance SLA** : « Résolution prévue avant le 20/11 à 11 h » (la phrase « Calculé à partir de vos réponses… » de la maquette est retirée, décision du 20/11)
 - Récapitulatif : « Récapitulatif » · « Modifier » · « Titre » · « Service » · « Description » · note « La priorité n’est pas à choisir : elle est calculée à partir de l’impact et de l’urgence. »

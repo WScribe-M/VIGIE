@@ -1,0 +1,102 @@
+/* Bandeau « Perturbation en cours » (VIGIE-42, docs/ecrans/03-creer-un-ticket.md).
+   Même allure que le panneau de doublons : bordure brand-200, fond brand-50, rayon 14, marges 20 */
+
+.bandeau {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-5);
+  border: 1px solid var(--color-brand-200);
+  border-radius: var(--radius-lg);
+  background: var(--color-brand-50);
+}
+
+.entete {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.icone {
+  flex-shrink: 0;
+  margin-top: 2px;
+  color: var(--color-brand-600);
+}
+
+.textes {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.titre {
+  margin: 0;
+  font-size: 16px;
+  line-height: 24px;
+  font-weight: 600;
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  font-size: 12px;
+  color: var(--color-neutral-600);
+}
+
+/* Message public : texte du support, en blanc pour le distinguer de nos propres phrases */
+.message {
+  width: 100%;
+  margin: 0;
+  padding: 10px var(--space-3);
+  border: 1px solid var(--color-neutral-200);
+  border-radius: var(--radius-md);
+  background: var(--color-neutral-0);
+  font-size: 14px;
+  line-height: 20px;
+  overflow-wrap: anywhere;
+}
+
+.texte {
+  margin: 0;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--color-neutral-700);
+}
+
+/* Après « Je suis aussi concerné » : même pastille que le panneau de doublons */
+.concerne {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 6px var(--space-3);
+  border-radius: var(--radius-control);
+  background: var(--color-brand-100);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--color-brand-700);
+}
+
+.concerne a {
+  color: inherit;
+}
+
+.erreur {
+  margin: 0;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--color-feedback-danger-fg);
+}
+
+/* Mobile (fiche 14) : bouton pleine largeur, cible de 44 px */
+@media (max-width: 768px) {
+  .bouton {
+    width: 100%;
+    min-height: 44px;
+    justify-content: center;
+  }
+}

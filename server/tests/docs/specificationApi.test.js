@@ -3,6 +3,7 @@ import { describe, it } from 'node:test';
 import {
   CHAMPS_HISTORIQUE,
   DOMAINES,
+  ETATS_SERVICE,
   IMPACTS,
   PRIORITES,
   ROLES,
@@ -65,6 +66,10 @@ describe('documentation OpenAPI', () => {
 
   it('les champs de l’historique sont ceux de constantes.js', () => {
     assert.deepEqual(specificationApi.components.schemas.ChampHistorique.enum, CHAMPS_HISTORIQUE);
+  });
+
+  it('les états de service sont ceux de constantes.js (VIGIE-42)', () => {
+    assert.deepEqual(specificationApi.components.schemas.EtatService.enum, ETATS_SERVICE);
   });
 
   it('les types de notification sont ceux de constantes.js', () => {

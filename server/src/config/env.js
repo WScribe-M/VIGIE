@@ -63,6 +63,11 @@ function entierPositif(nom, defaut) {
 const uploadTailleMaxMo = entierPositif('UPLOAD_MAX_SIZE_MB', 5);
 const uploadNombreMax = entierPositif('UPLOAD_MAX_FILES', 5);
 
+// Panne collective (VIGIE-42, cadrage 9.8) : au moins PANNE_SEUIL_TICKETS tickets ouverts sur un même
+// service en PANNE_FENETRE_MINUTES minutes. Valeurs de départ (19/11), à ajuster avec les données.
+const panneSeuil = entierPositif('PANNE_SEUIL_TICKETS', 5);
+const panneFenetre = entierPositif('PANNE_FENETRE_MINUTES', 30);
+
 // Relances (VIGIE-21) : jours calendaires sans réponse avant de relancer le demandeur (3 par défaut)
 const relanceDelai = Number(process.env.REMINDER_DELAY_DAYS ?? 3);
 if (!Number.isInteger(relanceDelai) || relanceDelai < 1) {
@@ -97,6 +102,7 @@ export const config = {
     intervalleAlerteSecondes: slaIntervalle,
   },
   relance: { delaiJours: relanceDelai },
+  panne: { seuilTickets: panneSeuil, fenetreMinutes: panneFenetre },
   email: {
     smtp: smtpHote
       ? {

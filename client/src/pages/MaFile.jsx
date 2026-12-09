@@ -12,6 +12,7 @@ import {
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { appelerApi } from '../api.js';
+import { AlertesPanne } from '../composants/AlertesPanne.jsx';
 import { Button } from '../composants/Button.jsx';
 import { EmptyState, ErrorState, Skeleton } from '../composants/Etats.jsx';
 import { PageHeader } from '../composants/PageHeader.jsx';
@@ -426,6 +427,9 @@ export function MaFile() {
         {/* Décision du 20/11 : une seule densité (« Confort », lignes de 52 px), pas de sélecteur */}
         {/* Ni sous-titre ni description de section (décision du 20/11) */}
         <h1 className={`text-display-lg ${styles.titrePage}`}>À traiter</h1>
+
+        {/* Rafale de tickets sur un même service, pas encore confirmée (VIGIE-42) */}
+        <AlertesPanne />
 
         {/* Temps réel coupé : la liste reste affichée avec son heure (fiche 07, état erreur) */}
         {coupe && file && (

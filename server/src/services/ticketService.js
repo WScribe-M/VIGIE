@@ -54,6 +54,8 @@ import {
 } from './visibiliteService.js';
 // Position dans la file (VIGIE-41) : même ordre qu'« À traiter », prévenue de chaque changement
 import { signalerFileModifiee, TRI_FILE } from './suiviService.js';
+// Panne collective (VIGIE-42) : détection relancée à chaque création
+import { alerterSiRafale } from './panneService.js';
 // Relances (VIGIE-21), importé à part : la ligne du slaService est aussi modifiée par VIGIE-24
 import { dateRelance } from './relanceService.js';
 
@@ -263,6 +265,13 @@ export async function creerTicket(donnees, utilisateur, piecesJointes = []) {
   emettre(roomsConcernes(ticket), 'ticket:cree', { _id: String(ticket._id) });
   // Un ticket de plus dans la file : les tickets moins prioritaires reculent (VIGIE-41)
   await signalerFileModifiee();
+  // Rafale de tickets sur ce service : le support est alerté (VIGIE-42). Une panne de la détection
+  // ne doit pas faire échouer une création déjà enregistrée.
+  try {
+    await alerterSiRafale(ticket.service);
+  } catch (err) {
+    console.error('Détection de panne impossible :', err);
+  }
   // Relecture sans jalon : créer un ticket n'est pas l'avoir « vu » (cadrage 9.8), y compris pour
   // un GESTIONNAIRE qui le crée pour un tiers
   return lireTicket(ticket._id, utilisateur, { marquerVu: false });

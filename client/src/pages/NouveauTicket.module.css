@@ -344,3 +344,9 @@
   line-height: 20px;
   color: var(--color-neutral-900);
 }
+
+/* Région du bandeau de perturbation (VIGIE-42) : toujours présente pour être annoncée par le lecteur
+   d'écran, mais sans boîte, pour ne pas ajouter d'écart au formulaire quand elle est vide */
+.regionPerturbation {
+  display: contents;
+}

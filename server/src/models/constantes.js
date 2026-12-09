@@ -69,3 +69,7 @@ export const TYPES_NOTIFICATION = [
 ];
 
 export const NOM_SERVICE_AUTRE = 'Autre / je ne sais pas';
+
+// État d'un service (VIGIE-42, cadrage 9.8) : PERTURBE seulement quand un GESTIONNAIRE ou un ADMIN
+// a confirmé la panne avec un message public. La détection automatique n'alerte que le support.
+export const ETATS_SERVICE = ['OPERATIONNEL', 'PERTURBE'];

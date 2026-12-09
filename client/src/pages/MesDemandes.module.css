@@ -46,6 +46,14 @@
   gap: var(--space-6);
 }
 
+/* Deux colonnes (fiche 02) : demandes 8 fr, état des services 4 fr, alignées en haut (VIGIE-42) */
+.colonnes {
+  display: grid;
+  grid-template-columns: minmax(0, 8fr) minmax(0, 4fr);
+  gap: var(--space-6);
+  align-items: start;
+}
+
 /* Trois cartes de synthèse */
 .cartes {
   display: grid;
@@ -193,6 +201,12 @@
 
 .meta {
   font-size: 13px;
+}
+
+@media (max-width: 1024px) {
+  .colonnes {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 @media (max-width: 768px) {
