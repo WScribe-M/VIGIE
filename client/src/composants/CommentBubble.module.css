@@ -60,6 +60,23 @@
   color: var(--color-brand-900);
 }
 
+/* Note interne (VIGIE-47) : fond Lin, bordure en tirets, même forme que la bulle de son côté */
+.interne .bulle {
+  border: 1px dashed var(--color-neutral-400);
+  background: var(--color-neutral-50);
+  color: var(--color-neutral-900);
+}
+
+/* Étiquette « Note interne » de l'en-tête : eye-off 13, 600, --color-neutral-700 */
+.etiquette {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  vertical-align: bottom;
+  font-weight: 600;
+  color: var(--color-neutral-700);
+}
+
 /* Message arrivé en direct : le fond Pétrole clair s'efface en 1,5 s */
 .surbrillance {
   animation: vigie-surbrillance var(--duration-highlight) var(--ease-out);

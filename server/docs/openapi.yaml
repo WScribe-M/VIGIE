@@ -950,7 +950,8 @@ paths:
       summary: Lire un ticket
       description: >-
         Mêmes règles de visibilité que la liste. Un ticket que l'utilisateur ne peut pas voir répond
-        `404`, comme un ticket inexistant, pour ne pas révéler quels tickets existent.
+        `404`, comme un ticket inexistant, pour ne pas révéler quels tickets existent. Les notes
+        internes (VIGIE-47) sont retirées des commentaires pour un `CLIENT`.
       parameters:
         - $ref: '#/components/parameters/IdTicket'
       responses:
@@ -1457,8 +1458,15 @@ paths:
       summary: Ajouter un commentaire (CLIENT, GESTIONNAIRE, ADMIN)
       description: >-
         Tous ceux qui voient le ticket peuvent commenter : le demandeur, les suiveurs, les personnes
-        en copie et le support. Le `LECTEUR` est en lecture seule. Les commentaires sont visibles de
-        tous ceux qui voient le ticket. Auteur lu dans le jeton. Émet `ticket:modifie`.
+        en copie et le support. Le `LECTEUR` est en lecture seule. Un commentaire public est visible
+        de tous ceux qui voient le ticket et émet `ticket:modifie` dans `ticket:<id>`, `support`,
+        `pilotage` et les rooms `user:<id>` des personnes concernées. Auteur lu dans le jeton.
+
+
+        **Note interne** (VIGIE-47, `interne: true`) : réservée à `GESTIONNAIRE` et `ADMIN`. Visible
+        de `GESTIONNAIRE`, `ADMIN` et `LECTEUR`, jamais d'un `CLIENT` (demandeur, suiveur ou en copie
+        compris) : le serveur la retire des réponses selon le rôle lu dans le jeton. `ticket:modifie`
+        n'est émis que dans `ticket:<id>:interne`, et `updatedAt` du ticket n'est pas modifié.
       parameters:
         - $ref: '#/components/parameters/IdTicket'
       requestBody:
@@ -1474,25 +1482,50 @@ paths:
                   minLength: 1
                   maxLength: 2000
                   example: Le VPN fonctionne de nouveau depuis 10 h.
+                interne:
+                  type: boolean
+                  default: false
+                  description: >-
+                    Note interne, invisible des demandeurs (`GESTIONNAIRE`, `ADMIN` seulement).
       responses:
         '200':
-          description: Commentaire ajouté ; fiche du ticket avec ses commentaires.
+          description: >-
+            Commentaire ajouté ; fiche du ticket avec ses commentaires (sans les notes internes pour
+            un `CLIENT`).
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Ticket'
         '400':
-          description: Commentaire vide ou de plus de 2000 caractères.
+          description: >-
+            Commentaire vide ou de plus de 2000 caractères, ou `interne` qui n'est pas un booléen.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Erreur'
-              example:
-                message: Le commentaire ne peut pas être vide
+              examples:
+                vide:
+                  value:
+                    message: Le commentaire ne peut pas être vide
+                interne:
+                  value:
+                    message: 'Note interne : vrai ou faux attendu'
         '401':
           $ref: '#/components/responses/NonAuthentifie'
         '403':
-          $ref: '#/components/responses/Interdit'
+          description: >-
+            `LECTEUR` (lecture seule), ou `CLIENT` qui envoie `interne: true`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erreur'
+              examples:
+                lecteur:
+                  value:
+                    message: Accès en lecture seule
+                noteInterne:
+                  value:
+                    message: Seul le support peut écrire une note interne
         '404':
           description: Ticket inexistant ou invisible pour cet utilisateur (même réponse).
           content:
@@ -2218,6 +2251,11 @@ components:
                   description: Affiché dans l'en-tête de la bulle (VIGIE-52).
         texte:
           type: string
+        interne:
+          type: boolean
+          description: >-
+            Note interne (VIGIE-47), jamais renvoyée à un `CLIENT`. Un commentaire enregistré avant
+            VIGIE-47 peut ne pas avoir ce champ : il est public.
         date:
           type: string
           format: date-time
@@ -2342,7 +2380,8 @@ components:
               type: array
               description: >-
                 Commentaires (VIGIE-29), par ordre d'ajout, visibles de tous ceux qui voient le
-                ticket.
+                ticket. Les notes internes (VIGIE-47) n'y figurent que pour `GESTIONNAIRE`, `ADMIN`
+                et `LECTEUR` : elles sont retirées pour un `CLIENT` selon le rôle lu dans le jeton.
               items:
                 $ref: '#/components/schemas/Commentaire'
             transitionsPossibles:

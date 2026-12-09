@@ -147,7 +147,8 @@ frise (la prise en charge, tracée en deux entrées statut + technicien, n’en 
 
 Voir [06](06-fiche-ticket-gestionnaire.md). Reçue : fond blanc, bordure Sable, rayon `4px 14px 14px 14px`.
 Envoyée : fond `--color-brand-100`, texte `--color-brand-900`, rayon `14px 4px 14px 14px`, à droite.
-Note interne : fond Lin, bordure `1px dashed --color-neutral-400`, étiquette `eye-off` « Note interne ».
+Note interne (prop `interne`, VIGIE-47) : fond Lin, bordure `1px dashed --color-neutral-400`, étiquette `eye-off` « Note interne »
+en fin d'en-tête ; la case « Note interne (invisible des demandeurs) » sous le champ de `EchangesTicket`, support seulement.
 Marges 10 × 14, 14/20, largeur max. 78–80 %. Codée dans `CommentBubble.jsx` ; la carte à onglets des fiches 05 / 06 (fil, champ de réponse, historique) dans `EchangesTicket.jsx` (VIGIE-52). « en train d’écrire… » : 3 points de 6 px Taupe, opacité
 0,25 → 1 en 1,2 s, décalés de 0,2 s.
 

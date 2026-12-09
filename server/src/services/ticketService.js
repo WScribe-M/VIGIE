@@ -46,7 +46,11 @@ import {
   verifierChangement,
   verifierReouverture,
 } from './statutService.js';
-import { filtreTicketsVisibles, peutVoirTicket } from './visibiliteService.js';
+import {
+  commentairesVisibles,
+  filtreTicketsVisibles,
+  peutVoirTicket,
+} from './visibiliteService.js';
 // Relances (VIGIE-21), importé à part : la ligne du slaService est aussi modifiée par VIGIE-24
 import { dateRelance } from './relanceService.js';
 
@@ -292,7 +296,7 @@ export async function lireTicket(id, utilisateur, { marquerVu = true } = {}) {
     throw new ErreurHttp(404, 'Ticket introuvable');
   }
   const ticket = await Ticket.findById(id)
-    // Commentaires publics (VIGIE-29) : les notes internes (VIGIE-47) devront être retirées pour un CLIENT
+    // Commentaires (VIGIE-29) et notes internes (VIGIE-47), filtrées juste après selon le rôle
     .select(`${CHAMPS_FICHE} suiveurs enCopie historique commentaires piecesJointes`)
     .populate('service', 'nom')
     // Le rôle s'affiche dans l'en-tête des bulles (« Mamadou Koné · Gestionnaire », VIGIE-52)
@@ -306,6 +310,9 @@ export async function lireTicket(id, utilisateur, { marquerVu = true } = {}) {
   if (!ticket || !peutVoirTicket(utilisateur, ticket)) {
     throw new ErreurHttp(404, 'Ticket introuvable');
   }
+  // Notes internes (VIGIE-47) retirées dès la lecture pour un CLIENT, selon le rôle du jeton : toute
+  // réponse qui renvoie la fiche (GET, et chaque action qui se termine par lireTicket) en profite
+  ticket.commentaires = commentairesVisibles(ticket.commentaires, utilisateur);
   if (marquerVu) await marquerVuParSupport(ticket, utilisateur);
 
   // Motif du dernier abandon, affiché à la place de la frise (fiche 05)
