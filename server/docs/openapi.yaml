@@ -972,7 +972,7 @@ paths:
       summary: Position dans la file et estimation de prise en charge
       description: >-
         Suivi de la prise en charge (VIGIE-41, cadrage 9.8), pour toute personne qui voit le ticket
-        (`peutVoirTicket`). Sur un ticket `NOUVEAU` : sa **position** dans la file des tickets
+        (`peutVoirTicket` ; sinon `404`, comme un ticket inexistant). Sur un ticket `NOUVEAU` : sa **position** dans la file des tickets
         `NOUVEAU`, dans l'ordre de « À traiter » (`rangPriorite` décroissant, `echeanceSla`
         croissante, puis le plus ancien), sous forme d'un simple nombre ; et une **estimation** du
         délai de prise en charge : 25e et 75e percentiles (`$percentile`) du délai de prise en
@@ -1022,16 +1022,16 @@ paths:
                     example: 540
         '401':
           $ref: '#/components/responses/NonAuthentifie'
-        '403':
-          description: L'utilisateur ne peut pas voir ce ticket.
+        '404':
+          description: >-
+            Ticket inexistant, ou que l'utilisateur ne peut pas voir : même réponse, pour ne pas
+            révéler quels tickets existent.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Erreur'
               example:
-                message: Accès interdit
-        '404':
-          $ref: '#/components/responses/Introuvable'
+                message: Ticket introuvable
 
   /tickets/{id}/suiveurs:
     post:

@@ -169,10 +169,11 @@ describe('GET /api/tickets/:id/suivi (VIGIE-41)', () => {
     );
   });
 
-  it('ticket que l’utilisateur ne peut pas voir : 403, sans rien calculer', async () => {
+  it('ticket que l’utilisateur ne peut pas voir : 404 comme un ticket inexistant, sans rien calculer', async () => {
     const modele = modeleSimule();
     await assert.rejects(suiviTicket(TICKET_ID, AUTRE_CLIENT, MAINTENANT, modele), {
-      status: 403,
+      status: 404,
+      message: 'Ticket introuvable',
     });
     assert.equal(modele.countDocuments.mock.callCount(), 0);
     assert.equal(modele.aggregate.mock.callCount(), 0);

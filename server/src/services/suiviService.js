@@ -90,12 +90,10 @@ export async function suiviTicket(id, utilisateur, maintenant = new Date(), mode
     .findById(id)
     .select('statut prioriteFinale rangPriorite echeanceSla demandeur suiveurs enCopie')
     .lean();
-  if (!ticket) {
+  // Un ticket invisible pour cet utilisateur répond comme un ticket inexistant, comme la fiche
+  // (décision du 09/12) : on ne révèle pas quels tickets existent
+  if (!ticket || !peutVoirTicket(utilisateur, ticket)) {
     throw new ErreurHttp(404, 'Ticket introuvable');
-  }
-  // Critère de la story : 403 ici (et non 404 comme la fiche du ticket), vérifié par peutVoirTicket
-  if (!peutVoirTicket(utilisateur, ticket)) {
-    throw new ErreurHttp(403, 'Accès interdit');
   }
   // Pour écrire « 1 j 3 h » : longueur d'une journée ouvrée, en minutes (comme le Pilotage)
   const minutesParJour = config.sla.fin - config.sla.debut;

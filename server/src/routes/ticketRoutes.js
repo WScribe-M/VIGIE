@@ -44,7 +44,7 @@ ticketRoutes.get('/similaires', autoriser('CLIENT'), similaires);
 ticketRoutes.get('/gestionnaires', autoriser('GESTIONNAIRE', 'ADMIN', 'LECTEUR'), gestionnaires);
 ticketRoutes.get('/:id', lire);
 // Position dans la file et estimation de prise en charge (VIGIE-41) : quiconque voit le ticket ;
-// le service répond 404 (inexistant) ou 403 (peutVoirTicket)
+// le service répond 404 pour un ticket inexistant ou invisible (peutVoirTicket)
 ticketRoutes.get('/:id/suivi', suivi);
 // VIGIE-35 : le service vérifie les droits avant tout accès au fichier.
 ticketRoutes.get('/:id/pieces-jointes/:pieceJointeId', telechargerPieceJointe);
