@@ -50,15 +50,15 @@ Libellés affichés dans l'interface : **Client** (`CLIENT`), **Gestionnaire** (
 
 - **Transitions de statut** (validées et codées par VIGIE-7 le 20/11, table `TRANSITIONS` de `server/src/services/statutService.js` ; tout `GESTIONNAIRE` ou `ADMIN` peut les déclencher, une seule équipe support) :
 
-| Depuis                 | Vers                                           | Condition                                                                                       |
-| ---------------------- | ---------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| `NOUVEAU`              | `EN_COURS`                                     | Prise en charge **atomique** par un technicien (`409` si déjà pris)                             |
-| `NOUVEAU`              | `ABANDONNE`                                    | Motif obligatoire, ou doublon d'un autre ticket                                                 |
-| `EN_COURS`             | `EN_ATTENTE_DEMANDEUR`, `TERMINE`, `ABANDONNE` | Par le technicien ; motif obligatoire pour `ABANDONNE`                                          |
-| `EN_ATTENTE_DEMANDEUR` | `EN_COURS`                                     | **Automatique** quand le demandeur répond (le SLA reprend), ou par le technicien                |
-| `EN_ATTENTE_DEMANDEUR` | `TERMINE`, `ABANDONNE`                         | Par le technicien ; motif obligatoire pour `ABANDONNE`                                          |
-| `TERMINE`              | `EN_COURS`                                     | Contestation par le demandeur dans les 15 jours, ou réouverture par le technicien avec un motif |
-| `ABANDONNE`            | —                                              | Définitif                                                                                       |
+| Depuis                 | Vers                                           | Condition                                                                                                                          |
+| ---------------------- | ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `NOUVEAU`              | `EN_COURS`                                     | Prise en charge **atomique** par un technicien (`409` si déjà pris)                                                                |
+| `NOUVEAU`              | `ABANDONNE`                                    | Motif obligatoire, ou doublon d'un autre ticket                                                                                    |
+| `EN_COURS`             | `EN_ATTENTE_DEMANDEUR`, `TERMINE`, `ABANDONNE` | Par le technicien ; motif obligatoire pour `ABANDONNE`                                                                             |
+| `EN_ATTENTE_DEMANDEUR` | `EN_COURS`                                     | Par le technicien, quand la réponse du demandeur lui permet de reprendre (le SLA reprend) ; jamais automatique (décision du 09/12) |
+| `EN_ATTENTE_DEMANDEUR` | `TERMINE`, `ABANDONNE`                         | Par le technicien ; motif obligatoire pour `ABANDONNE`                                                                             |
+| `TERMINE`              | `EN_COURS`                                     | Contestation par le demandeur dans les 15 jours, ou réouverture par le technicien avec un motif                                    |
+| `ABANDONNE`            | —                                              | Définitif                                                                                                                          |
 
 Aucun retour vers `NOUVEAU`. Chaque transition ajoute une entrée dans l'historique.
 
@@ -68,7 +68,7 @@ Aucun retour vers `NOUVEAU`. Chaque transition ajoute une entrée dans l'histori
 - **Doublons** : à la saisie du titre, suggestions de tickets ouverts similaires et bouton « Je suis aussi concerné » (rattache comme suiveur). Le gestionnaire peut marquer un ticket comme doublon d'un autre : il passe `ABANDONNE` avec un lien, et son demandeur devient suiveur du ticket principal.
 - **Réouverture** : après `TERMINE`, le demandeur peut contester pendant **15 jours**. Motif obligatoire, retour `EN_COURS` chez le même technicien, notifié, tracé, SLA recalculé, compteur de réouvertures incrémenté. Passé ce délai, le bouton « Contester » n'est plus proposé et le client crée un nouveau ticket ; le ticket n'est pas verrouillé et le technicien peut toujours le rouvrir, avec un motif.
 - **Résolution** : au passage à `TERMINE`, le technicien renseigne obligatoirement la **cause** et la **solution** (section 9.9).
-- **Relances sans action automatique** : aucun ticket n'est jamais verrouillé, clôturé ou abandonné automatiquement. Relance après 3 jours (paramétrable) : réponse attendue (`EN_ATTENTE_DEMANDEUR`) ou invitation à confirmer, contester ou noter (`TERMINE`). Le technicien décide seul d'abandonner, avec un motif.
+- **Relances sans action automatique** : aucun ticket n'est jamais verrouillé, clôturé ou abandonné automatiquement. Relance après 3 jours (paramétrable) : réponse attendue (`EN_ATTENTE_DEMANDEUR`) ou invitation à contester ou à noter (`TERMINE`) ; un ticket clos par le technicien est résolu par défaut, le demandeur n'a rien à confirmer (décision du 09/12, section 9.11). Le technicien décide seul d'abandonner, avec un motif.
 - **Ticket pour le compte d'un tiers** : le technicien crée le ticket au nom d'un utilisateur, avec le canal d'origine (téléphone, e-mail, en direct ; libellés affichés : Téléphone, E-mail, Sur place ; un ticket créé par le demandeur lui-même a le canal `APPLICATION`, affiché « Vigie »). Le tiers devient le demandeur ; le technicien reste tracé comme créateur.
 - **Commentaires** visibles par le demandeur et la DSI.
 - **Notes internes** (VIGIE-47, `Should`, section 9.11) : un gestionnaire peut cocher « Note interne (invisible des demandeurs) » sur un commentaire. Une note interne est visible des rôles `GESTIONNAIRE`, `ADMIN` et `LECTEUR`, **jamais d'un `CLIENT`** (demandeur et suiveurs compris) : le serveur la retire des réponses de l'API selon le rôle du JWT, et ne l'émet jamais dans la room `ticket:<id>` (section 5).
@@ -100,7 +100,7 @@ Rendu attendu (détaillé dans [ecrans/](ecrans/README.md) et [ecrans/parcours.m
 ### 3.4 Délais et qualité
 
 - **SLA** : échéance déduite de la priorité, calculée à l'ouverture, suspendue en `EN_ATTENTE_DEMANDEUR`, recalculée en cas de requalification ou de réouverture. Le client ne saisit aucun délai. Détails en section 9.2. Niveaux affichés : **Dans les temps**, **Échéance proche** (75 %), **En retard** (100 %), **Suspendu** (`EN_ATTENTE_DEMANDEUR`).
-- **Satisfaction** : note de 1 à 5, facultative, proposée au passage à `TERMINE`.
+- **Satisfaction** (VIGIE-25) : note de 1 à 5, facultative, proposée au passage à `TERMINE`, au **demandeur seul** (pas aux suiveurs). Décision du 09/12 : elle se **corrige pendant 10 minutes** après la première note (l'interface la laisse modifiable tant que le demandeur reste sur la fiche), puis elle est **définitive** ; elle se donne dans les **7 jours** qui suivent la dernière clôture (`dateCloture`, comme la contestation) ; une **réouverture l'efface**, et le demandeur peut noter de nouveau après la clôture suivante. Pas de note sur un ticket `ABANDONNE`.
 
 ### 3.5 Connexion et rôles
 
@@ -131,17 +131,17 @@ Authentification JWT pour le MVP, quatre rôles globaux : `ADMIN`, `GESTIONNAIRE
 - **Notes internes** (VIGIE-47) : quand un utilisateur non `CLIENT` rejoint `ticket:<id>`, le serveur l'ajoute aussi à `ticket:<id>:interne`. Une note interne n'est émise **que** dans cette room, jamais dans `ticket:<id>` ni dans `user:<id>` d'un client.
 - **Événements** : noms **en français**, au format `objet:action` (décision de VIGIE-12). Les noms anglais du handoff de design sont remplacés ; la story qui émet un événement en précise le contenu.
 
-| Événement                              | Émis par | Room(s)                                                   | Effet dans l'interface                                                  |
-| -------------------------------------- | -------- | --------------------------------------------------------- | ----------------------------------------------------------------------- |
-| `ticket:cree`                          | serveur  | `support`                                                 | Toast à **tous** les gestionnaires + ligne surlignée dans « À traiter » |
-| `ticket:modifie`                       | serveur  | `ticket:<id>`, `support`, `pilotage`                      | Statut, priorité, technicien mis à jour                                 |
-| `suiveur:ajoute`                       | serveur  | `ticket:<id>`, `support`                                  | Compteur de personnes concernées                                        |
-| `commentaire:cree`                     | serveur  | `ticket:<id>` (note interne : `ticket:<id>:interne`)      | Nouveau message dans les échanges                                       |
-| `ecriture:debut` / `ecriture:fin`      | client   | `ticket:<id>` (`ticketId` ; auteur ajouté par le serveur) | « … est en train d'écrire… » (éphémère)                                 |
-| `ticket:rejoindre` / `ticket:quitter`  | client   | `ticket:<id>` (`ticketId`, accusé de réception)           | Entrer dans la room du ticket ou en sortir (droits vérifiés, VIGIE-12)  |
-| `presence:arrivee` / `presence:depart` | serveur  | `ticket:<id>`                                             | Avatars « consultent aussi ce ticket » (éphémère)                       |
-| `service:etat`                         | serveur  | tous les connectés                                        | État des services (VIGIE-42, section 9.8)                               |
-| `notification:nouvelle`                | serveur  | `user:<id>`                                               | Compteur de la cloche, panneau de notifications                         |
+| Événement                              | Émis par | Room(s)                                                                                                                 | Effet dans l'interface                                                  |
+| -------------------------------------- | -------- | ----------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| `ticket:cree`                          | serveur  | `support`                                                                                                               | Toast à **tous** les gestionnaires + ligne surlignée dans « À traiter » |
+| `ticket:modifie`                       | serveur  | `ticket:<id>`, `support`, `pilotage`                                                                                    | Statut, priorité, technicien mis à jour                                 |
+| `suiveur:ajoute`                       | serveur  | `ticket:<id>`, `support`                                                                                                | Compteur de personnes concernées                                        |
+| `commentaire:cree`                     | serveur  | `ticket:<id>` (note interne : `ticket:<id>:interne`)                                                                    | Nouveau message dans les échanges                                       |
+| `ecriture:debut` / `ecriture:fin`      | client   | `ticket:<id>`, ou `ticket:<id>:interne` pendant une note interne (`ticketId`, `interne` ; auteur ajouté par le serveur) | « … est en train d'écrire… » (éphémère)                                 |
+| `ticket:rejoindre` / `ticket:quitter`  | client   | `ticket:<id>` (`ticketId`, accusé de réception)                                                                         | Entrer dans la room du ticket ou en sortir (droits vérifiés, VIGIE-12)  |
+| `presence:arrivee` / `presence:depart` | serveur  | `ticket:<id>`                                                                                                           | Avatars « consultent aussi ce ticket » (éphémère)                       |
+| `service:etat`                         | serveur  | tous les connectés                                                                                                      | État des services (VIGIE-42, section 9.8)                               |
+| `notification:nouvelle`                | serveur  | `user:<id>`                                                                                                             | Compteur de la cloche, panneau de notifications                         |
 
 Les événements émis par le client sont **éphémères** ; toute modification passe par l'API REST, puis le serveur émet.
 
@@ -176,7 +176,9 @@ Urgence : je peux continuer (`FAIBLE`) / mode dégradé (`MOYENNE`) / je suis bl
 | ---------------- | ------- | ------- | -------- |
 | **Fort**         | Moyenne | Haute   | Critique |
 | **Moyen**        | Basse   | Moyenne | Haute    |
-| **Faible**       | Basse   | Basse   | Moyenne  |
+| **Faible**       | Basse   | Basse   | Haute    |
+
+Décision du 09/12 : « Moi seul » + « Je suis bloqué » passe de Moyenne (3 jours ouvrés) à **Haute** (1 jour ouvré). Une personne qui ne peut plus travailler du tout est au moins en Haute, et en Critique si toute l'entreprise est bloquée. Le risque d'abus est encadré par la requalification motivée du support (VIGIE-5) et l'indicateur de requalifications par demandeur (VIGIE-26). Les tickets existants gardent leur priorité.
 
 ### 9.2 SLA (VIGIE-20)
 
@@ -274,6 +276,7 @@ En MongoDB, on modélise pour les requêtes : chaque requête de l'application (
 Le handoff de design du 17 nov. 2026 a été transféré dans le code (`client/src/styles/`, `client/src/composants/`, page `/styleguide`) et dans les fiches d'écran ([ecrans/](ecrans/README.md)). Quand il diverge de ce cadrage, l'équipe a tranché ainsi (revue du 19/11) :
 
 - **Contestation** : 15 jours (section 3.1), et non 7 jours comme dans les maquettes.
+- **Fin d'un ticket terminé** (décision du 09/12) : pas de bouton « Confirmer la résolution ». Un ticket clos par le technicien est résolu par défaut ; le demandeur ne fait rien s'il est d'accord, sinon il conteste. La note de satisfaction (VIGIE-25, section 3.4) se corrige tant que le demandeur reste sur la fiche (10 minutes au plus côté serveur), puis elle est définitive ; elle se donne dans les 7 jours après la clôture et s'efface à la réouverture. En revenant sur la fiche, les étoiles sont figées.
 - **Notes internes** (VIGIE-47, `Should`) : invisibles de tout `CLIENT` dans l'API et dans Socket.io (sections 3.1 et 5).
 - **Une seule équipe support** : le toast « nouveau ticket » va à tous les gestionnaires, pas aux « gestionnaires du domaine » ; « À traiter » n'est pas filtrée par domaine.
 - **Suivi de la demande** : **4 jalons** — Reçu → Vu par le support → Pris en charge → Terminé (« Pris en charge » et « En cours » arrivent au même instant). La frise est codée **avec la fiche ticket (VIGIE-7)**, même sans VIGIE-41 (champ `vuParSupportLe`). En attente du demandeur : frise sur « Pris en charge » + « En attente de votre réponse ». Abandonné : pas de frise, un message avec le motif.

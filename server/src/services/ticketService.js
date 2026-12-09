@@ -28,6 +28,7 @@ import {
   notifierNouveauTicket,
   notifierRattachement,
   notifierTechnicien,
+  prevenirChangementStatut,
 } from './notificationService.js';
 import { preparerDoublon } from './doublonService.js';
 import {
@@ -40,12 +41,17 @@ import {
   dateLimiteContestation,
   DELAI_CONTESTATION_JOURS,
   peutContester,
+  peutNoter,
   STATUTS_CLOS,
   transitionsDuMenu,
   verifierChangement,
   verifierReouverture,
 } from './statutService.js';
-import { filtreTicketsVisibles, peutVoirTicket } from './visibiliteService.js';
+import {
+  commentairesVisibles,
+  filtreTicketsVisibles,
+  peutVoirTicket,
+} from './visibiliteService.js';
 // Relances (VIGIE-21), importé à part : la ligne du slaService est aussi modifiée par VIGIE-24
 import { dateRelance } from './relanceService.js';
 
@@ -74,7 +80,7 @@ const CANAUX_SUPPORT = CANAUX.filter((canal) => canal !== 'APPLICATION');
 // Ni commentaires ni pièces jointes : chaque story les ajoutera avec ses droits. L'historique
 // (VIGIE-9) n'est lu que par lireTicket, jamais dans une liste.
 const CHAMPS_FICHE =
-  'numero titre description service domaine impact urgence prioriteCalculee prioriteFinale statut dateStatut echeanceSla demandeur technicien createdAt updatedAt dateCloture datePriseEnCharge vuParSupportLe resolution nbReouvertures doublonDe derniereRelance canal createur';
+  'numero titre description service domaine impact urgence prioriteCalculee prioriteFinale statut dateStatut echeanceSla demandeur technicien createdAt updatedAt dateCloture datePriseEnCharge vuParSupportLe resolution nbReouvertures doublonDe derniereRelance canal createur satisfaction';
 // Rôles du support : ils font avancer les tickets (une seule équipe, cadrage 3.1)
 const ROLES_SUPPORT = ['GESTIONNAIRE', 'ADMIN'];
 const CHAMPS_LISTE = 'numero titre service statut prioriteFinale echeanceSla createdAt';
@@ -291,7 +297,7 @@ export async function lireTicket(id, utilisateur, { marquerVu = true } = {}) {
     throw new ErreurHttp(404, 'Ticket introuvable');
   }
   const ticket = await Ticket.findById(id)
-    // Commentaires publics (VIGIE-29) : les notes internes (VIGIE-47) devront être retirées pour un CLIENT
+    // Commentaires (VIGIE-29) et notes internes (VIGIE-47), filtrées juste après selon le rôle
     .select(`${CHAMPS_FICHE} suiveurs enCopie historique commentaires piecesJointes`)
     .populate('service', 'nom')
     // Le rôle s'affiche dans l'en-tête des bulles (« Mamadou Koné · Gestionnaire », VIGIE-52)
@@ -305,6 +311,9 @@ export async function lireTicket(id, utilisateur, { marquerVu = true } = {}) {
   if (!ticket || !peutVoirTicket(utilisateur, ticket)) {
     throw new ErreurHttp(404, 'Ticket introuvable');
   }
+  // Notes internes (VIGIE-47) retirées dès la lecture pour un CLIENT, selon le rôle du jeton : toute
+  // réponse qui renvoie la fiche (GET, et chaque action qui se termine par lireTicket) en profite
+  ticket.commentaires = commentairesVisibles(ticket.commentaires, utilisateur);
   if (marquerVu) await marquerVuParSupport(ticket, utilisateur);
 
   // Motif du dernier abandon, affiché à la place de la frise (fiche 05)
@@ -344,6 +353,9 @@ export async function lireTicket(id, utilisateur, { marquerVu = true } = {}) {
       possible: peutContester(ticket, utilisateur),
       jusquau: dateLimiteContestation(ticket.dateCloture),
     };
+    // Satisfaction (VIGIE-25) : de même, le serveur dit si les étoiles sont encore proposées
+    // (pas encore noté, semaine qui suit la clôture)
+    ticket.notationPossible = peutNoter(ticket, utilisateur);
   }
 
   // Relance (VIGIE-21) : « Sans réponse de votre part, nous vous relancerons le JJ/MM. » La date vient
@@ -455,6 +467,8 @@ export async function changerStatut(id, donnees, utilisateur) {
   }
   const { filtre, miseAJour } = preparerChangementStatut(actuel, donnees, utilisateur, new Date());
   await appliquerTransition(id, filtre, miseAJour);
+  // Notification et e-mail aux personnes concernées (VIGIE-22)
+  await prevenirChangementStatut(id, donnees.statut, utilisateur.id);
   return lireTicket(id, utilisateur);
 }
 
@@ -491,6 +505,8 @@ export async function prendreEnCharge(id, utilisateur) {
       },
     },
   );
+  // Le ticket passe En cours : notification et e-mail aux personnes concernées (VIGIE-22)
+  await prevenirChangementStatut(id, 'EN_COURS', utilisateur.id);
   return lireTicket(id, utilisateur);
 }
 
@@ -859,6 +875,7 @@ export async function requalifierPriorite(id, donnees, utilisateur) {
 //   requalification (cadrage 9.2) ; l'alerte SLA déjà envoyée ne vaut plus ;
 // - la résolution reste enregistrée (elle n'est affichée qu'à un ticket terminé) : la clôture
 //   suivante la redemande et la remplace (cadrage 9.9) ;
+// - la note de satisfaction est effacée (VIGIE-25) ;
 // - le motif de la contestation est aussi ajouté aux échanges (parcours 3 : « Votre motif a été
 //   ajouté aux échanges »), pour que le technicien le lise avec la conversation.
 export function preparerReouverture(actuel, donnees, utilisateur, maintenant) {
@@ -885,6 +902,9 @@ export function preparerReouverture(actuel, donnees, utilisateur, maintenant) {
         echeanceSla: calculerEcheance(maintenant, actuel.prioriteFinale),
         niveauAlerteSla: 'AUCUNE',
       },
+      // La note de satisfaction jugeait une résolution qui n'a pas tenu : elle est effacée, et le
+      // demandeur pourra noter de nouveau après la prochaine clôture (VIGIE-25, décision du 09/12)
+      $unset: { satisfaction: 1, dateSatisfaction: 1 },
       $inc: { nbReouvertures: 1 },
       $push,
     },
@@ -911,6 +931,11 @@ export async function rouvrirTicket(id, donnees, utilisateur) {
     new Date(),
   );
   await appliquerTransition(id, filtre, miseAJour);
+  // Retour En cours : notification et e-mail aux personnes concernées, sauf l'auteur (le demandeur
+  // qui conteste). Le technicien a sa propre notification ci-dessous : il n'en reçoit pas deux.
+  await prevenirChangementStatut(id, 'EN_COURS', utilisateur.id, {
+    exclus: actuel.technicien ? [actuel.technicien] : [],
+  });
   if (actuel.technicien && String(actuel.technicien) !== String(utilisateur.id)) {
     await notifierTechnicien(
       id,
@@ -1078,6 +1103,10 @@ export async function marquerDoublon(id, donnees, utilisateur) {
         personne !== String(utilisateur.id) && liste.indexOf(personne) === index,
     );
   await notifierRattachement(principal._id, prevenus);
+  // Le doublon passe Abandonné (VIGIE-22). Dans la cloche, ceux qui viennent de recevoir « Ticket
+  // rattaché » n'ont pas de seconde notification : seules les personnes en copie en reçoivent une.
+  // L'e-mail part à tous, et précise le ticket principal qu'ils suivent désormais.
+  await prevenirChangementStatut(id, 'ABANDONNE', utilisateur.id, { exclus: prevenus });
   return lireTicket(id, utilisateur);
 }
 

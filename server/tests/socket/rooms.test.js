@@ -78,6 +78,20 @@ describe('rejoindreTicket', () => {
     for (const role of ['GESTIONNAIRE', 'LECTEUR', 'ADMIN']) {
       const socket = fauxSocket({ id: '665a1f0c2b7e4a0000000009', role });
       assert.equal((await rejoindreTicket(socket, TICKET_ID, charger)).ok, true, role);
+      // Notes internes (VIGIE-47) : la room interne en plus, décidée par le serveur
+      assert.ok(socket.rooms.has(`ticket:${TICKET_ID}:interne`), role);
+    }
+  });
+
+  it('un CLIENT, même demandeur ou suiveur, ne rejoint jamais la room des notes internes', async () => {
+    const suivi = async () => ({ demandeur: CLIENT.id, suiveurs: [AUTRE_CLIENT.id], enCopie: [] });
+    for (const [client, chargerTicket] of [
+      [CLIENT, charger],
+      [AUTRE_CLIENT, suivi],
+    ]) {
+      const socket = fauxSocket(client);
+      assert.equal((await rejoindreTicket(socket, TICKET_ID, chargerTicket)).ok, true);
+      assert.deepEqual([...socket.rooms], [`ticket:${TICKET_ID}`]);
     }
   });
 
@@ -128,6 +142,13 @@ describe('VIGIE-17 : départ pendant un rejoindre en attente', () => {
 });
 
 describe('quitterTicket', () => {
+  it('le support quitte aussi la room des notes internes', async () => {
+    const socket = fauxSocket({ id: '665a1f0c2b7e4a0000000009', role: 'GESTIONNAIRE' });
+    await rejoindreTicket(socket, TICKET_ID, charger);
+    await quitterTicket(socket, TICKET_ID);
+    assert.equal(socket.rooms.size, 0);
+  });
+
   it('quitte la room du ticket', async () => {
     const socket = fauxSocket(CLIENT);
     await rejoindreTicket(socket, TICKET_ID, charger);

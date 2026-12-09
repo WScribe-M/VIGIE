@@ -1,6 +1,7 @@
 import { Server } from 'socket.io';
 import { config } from '../config/env.js';
 import { authentifierSocket, couperAExpiration } from './authSocket.js';
+import { EVENEMENTS_ECRITURE, relayerEcriture } from './ecriture.js';
 import { quitterTicket, rejoindreTicket, roomsAutomatiques, roomUtilisateur } from './rooms.js';
 import { diffuserPresence } from './presenceTicket.js';
 
@@ -10,6 +11,7 @@ export {
   ROOM_SUPPORT,
   roomsConcernes,
   roomTicket,
+  roomTicketInterne,
   roomUtilisateur,
 } from './rooms.js';
 
@@ -33,6 +35,13 @@ function ecouterClient(socket) {
       return reponse;
     }),
   );
+  // « … est en train d'écrire… » (VIGIE-13) : relayé aux autres, sans accusé de réception (le
+  // client en envoie un à chaque reprise de frappe, une perte ne gêne pas)
+  for (const evenement of EVENEMENTS_ECRITURE) {
+    socket.on(evenement, (donnees) =>
+      relayerEcriture(socket, evenement, donnees).catch((err) => console.error(err)),
+    );
+  }
 }
 
 // Une erreur (base indisponible…) ne doit ni faire tomber le serveur, ni partir au client en détail

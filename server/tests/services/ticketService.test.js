@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { describe, it } from 'node:test';
+import { afterEach, describe, it, mock } from 'node:test';
 import mongoose from 'mongoose';
 
 process.env.MONGODB_URI ??= 'mongodb://localhost:27017/vigie-test';
@@ -11,6 +11,7 @@ const {
   ligneDemande,
   filtreListe,
   lireParametresListe,
+  lireTicket,
   preparerReouverture,
   preparerChangementStatut,
   preparerRequalification,
@@ -396,6 +397,15 @@ describe('preparerReouverture (VIGIE-30)', () => {
   it('écrit seulement si le ticket est encore terminé depuis la même clôture', () => {
     assert.deepEqual(preparer().filtre, { statut: 'TERMINE', dateCloture: cloture });
   });
+
+  it('efface la note de satisfaction, par le demandeur comme par le support (VIGIE-25)', () => {
+    for (const utilisateur of [DEMANDEUR, GESTIONNAIRE]) {
+      assert.deepEqual(preparer(utilisateur).miseAJour.$unset, {
+        satisfaction: 1,
+        dateSatisfaction: 1,
+      });
+    }
+  });
 });
 
 describe('Mes demandes (VIGIE-18)', () => {
@@ -713,5 +723,72 @@ describe('création pour un tiers (VIGIE-14)', () => {
     assert.equal(ticket.demandeur, CLIENT.id);
     assert.equal(ticket.createur, CLIENT.id);
     assert.equal(ticket.canal, 'APPLICATION');
+  });
+});
+
+describe('lireTicket : notes internes (VIGIE-47)', () => {
+  const TICKET_ID = '665a1f0c2b7e4a00000000a1';
+  const SUIVEUR = { id: '665a1f0c2b7e4a0000000003', role: 'CLIENT' };
+  const commentaires = [
+    { _id: 'c1', auteur: { _id: CLIENT.id }, texte: 'Le VPN refuse la connexion', interne: false },
+    { _id: 'c2', auteur: { _id: 'karim' }, texte: 'Même cause que le 3 nov.', interne: true },
+  ];
+
+  // Requête Mongoose chaînable qui renvoie une copie du ticket, comme une vraie lecture
+  function requete(resultat) {
+    const chaine = {
+      select: () => chaine,
+      populate: () => chaine,
+      sort: () => chaine,
+      lean: async () => structuredClone(resultat),
+    };
+    return chaine;
+  }
+
+  function simulerTicket() {
+    mock.method(Ticket, 'findById', () =>
+      requete({
+        _id: TICKET_ID,
+        numero: 24,
+        statut: 'EN_COURS',
+        demandeur: { _id: CLIENT.id, prenom: 'Awa', nom: 'Diallo' },
+        suiveurs: [SUIVEUR.id],
+        enCopie: [],
+        vuParSupportLe: new Date(2026, 10, 17, 10, 30),
+        historique: [],
+        commentaires,
+      }),
+    );
+    // Doublons rattachés, lus pour le support : aucun ici
+    mock.method(Ticket, 'find', () => requete([]));
+  }
+
+  afterEach(() => mock.restoreAll());
+
+  it('le demandeur et un suiveur (CLIENT) ne reçoivent jamais une note interne', async () => {
+    simulerTicket();
+    for (const client of [CLIENT, SUIVEUR]) {
+      const ticket = await lireTicket(TICKET_ID, client);
+      assert.deepEqual(
+        ticket.commentaires.map((c) => c._id),
+        ['c1'],
+      );
+      assert.doesNotMatch(JSON.stringify(ticket), /Même cause/);
+    }
+  });
+
+  it('GESTIONNAIRE, ADMIN et LECTEUR lisent les notes internes', async () => {
+    simulerTicket();
+    for (const role of ['GESTIONNAIRE', 'ADMIN', 'LECTEUR']) {
+      const ticket = await lireTicket(TICKET_ID, { id: '665a1f0c2b7e4a0000000002', role });
+      assert.deepEqual(
+        ticket.commentaires.map((c) => [c._id, c.interne]),
+        [
+          ['c1', false],
+          ['c2', true],
+        ],
+        role,
+      );
+    }
   });
 });

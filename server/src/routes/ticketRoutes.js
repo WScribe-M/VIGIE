@@ -11,6 +11,7 @@ import {
   lister,
   modifierDomaine,
   modifierStatut,
+  noter,
   prendre,
   principauxPossibles,
   rattacher,
@@ -60,6 +61,10 @@ ticketRoutes.patch('/:id/statut', autoriser('GESTIONNAIRE', 'ADMIN'), modifierSt
 // réouverture par le support. Le service vérifie le demandeur et le délai ; le LECTEUR est bloqué
 // en écriture par ROUTES_PROTEGEES (app.js)
 ticketRoutes.post('/:id/reouverture', autoriser('CLIENT', 'GESTIONNAIRE', 'ADMIN'), rouvrir);
+
+// Note de satisfaction d'un ticket terminé (VIGIE-25) : le demandeur seul, qui est un CLIENT ;
+// le service vérifie qu'il est bien le demandeur. PUT : noter une seconde fois remplace la note
+ticketRoutes.put('/:id/satisfaction', autoriser('CLIENT'), noter);
 
 // Doublon marqué par le support (VIGIE-16) : tickets ouverts proposés comme principal, puis
 // rattachement. Le support seul : le client, lui, se déclare concerné à la saisie (VIGIE-15)

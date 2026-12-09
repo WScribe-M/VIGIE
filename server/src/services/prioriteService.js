@@ -4,10 +4,12 @@ import { ErreurHttp } from '../utils/ErreurHttp.js';
 // Matrice impact × urgence (cadrage 9.1, VIGIE-5). La priorité n'est jamais saisie par le
 // demandeur : il répond à deux questions, le serveur en déduit la priorité.
 // Lignes : impact (qui est touché ?). Colonnes : urgence (peut-on continuer à travailler ?).
+// Décision du 09/12 : une personne seule bloquée passe en Haute (1 jour ouvré) et non plus en
+// Moyenne (3 jours) : quelqu'un qui ne peut plus travailler du tout n'attend pas trois jours.
 const MATRICE = {
   FORT: { FAIBLE: 'MOYENNE', MOYENNE: 'HAUTE', HAUTE: 'CRITIQUE' },
   MOYEN: { FAIBLE: 'BASSE', MOYENNE: 'MOYENNE', HAUTE: 'HAUTE' },
-  FAIBLE: { FAIBLE: 'BASSE', MOYENNE: 'BASSE', HAUTE: 'MOYENNE' },
+  FAIBLE: { FAIBLE: 'BASSE', MOYENNE: 'BASSE', HAUTE: 'HAUTE' },
 };
 
 // Impact et urgence doivent avoir été validés (IMPACTS et URGENCES de constantes.js)

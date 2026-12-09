@@ -17,6 +17,9 @@ const commentaireSchema = new mongoose.Schema(
   {
     auteur: { type: ObjectId, ref: 'User', required: true },
     texte: { type: String, required: true, trim: true },
+    // Note interne (VIGIE-47) : échange du support, jamais renvoyé ni émis vers un CLIENT
+    // (commentairesVisibles dans visibiliteService, room ticket:<id>:interne)
+    interne: { type: Boolean, default: false },
   },
   { timestamps: { createdAt: 'date', updatedAt: false } },
 );
@@ -104,6 +107,8 @@ const ticketSchema = new mongoose.Schema(
 
     resolution: { type: resolutionSchema, default: null },
     satisfaction: { type: Number, min: 1, max: 5 },
+    // Heure de la première note (VIGIE-25) : la note reste modifiable 10 minutes après
+    dateSatisfaction: { type: Date },
     piecesJointes: [pieceJointeSchema],
     commentaires: [commentaireSchema],
     historique: [historiqueSchema],

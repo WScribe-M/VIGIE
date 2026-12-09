@@ -37,6 +37,7 @@ import { StatusBadge } from '../composants/StatusBadge.jsx';
 import { ICONES_CANAL, IconeService, TRAIT_ICONE } from '../styles/icones.js';
 import { LIBELLES_CANAL, LIBELLES_DOMAINE, LIBELLES_PRIORITE } from '../styles/libelles.js';
 import { socket } from '../tempsReel/socket.js';
+import { useEcritureEnDirect } from '../tempsReel/useEcritureEnDirect.js';
 import { formaterDateHeure, formaterEcheance, formaterJourMois } from '../utils/dates.js';
 import styles from './FicheTicket.module.css';
 
@@ -130,7 +131,10 @@ function suiviDuTicket(ticket) {
   let message;
   if (termine) message = `Résolu le ${heure(ticket.dateCloture)}.`;
   else if (enAttente) {
-    message = 'Le support attend votre réponse. Le délai reprendra dès que vous aurez répondu.';
+    // Le ticket ne repart pas tout seul quand le demandeur répond : c'est le technicien qui le
+    // reprend, et le délai avec lui (décision du 09/12/2026, cadrage 3.1)
+    message =
+      'Le support attend votre réponse. Le délai reprendra quand le support reprendra votre demande.';
     // Relance (VIGIE-21) : jamais de clôture automatique, seulement une relance annoncée
     if (ticket.relancePrevueLe)
       message += ` Sans réponse de votre part, nous vous relancerons le ${formaterJourMois(ticket.relancePrevueLe)}.`;
@@ -235,6 +239,8 @@ export function FicheTicket() {
   const [presence, setPresence] = useState({ ticketId: null, personnes: [] });
 
   const support = ROLES_SUPPORT.includes(utilisateur.role);
+  // « … est en train d'écrire… » (VIGIE-13) : éphémère, relayé par Socket.io, rien en base
+  const { ecrivent, signalerSaisie, arreterSaisie } = useEcritureEnDirect(id, utilisateur.id);
   // Retour vers la liste d'où l'on vient (« Tous les tickets » avec ses filtres), sinon vers
   // l'accueil du rôle : « Mes demandes » pour un client, « À traiter » pour le support
   const location = useLocation();
@@ -335,12 +341,15 @@ export function FicheTicket() {
   }
 
   // VIGIE-29 : commentaire visible du demandeur, des suiveurs et du support. Renvoie true si
-  // l'API l'a enregistré : le champ de réponse se vide alors (EchangesTicket)
-  function envoyerCommentaire(texte) {
+  // l'API l'a enregistré : le champ de réponse se vide alors (EchangesTicket).
+  // VIGIE-47 : « interne » vient de la case du support ; le serveur refuse le drapeau à un client.
+  function envoyerCommentaire(texte, interne = false) {
     if (enCours) return Promise.resolve(false);
+    // Le message part : on n'est plus « en train d'écrire »
+    arreterSaisie();
     return executer('commentaire', `/tickets/${id}/commentaires`, {
       methode: 'POST',
-      corps: { texte },
+      corps: { texte, interne },
     });
   }
 
@@ -429,6 +438,14 @@ export function FicheTicket() {
     const reussi = await rouvrir(motif);
     if (reussi) setContesteParMoi(true);
     return reussi;
+  }
+
+  // VIGIE-25 : note de satisfaction du demandeur ; le serveur vérifie qui note et le statut
+  function noter(satisfaction) {
+    return executer('satisfaction', `/tickets/${id}/satisfaction`, {
+      methode: 'PUT',
+      corps: { satisfaction },
+    });
   }
 
   async function confirmerReouverture() {
@@ -578,6 +595,8 @@ export function FicheTicket() {
             ticket={ticket}
             onRouvrir={contester}
             enCours={enCours === 'reouverture'}
+            onNoter={noter}
+            notation={enCours === 'satisfaction'}
             erreur={erreurAction}
           />
         )}
@@ -704,6 +723,8 @@ export function FicheTicket() {
               envoiEnCours={enCours === 'commentaire'}
               erreur={erreurCommentaire}
               nouveaux={nouveaux}
+              ecrivent={ecrivent}
+              onSaisie={signalerSaisie}
             />
           </div>
         </div>

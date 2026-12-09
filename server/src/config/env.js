@@ -69,6 +69,13 @@ if (!Number.isInteger(relanceDelai) || relanceDelai < 1) {
   throw new Error('REMINDER_DELAY_DAYS doit être un nombre entier de jours (minimum 1)');
 }
 
+// E-mails (VIGIE-22, cadrage 9.5) : serveur SMTP lu dans le .env, pour en changer sans toucher au code
+// (Mailtrap en développement et pour la démo). Sans SMTP_HOST, aucun e-mail ne part : ils sont
+// seulement affichés dans la console, pour qu'aucun poste de développement n'écrive à de vraies
+// personnes par erreur.
+const smtpHote = process.env.SMTP_HOST?.trim();
+const smtpPort = entierPositif('SMTP_PORT', 587);
+
 export const config = {
   port: Number(process.env.PORT ?? 3000),
   clientUrl: process.env.CLIENT_URL ?? 'http://localhost:5173',
@@ -90,4 +97,18 @@ export const config = {
     intervalleAlerteSecondes: slaIntervalle,
   },
   relance: { delaiJours: relanceDelai },
+  email: {
+    smtp: smtpHote
+      ? {
+          host: smtpHote,
+          port: smtpPort,
+          // 465 : connexion chiffrée dès le départ ; les autres ports passent en TLS ensuite
+          secure: smtpPort === 465,
+          auth: process.env.SMTP_USER
+            ? { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS ?? '' }
+            : undefined,
+        }
+      : null,
+    expediteur: process.env.MAIL_FROM || 'VIGIE <no-reply@vigie.local>',
+  },
 };

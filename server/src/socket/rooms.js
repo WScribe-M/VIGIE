@@ -1,6 +1,6 @@
 import mongoose from 'mongoose';
 import { Ticket } from '../models/index.js';
-import { peutVoirTicket } from '../services/visibiliteService.js';
+import { peutVoirNotesInternes, peutVoirTicket } from '../services/visibiliteService.js';
 
 // Rooms Socket.io (cadrage, section 5). Les droits sont vérifiés ici, côté serveur :
 // le client ne choisit jamais lui-même la room qu'il rejoint.
@@ -12,6 +12,9 @@ const ROLES_ADMINISTRATION = ['ADMIN'];
 // Noms des rooms, à réutiliser par les services pour émettre (voir emettre() dans index.js)
 export const roomUtilisateur = (id) => `user:${id}`;
 export const roomTicket = (id) => `ticket:${id}`;
+// Notes internes (VIGIE-47, cadrage 5) : seulement le support et le LECTEUR ayant ouvert le ticket.
+// Une note interne n'est émise que dans cette room, jamais dans ticket:<id> ni dans user:<id>.
+export const roomTicketInterne = (id) => `ticket:${id}:interne`;
 export const ROOM_SUPPORT = 'support';
 export const ROOM_PILOTAGE = 'pilotage';
 // Écran « Utilisateurs » (VIGIE-37) : un autre administrateur voit la liste changer
@@ -66,6 +69,10 @@ export async function rejoindreTicket(socket, ticketId, charger = chargerTicket)
     return { ok: false, message: 'Ticket introuvable' };
   }
   await socket.join(roomTicket(ticketId));
+  // Le serveur décide seul de l'accès aux notes internes, d'après le rôle lu dans le jeton
+  if (peutVoirNotesInternes(socket.data.utilisateur)) {
+    await socket.join(roomTicketInterne(ticketId));
+  }
   return { ok: true };
 }
 
@@ -80,5 +87,6 @@ export async function quitterTicket(socket, ticketId) {
     (socket.data.generationsTicket.get(ticketId) ?? 0) + 1,
   );
   await socket.leave(roomTicket(ticketId));
+  await socket.leave(roomTicketInterne(ticketId));
   return { ok: true };
 }

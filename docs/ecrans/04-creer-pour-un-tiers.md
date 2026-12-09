@@ -42,6 +42,5 @@ Comme [03](03-creer-un-ticket.md). Erreur propre : aucun demandeur choisi → me
 - **Annuaire** : seuls les Clients actifs sont proposés ; détail « Client · N tickets ouverts » sans département
   (le modèle utilisateur n'en a pas). Avatar 32 au lieu de 28 (tailles du composant).
 - **Pas de suggestions de doublons** pour le support (VIGIE-15 concerne le demandeur lui-même) ; les pièces jointes (VIGIE-35) restent proposées.
-- Le canal est seulement stocké : VIGIE-32 est fusionnée sans graphique « répartition par canal ». Ce critère
-  n'est donc pas couvert ici ; proposition, à valider par Mathéa : le confier à VIGIE-33.
+- Le canal est stocké ici ; la répartition par canal d'origine du Pilotage est livrée par VIGIE-34.
 - La fiche ticket du support affiche « Canal » et « Créé par » quand le créateur n'est pas le demandeur.

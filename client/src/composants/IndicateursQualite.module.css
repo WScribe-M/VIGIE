@@ -1,0 +1,110 @@
+/* Indicateurs de qualité du Pilotage (VIGIE-34) : cartes KPI, taux, canal d'origine (fiche 09) */
+.kpis {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-6);
+}
+
+.grille {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-6);
+}
+
+.carte {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-5);
+  border-left: 3px solid transparent;
+  border-radius: var(--radius-lg);
+  background: var(--color-neutral-0);
+  box-shadow: var(--shadow-xs);
+}
+
+.carte h2 {
+  margin: 0 0 var(--space-2);
+}
+
+.titre {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.detail {
+  margin: 0;
+  font-size: 13px;
+  color: var(--color-neutral-700);
+}
+
+.taux {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-5);
+}
+
+.libelleTaux {
+  display: block;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--color-neutral-700);
+}
+
+.valeurTaux {
+  display: block;
+  font-size: 32px;
+  line-height: 36px;
+  font-weight: 600;
+}
+
+.barre {
+  display: flex;
+  gap: 2px;
+  height: 16px;
+  overflow: hidden;
+  border-radius: var(--radius-xs);
+  background: var(--color-neutral-100);
+}
+
+.barre span {
+  flex-basis: 0;
+  min-width: 2px;
+}
+
+.legende {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+}
+
+.legende li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.legende strong {
+  margin-left: auto;
+}
+
+.pastille {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+}
+
+@media (max-width: 900px) {
+  .kpis,
+  .grille,
+  .taux {
+    grid-template-columns: 1fr;
+  }
+}
