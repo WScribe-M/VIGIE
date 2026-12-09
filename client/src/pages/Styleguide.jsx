@@ -19,10 +19,12 @@ import { Avatar } from '../composants/Avatar.jsx';
 import { Button, IconButton } from '../composants/Button.jsx';
 import { Select, TextArea, TextField } from '../composants/Champs.jsx';
 import { ChoiceGroup } from '../composants/ChoiceCard.jsx';
+import { CommentBubble } from '../composants/CommentBubble.jsx';
 import { CarteContestation, EncartRouvert } from '../composants/Contestation.jsx';
 import { DelaisParDomaine } from '../composants/DelaisParDomaine.jsx';
 import { DelayEstimate } from '../composants/DelayEstimate.jsx';
 import { DuplicatePanel } from '../composants/DuplicatePanel.jsx';
+import { EchangesTicket } from '../composants/EchangesTicket.jsx';
 import { FileDrop } from '../composants/FileDrop.jsx';
 import { EmptyState, ErrorState, Skeleton } from '../composants/Etats.jsx';
 import { HistoriqueTicket } from '../composants/HistoriqueTicket.jsx';
@@ -274,6 +276,87 @@ const HISTORIQUE_DEMO = [
     date: '2026-11-17T15:38:00Z',
   },
 ];
+
+// Échanges de la capture 05 (VIGIE-52), au format de GET /api/tickets/:id. Heures locales, comparées
+// à MAINTENANT_ECHANGES pour afficher l'heure seule (« 11:02 »)
+const MAINTENANT_ECHANGES = new Date('2026-11-17T16:00:00');
+const AWA_CLIENT = { ...AWA, role: 'CLIENT' };
+const MAMADOU_GESTIONNAIRE = { ...MAMADOU, role: 'GESTIONNAIRE' };
+const COMMENTAIRES_DEMO = [
+  {
+    _id: 'c1',
+    auteur: MAMADOU_GESTIONNAIRE,
+    texte: 'Bonjour Awa, je prends en charge votre demande. Je vérifie le service VPN.',
+    date: '2026-11-17T11:02:00',
+  },
+  {
+    _id: 'c2',
+    auteur: AWA_CLIENT,
+    texte: 'Merci ! D’autres collègues de l’agence ont le même problème depuis ce matin.',
+    date: '2026-11-17T11:20:00',
+  },
+  {
+    _id: 'c3',
+    auteur: MAMADOU_GESTIONNAIRE,
+    texte: 'Le certificat du serveur VPN a expiré, je le renouvelle. Retour prévu avant 16:24.',
+    date: '2026-11-17T15:51:00',
+  },
+];
+const TICKET_ECHANGES = {
+  demandeur: AWA,
+  nbSuiveurs: 8,
+  commentaires: COMMENTAIRES_DEMO,
+  historique: HISTORIQUE_DEMO,
+};
+
+// Carte d'échanges dans ses états : vue Client, vue Gestionnaire, fil vide avec erreur d'envoi.
+// L'envoi est simulé : le message s'ajoute au fil, sans appel à l'API
+function DemoEchanges() {
+  const [vue, setVue] = useState('client');
+  const [commentaires, setCommentaires] = useState(COMMENTAIRES_DEMO);
+  const moi = vue === 'client' ? AWA_CLIENT : MAMADOU_GESTIONNAIRE;
+  const vide = vue === 'vide';
+
+  async function envoyer(texte) {
+    if (vide) return false;
+    const date = new Date(MAINTENANT_ECHANGES).toISOString();
+    setCommentaires([
+      ...commentaires,
+      { _id: `demo-${commentaires.length}`, auteur: moi, texte, date },
+    ]);
+    return true;
+  }
+
+  return (
+    <div className={styles.colonneDemo}>
+      <Tabs
+        libelle="État de la carte d’échanges"
+        onglets={[
+          { valeur: 'client', libelle: 'Client (fiche 05)' },
+          { valeur: 'gestionnaire', libelle: 'Gestionnaire (fiche 06)' },
+          { valeur: 'vide', libelle: 'Vide · erreur d’envoi' },
+        ]}
+        valeur={vue}
+        onChange={setVue}
+      >
+        <EchangesTicket
+          key={vue}
+          ticket={{
+            ...TICKET_ECHANGES,
+            nbSuiveurs: vide ? 0 : TICKET_ECHANGES.nbSuiveurs,
+            commentaires: vide ? [] : commentaires,
+          }}
+          utilisateurId={moi._id}
+          support={vue !== 'client'}
+          onEnvoyer={envoyer}
+          erreur={vide ? 'Le message n’a pas pu être envoyé. Réessayez.' : undefined}
+          nouveaux={vue === 'gestionnaire' ? new Set(['c2']) : undefined}
+          maintenant={MAINTENANT_ECHANGES}
+        />
+      </Tabs>
+    </div>
+  );
+}
 
 function Bloc({ titre, note, children }) {
   return (
@@ -840,6 +923,36 @@ export function Styleguide() {
         <div className={styles.carteDemo}>
           <HistoriqueTicket historique={HISTORIQUE_DEMO} demandeur={AWA} />
         </div>
+      </Bloc>
+
+      <Bloc
+        titre="Bulles d’échange"
+        note="CommentBubble · reçue à gauche, envoyée à droite (« Vous ») · avatar 32 · largeur max. 80 %"
+      >
+        <div className={styles.carteDemo}>
+          <div className={styles.colonneDemo}>
+            <CommentBubble
+              auteur={MAMADOU_GESTIONNAIRE}
+              date="2026-11-17T11:02:00"
+              texte="Bonjour Awa, je prends en charge votre demande. Je vérifie le service VPN."
+              maintenant={MAINTENANT_ECHANGES}
+            />
+            <CommentBubble
+              auteur={AWA_CLIENT}
+              date="2026-11-17T11:20:00"
+              texte="Merci ! D’autres collègues de l’agence ont le même problème depuis ce matin."
+              envoye
+              maintenant={MAINTENANT_ECHANGES}
+            />
+          </div>
+        </div>
+      </Bloc>
+
+      <Bloc
+        titre="Échanges et historique"
+        note="Fiches 05 et 06 · onglets Tabs avec compteurs · champ de réponse 48 px · temps réel : bulle en surbrillance (Gestionnaire)"
+      >
+        <DemoEchanges />
       </Bloc>
 
       <Bloc
