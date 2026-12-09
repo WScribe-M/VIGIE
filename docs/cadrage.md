@@ -50,15 +50,15 @@ Libellés affichés dans l'interface : **Client** (`CLIENT`), **Gestionnaire** (
 
 - **Transitions de statut** (validées et codées par VIGIE-7 le 20/11, table `TRANSITIONS` de `server/src/services/statutService.js` ; tout `GESTIONNAIRE` ou `ADMIN` peut les déclencher, une seule équipe support) :
 
-| Depuis                 | Vers                                           | Condition                                                                                       |
-| ---------------------- | ---------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| `NOUVEAU`              | `EN_COURS`                                     | Prise en charge **atomique** par un technicien (`409` si déjà pris)                             |
-| `NOUVEAU`              | `ABANDONNE`                                    | Motif obligatoire, ou doublon d'un autre ticket                                                 |
-| `EN_COURS`             | `EN_ATTENTE_DEMANDEUR`, `TERMINE`, `ABANDONNE` | Par le technicien ; motif obligatoire pour `ABANDONNE`                                          |
-| `EN_ATTENTE_DEMANDEUR` | `EN_COURS`                                     | **Automatique** quand le demandeur répond (le SLA reprend), ou par le technicien                |
-| `EN_ATTENTE_DEMANDEUR` | `TERMINE`, `ABANDONNE`                         | Par le technicien ; motif obligatoire pour `ABANDONNE`                                          |
-| `TERMINE`              | `EN_COURS`                                     | Contestation par le demandeur dans les 15 jours, ou réouverture par le technicien avec un motif |
-| `ABANDONNE`            | —                                              | Définitif                                                                                       |
+| Depuis                 | Vers                                           | Condition                                                                                                                          |
+| ---------------------- | ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `NOUVEAU`              | `EN_COURS`                                     | Prise en charge **atomique** par un technicien (`409` si déjà pris)                                                                |
+| `NOUVEAU`              | `ABANDONNE`                                    | Motif obligatoire, ou doublon d'un autre ticket                                                                                    |
+| `EN_COURS`             | `EN_ATTENTE_DEMANDEUR`, `TERMINE`, `ABANDONNE` | Par le technicien ; motif obligatoire pour `ABANDONNE`                                                                             |
+| `EN_ATTENTE_DEMANDEUR` | `EN_COURS`                                     | Par le technicien, quand la réponse du demandeur lui permet de reprendre (le SLA reprend) ; jamais automatique (décision du 09/12) |
+| `EN_ATTENTE_DEMANDEUR` | `TERMINE`, `ABANDONNE`                         | Par le technicien ; motif obligatoire pour `ABANDONNE`                                                                             |
+| `TERMINE`              | `EN_COURS`                                     | Contestation par le demandeur dans les 15 jours, ou réouverture par le technicien avec un motif                                    |
+| `ABANDONNE`            | —                                              | Définitif                                                                                                                          |
 
 Aucun retour vers `NOUVEAU`. Chaque transition ajoute une entrée dans l'historique.
 

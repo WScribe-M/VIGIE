@@ -3,6 +3,7 @@ import { Notification, Ticket, User } from '../models/index.js';
 import { emettre, ROOM_PILOTAGE, ROOM_SUPPORT, roomUtilisateur } from '../socket/index.js';
 import { ErreurHttp } from '../utils/ErreurHttp.js';
 import { config } from '../config/env.js';
+import { destinatairesStatut, envoyerEmailsStatut } from './emailService.js';
 import { formaterNumero } from './numeroService.js';
 import { niveauSla } from './slaService.js';
 
@@ -33,6 +34,11 @@ function versClient(notification, ticket) {
       ...(notification.type === 'ALERTE_SLA' && { sla: niveauSla(ticket) }),
       // Relance (VIGIE-21) : le texte dépend du statut actuel (réponse attendue ou confirmation)
       ...(notification.type === 'RELANCE' && { statut: ticket.statut }),
+      // Changement de statut (VIGIE-22) : le statut pris à la date de la notification ; à défaut
+      // (réouverture notifiée au technicien, VIGIE-30), le statut actuel
+      ...(notification.type === 'CHANGEMENT_STATUT' && {
+        statut: notification.statut ?? ticket.statut,
+      }),
     },
     // Pour écrire « reste 1 j » : longueur d'une journée ouvrée, en minutes
     ...(notification.type === 'ALERTE_SLA' && {
@@ -170,6 +176,67 @@ export async function notifierRattachement(principalId, destinataires) {
       versClient(notification, ticket),
     );
   }
+}
+
+// Changement de statut (VIGIE-22) : une notification CHANGEMENT_STATUT pour les mêmes personnes que
+// l'e-mail (demandeur, suiveurs, personnes en copie, sans l'auteur, comptes actifs seulement).
+// exclus : personnes déjà prévenues du même événement par une autre notification (le technicien
+// d'un ticket rouvert, le demandeur et les suiveurs d'un doublon rattaché), pour ne pas les
+// prévenir deux fois. Les modèles et la diffusion s'injectent pour tester sans base de données.
+export async function notifierChangementStatut(
+  ticketId,
+  statut,
+  auteurId,
+  { exclus = [], modeles = { Ticket, User, Notification }, diffuser = emettre } = {},
+) {
+  const ticket = await modeles.Ticket.findById(ticketId)
+    .select(`${CHAMPS_TICKET} demandeur suiveurs enCopie`)
+    .populate('service', 'nom')
+    .lean();
+  if (!ticket) return;
+  const dejaPrevenus = exclus.map(String);
+  const ids = destinatairesStatut(ticket, auteurId).filter((id) => !dejaPrevenus.includes(id));
+  if (!ids.length) return;
+  const comptes = await modeles.User.find({ _id: { $in: ids }, actif: true })
+    .select('_id')
+    .lean();
+  if (!comptes.length) return;
+
+  const notifications = await modeles.Notification.insertMany(
+    comptes.map(({ _id }) => ({
+      destinataire: _id,
+      type: 'CHANGEMENT_STATUT',
+      ticket: ticketId,
+      statut,
+    })),
+  );
+  for (const notification of notifications) {
+    diffuser(
+      roomUtilisateur(notification.destinataire),
+      'notification:nouvelle',
+      versClient(notification, ticket),
+    );
+  }
+}
+
+// Point d'entrée appelé après chaque changement de statut enregistré : notification dans
+// l'application, puis e-mail aux mêmes personnes. Ne lève jamais d'erreur : le statut est déjà
+// enregistré, une panne de notification ne doit pas faire échouer l'action. L'e-mail n'est pas
+// attendu (la réponse ne dépend pas du serveur SMTP) et reste envoyé aux personnes « exclues » :
+// l'exclusion n'évite que les doublons dans la cloche.
+// La notification et l'e-mail s'injectent pour tester une panne sans base de données.
+export async function prevenirChangementStatut(
+  ticketId,
+  statut,
+  auteurId,
+  { exclus = [], notifier = notifierChangementStatut, envoyerEmails = envoyerEmailsStatut } = {},
+) {
+  try {
+    await notifier(ticketId, statut, auteurId, { exclus });
+  } catch (err) {
+    console.error('Notification du changement de statut impossible :', err);
+  }
+  envoyerEmails(ticketId, auteurId);
 }
 
 // Mes notifications, les plus récentes d'abord, et le nombre de non lues (badge de la cloche)

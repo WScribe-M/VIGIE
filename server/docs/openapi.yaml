@@ -950,7 +950,8 @@ paths:
       summary: Lire un ticket
       description: >-
         Mêmes règles de visibilité que la liste. Un ticket que l'utilisateur ne peut pas voir répond
-        `404`, comme un ticket inexistant, pour ne pas révéler quels tickets existent.
+        `404`, comme un ticket inexistant, pour ne pas révéler quels tickets existent. Les notes
+        internes (VIGIE-47) sont retirées des commentaires pour un `CLIENT`.
       parameters:
         - $ref: '#/components/parameters/IdTicket'
       responses:
@@ -1529,8 +1530,15 @@ paths:
       summary: Ajouter un commentaire (CLIENT, GESTIONNAIRE, ADMIN)
       description: >-
         Tous ceux qui voient le ticket peuvent commenter : le demandeur, les suiveurs, les personnes
-        en copie et le support. Le `LECTEUR` est en lecture seule. Les commentaires sont visibles de
-        tous ceux qui voient le ticket. Auteur lu dans le jeton. Émet `ticket:modifie`.
+        en copie et le support. Le `LECTEUR` est en lecture seule. Un commentaire public est visible
+        de tous ceux qui voient le ticket et émet `ticket:modifie` dans `ticket:<id>`, `support`,
+        `pilotage` et les rooms `user:<id>` des personnes concernées. Auteur lu dans le jeton.
+
+
+        **Note interne** (VIGIE-47, `interne: true`) : réservée à `GESTIONNAIRE` et `ADMIN`. Visible
+        de `GESTIONNAIRE`, `ADMIN` et `LECTEUR`, jamais d'un `CLIENT` (demandeur, suiveur ou en copie
+        compris) : le serveur la retire des réponses selon le rôle lu dans le jeton. `ticket:modifie`
+        n'est émis que dans `ticket:<id>:interne`, et `updatedAt` du ticket n'est pas modifié.
       parameters:
         - $ref: '#/components/parameters/IdTicket'
       requestBody:
@@ -1546,25 +1554,50 @@ paths:
                   minLength: 1
                   maxLength: 2000
                   example: Le VPN fonctionne de nouveau depuis 10 h.
+                interne:
+                  type: boolean
+                  default: false
+                  description: >-
+                    Note interne, invisible des demandeurs (`GESTIONNAIRE`, `ADMIN` seulement).
       responses:
         '200':
-          description: Commentaire ajouté ; fiche du ticket avec ses commentaires.
+          description: >-
+            Commentaire ajouté ; fiche du ticket avec ses commentaires (sans les notes internes pour
+            un `CLIENT`).
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Ticket'
         '400':
-          description: Commentaire vide ou de plus de 2000 caractères.
+          description: >-
+            Commentaire vide ou de plus de 2000 caractères, ou `interne` qui n'est pas un booléen.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Erreur'
-              example:
-                message: Le commentaire ne peut pas être vide
+              examples:
+                vide:
+                  value:
+                    message: Le commentaire ne peut pas être vide
+                interne:
+                  value:
+                    message: 'Note interne : vrai ou faux attendu'
         '401':
           $ref: '#/components/responses/NonAuthentifie'
         '403':
-          $ref: '#/components/responses/Interdit'
+          description: >-
+            `LECTEUR` (lecture seule), ou `CLIENT` qui envoie `interne: true`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erreur'
+              examples:
+                lecteur:
+                  value:
+                    message: Accès en lecture seule
+                noteInterne:
+                  value:
+                    message: Seul le support peut écrire une note interne
         '404':
           description: Ticket inexistant ou invisible pour cet utilisateur (même réponse).
           content:
@@ -1641,6 +1674,91 @@ paths:
                   - domaine: A_QUALIFIER
                     priseEnCharge: { moyenneMinutes: null, nbTickets: 0 }
                     resolution: { moyenneMinutes: null, nbTickets: 0 }
+        '401':
+          $ref: '#/components/responses/NonAuthentifie'
+        '403':
+          $ref: '#/components/responses/Interdit'
+
+  /pilotage/qualite:
+    get:
+      tags: [Pilotage]
+      summary: Indicateurs de qualité du support (GESTIONNAIRE, ADMIN, LECTEUR)
+      description: >-
+        Calculés par agrégation MongoDB sur tous les tickets (VIGIE-34). Les taux sont des
+        pourcentages entiers, `null` quand le dénominateur est nul. **Retard** : tickets en retard
+        (mêmes règles que `/pilotage/compteurs`) sur les tickets ouverts. **Requalification** :
+        tickets dont la priorité a été requalifiée au moins une fois, sur tous les tickets.
+        **Réouverture** : tickets rouverts après contestation, sur les tickets terminés (rouverts
+        compris). **Canaux** : un élément par canal, dans l'ordre de `Canal`. **Doublons évités** :
+        rattachements « Je suis aussi concerné » (les doublons marqués par le support ne comptent
+        pas). **Satisfaction** : moyenne des notes de 1 à 5 sur une décimale, `null` sans avis.
+      responses:
+        '200':
+          description: Indicateurs de qualité.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  [
+                    total,
+                    retard,
+                    requalification,
+                    reouverture,
+                    canaux,
+                    doublonsEvites,
+                    satisfaction,
+                  ]
+                properties:
+                  total: { type: integer, minimum: 0 }
+                  retard:
+                    type: object
+                    required: [enRetard, ouverts, taux]
+                    properties:
+                      enRetard: { type: integer }
+                      ouverts: { type: integer }
+                      taux: { type: integer, nullable: true }
+                  requalification:
+                    type: object
+                    required: [nbTickets, total, taux]
+                    properties:
+                      nbTickets: { type: integer }
+                      total: { type: integer }
+                      taux: { type: integer, nullable: true }
+                  reouverture:
+                    type: object
+                    required: [nbTickets, termines, taux]
+                    properties:
+                      nbTickets: { type: integer }
+                      termines: { type: integer }
+                      taux: { type: integer, nullable: true }
+                  canaux:
+                    type: array
+                    items:
+                      type: object
+                      required: [canal, nbTickets]
+                      properties:
+                        canal: { type: string, enum: [APPLICATION, TELEPHONE, EMAIL, DIRECT] }
+                        nbTickets: { type: integer }
+                  doublonsEvites: { type: integer, minimum: 0 }
+                  satisfaction:
+                    type: object
+                    required: [moyenne, nbAvis]
+                    properties:
+                      moyenne: { type: number, nullable: true, minimum: 1, maximum: 5 }
+                      nbAvis: { type: integer, minimum: 0 }
+              example:
+                total: 240
+                retard: { enRetard: 6, ouverts: 54, taux: 11 }
+                requalification: { nbTickets: 29, total: 240, taux: 12 }
+                reouverture: { nbTickets: 8, termines: 196, taux: 4 }
+                canaux:
+                  - { canal: APPLICATION, nbTickets: 170 }
+                  - { canal: TELEPHONE, nbTickets: 40 }
+                  - { canal: EMAIL, nbTickets: 22 }
+                  - { canal: DIRECT, nbTickets: 8 }
+                doublonsEvites: 17
+                satisfaction: { moyenne: 4.6, nbAvis: 52 }
         '401':
           $ref: '#/components/responses/NonAuthentifie'
         '403':
@@ -2063,10 +2181,18 @@ components:
             statut:
               $ref: '#/components/schemas/Statut'
               description: >-
-                Relances seulement (VIGIE-21) : statut actuel du ticket, pour dire ce qui est
-                attendu (`EN_ATTENTE_DEMANDEUR` : une réponse ; `TERMINE` : confirmer ou contester).
-                Une relance est envoyée au demandeur seul, REMINDER_DELAY_DAYS jours après l'entrée
-                dans l'un de ces statuts, une seule fois par entrée.
+                Relances (VIGIE-21) : statut actuel du ticket, pour dire ce qui est attendu
+                (`EN_ATTENTE_DEMANDEUR` : une réponse ; `TERMINE` : confirmer ou contester). Une
+                relance est envoyée au demandeur seul, REMINDER_DELAY_DAYS jours après l'entrée dans
+                l'un de ces statuts, une seule fois par entrée, dans l'application et par e-mail
+                (VIGIE-22).
+                Changements de statut (`CHANGEMENT_STATUT`, VIGIE-22) : le statut pris à la date de
+                la notification. Envoyée, dans l'application et par e-mail, au demandeur, aux
+                suiveurs et aux personnes en copie, sauf à l'auteur du changement et aux comptes
+                désactivés ; sans doublon dans la cloche (le technicien d'un ticket rouvert reçoit
+                seulement `CHANGEMENT_STATUT` ou `TICKET_CONTESTE`, le demandeur et les suiveurs d'un
+                doublon seulement `TICKET_RATTACHE`). Aussi envoyée au technicien quand un collègue
+                rouvre son ticket (VIGIE-30) : c'est alors le statut actuel.
         minutesParJour:
           type: integer
           description: >-
@@ -2282,6 +2408,11 @@ components:
                   description: Affiché dans l'en-tête de la bulle (VIGIE-52).
         texte:
           type: string
+        interne:
+          type: boolean
+          description: >-
+            Note interne (VIGIE-47), jamais renvoyée à un `CLIENT`. Un commentaire enregistré avant
+            VIGIE-47 peut ne pas avoir ce champ : il est public.
         date:
           type: string
           format: date-time
@@ -2414,7 +2545,8 @@ components:
               type: array
               description: >-
                 Commentaires (VIGIE-29), par ordre d'ajout, visibles de tous ceux qui voient le
-                ticket.
+                ticket. Les notes internes (VIGIE-47) n'y figurent que pour `GESTIONNAIRE`, `ADMIN`
+                et `LECTEUR` : elles sont retirées pour un `CLIENT` selon le rôle lu dans le jeton.
               items:
                 $ref: '#/components/schemas/Commentaire'
             transitionsPossibles:

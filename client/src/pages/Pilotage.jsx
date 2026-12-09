@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { appelerApi } from '../api.js';
 import { DelaisParDomaine } from '../composants/DelaisParDomaine.jsx';
 import { EmptyState, ErrorState, Skeleton } from '../composants/Etats.jsx';
+import { IndicateursQualite } from '../composants/IndicateursQualite.jsx';
 import { StatusBadge } from '../composants/StatusBadge.jsx';
 import { PageHeader } from '../composants/PageHeader.jsx';
 import { TRAIT_ICONE } from '../styles/icones.js';
@@ -19,10 +20,14 @@ export function Pilotage() {
 
   const actualiser = useCallback(() => {
     const numero = ++derniereRequete.current;
-    Promise.all([appelerApi('/pilotage/compteurs'), appelerApi('/pilotage/delais')])
-      .then(([compteurs, delais]) => {
+    Promise.all([
+      appelerApi('/pilotage/compteurs'),
+      appelerApi('/pilotage/delais'),
+      appelerApi('/pilotage/qualite'),
+    ])
+      .then(([compteurs, delais, qualite]) => {
         if (numero !== derniereRequete.current) return;
-        setDonnees({ compteurs, delais });
+        setDonnees({ compteurs, delais, qualite });
         setErreur(false);
       })
       .catch(() => {
@@ -36,6 +41,8 @@ export function Pilotage() {
     // On relit l'API après chaque événement et chaque reconnexion (source de vérité).
     socket.on('ticket:cree', actualiser);
     socket.on('ticket:modifie', actualiser);
+    // « Je suis aussi concerné » : un doublon de plus est évité (VIGIE-34)
+    socket.on('suiveur:ajoute', actualiser);
     socket.on('connect', actualiser);
     // Une échéance peut passer sans modification du ticket : recalcul toutes les minutes.
     const minuteur = setInterval(actualiser, 60_000);
@@ -45,6 +52,7 @@ export function Pilotage() {
       ++refRequete.current;
       socket.off('ticket:cree', actualiser);
       socket.off('ticket:modifie', actualiser);
+      socket.off('suiveur:ajoute', actualiser);
       socket.off('connect', actualiser);
     };
   }, [actualiser]);
@@ -52,7 +60,14 @@ export function Pilotage() {
   const compteurs = donnees?.compteurs;
   const cartes = compteurs && [
     { titre: 'Tickets ouverts', nombre: compteurs.ouverts, icone: Ticket },
-    { titre: 'En retard', nombre: compteurs.enRetard, icone: Clock3, alerte: true },
+    {
+      titre: 'En retard',
+      nombre: compteurs.enRetard,
+      icone: Clock3,
+      alerte: true,
+      // Taux de tickets en retard (VIGIE-34), sur les tickets ouverts
+      taux: donnees.qualite.retard.taux,
+    },
   ];
 
   return (
@@ -87,13 +102,20 @@ export function Pilotage() {
         ) : (
           <>
             <div className={styles.kpis}>
-              {cartes.map(({ titre, nombre, icone: Icone, alerte }) => (
+              {cartes.map(({ titre, nombre, icone: Icone, alerte, taux }) => (
                 <div className={`${styles.kpi} ${alerte ? styles.alerte : ''}`} key={titre}>
                   <div className={styles.kpiTitre}>
                     <span>{titre}</span>
                     <Icone size={18} strokeWidth={TRAIT_ICONE} aria-hidden="true" />
                   </div>
-                  <strong className="text-numeric-xl chiffres">{nombre}</strong>
+                  <div className={styles.valeurs}>
+                    <strong className="text-numeric-xl chiffres">{nombre}</strong>
+                    {taux !== undefined && (
+                      <span className={`${styles.taux} chiffres`}>
+                        {taux === null ? '—' : `${taux}\u00a0%`}
+                      </span>
+                    )}
+                  </div>
                 </div>
               ))}
             </div>
@@ -114,6 +136,9 @@ export function Pilotage() {
               </p>
             </section>
           </>
+        )}
+        {donnees && !erreur && compteurs.total > 0 && (
+          <IndicateursQualite qualite={donnees.qualite} />
         )}
         {donnees && !erreur && <DelaisParDomaine {...donnees.delais} />}
       </section>

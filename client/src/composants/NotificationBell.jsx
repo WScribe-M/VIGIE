@@ -3,7 +3,12 @@ import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { useNotifications } from '../notifications/NotificationsContext.jsx';
 import { TRAIT_ICONE } from '../styles/icones.js';
-import { LIBELLES_PRIORITE, LIBELLES_SLA, NIVEAU_SLA_PAR_ALERTE } from '../styles/libelles.js';
+import {
+  LIBELLES_PRIORITE,
+  LIBELLES_SLA,
+  LIBELLES_STATUT,
+  NIVEAU_SLA_PAR_ALERTE,
+} from '../styles/libelles.js';
 import { formaterDateHeure } from '../utils/dates.js';
 import { detailSla } from '../utils/sla.js';
 import styles from './NotificationBell.module.css';
@@ -28,6 +33,14 @@ const DETAILS_RELANCE = {
   TERMINE: 'Le problème est-il résolu ?',
 };
 
+// Détail d'une ligne hors alerte SLA : ce qui est attendu (relance), le nouveau statut (changement de
+// statut, VIGIE-22) ou, par défaut, la priorité du ticket
+function detailLigne(type, ticket) {
+  if (type === 'RELANCE') return DETAILS_RELANCE[ticket?.statut];
+  if (type === 'CHANGEMENT_STATUT' && ticket?.statut) return LIBELLES_STATUT[ticket.statut];
+  return ticket && LIBELLES_PRIORITE[ticket.prioriteFinale];
+}
+
 // Titre, icône et détail de la ligne. Une alerte SLA (VIGIE-20) reprend les mots du badge de délai
 // (libelles.js) et le temps restant (« reste 34 min », « retard de 3 h »), comme la fiche 11 ;
 // les autres types montrent la priorité du ticket.
@@ -36,10 +49,7 @@ function contenuLigne({ type, niveau, ticket, minutesParJour }) {
     return {
       titre: TITRES[type] ?? 'Notification',
       Icone: Ticket,
-      detail:
-        type === 'RELANCE'
-          ? DETAILS_RELANCE[ticket?.statut]
-          : ticket && LIBELLES_PRIORITE[ticket.prioriteFinale],
+      detail: detailLigne(type, ticket),
     };
   }
   const niveauSla = NIVEAU_SLA_PAR_ALERTE[niveau];

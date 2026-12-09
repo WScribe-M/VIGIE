@@ -10,7 +10,9 @@ const {
   attribuerTechnicien,
   noterSatisfaction,
   preparerAttribution,
+  roomsDuCommentaire,
   verifierCommentaire,
+  verifierNoteInterne,
   verifierSatisfaction,
 } = await import('../../src/services/ticketInteractionService.js');
 const { Ticket, User } = await import('../../src/models/index.js');
@@ -223,10 +225,14 @@ describe('ajouterCommentaire', () => {
     );
     mock.method(Ticket, 'findById', () => requete(ticketLu()));
     const ticket = await ajouterCommentaire(TICKET_ID, { texte: ' Merci ' }, CLIENT, MAINTENANT);
-    const [, miseAJour] = ecriture.mock.calls[0].arguments;
+    const [, miseAJour, options] = ecriture.mock.calls[0].arguments;
     assert.deepEqual(miseAJour, {
-      $push: { commentaires: { auteur: CLIENT.id, texte: 'Merci', date: MAINTENANT } },
+      $push: {
+        commentaires: { auteur: CLIENT.id, texte: 'Merci', interne: false, date: MAINTENANT },
+      },
     });
+    // Commentaire public : updatedAt avance (« Dernière modification »)
+    assert.equal(options.timestamps, true);
     assert.equal(ticket.reference, 'VIG-0027');
   });
 });
@@ -420,5 +426,113 @@ describe('noterSatisfaction', () => {
     await assert.rejects(noterSatisfaction(TICKET_ID, { satisfaction: 4 }, CLIENT, MAINTENANT), {
       status: 409,
     });
+  });
+});
+
+// Notes internes (VIGIE-47)
+const NOTE = {
+  _id: 'c2',
+  auteur: { _id: GESTIONNAIRE.id, prenom: 'Karim', nom: 'Benali', role: 'GESTIONNAIRE' },
+  texte: 'Même cause que l’incident du 3 nov.',
+  interne: true,
+};
+const PUBLIC = { _id: 'c1', auteur: { _id: CLIENT.id }, texte: 'Merci', interne: false };
+
+describe('verifierNoteInterne', () => {
+  it('sans drapeau : commentaire public', () => {
+    assert.equal(verifierNoteInterne({ texte: 'Bonjour' }, CLIENT), false);
+    assert.equal(verifierNoteInterne({ texte: 'Bonjour', interne: false }, CLIENT), false);
+  });
+
+  it('le support (GESTIONNAIRE, ADMIN) peut écrire une note interne', () => {
+    for (const role of ['GESTIONNAIRE', 'ADMIN']) {
+      assert.equal(verifierNoteInterne({ interne: true }, { id: 'x', role }), true, role);
+    }
+  });
+
+  it('un CLIENT qui envoie le drapeau : 403, le rôle vient du jeton', () => {
+    assert.throws(() => verifierNoteInterne({ interne: true }, CLIENT), { status: 403 });
+    // Un rôle glissé dans le corps de la requête ne change rien
+    assert.throws(() => verifierNoteInterne({ interne: true, role: 'ADMIN' }, CLIENT), {
+      status: 403,
+    });
+  });
+
+  it('drapeau qui n’est pas un booléen : 400', () => {
+    for (const interne of ['true', 1, null, {}]) {
+      assert.throws(() => verifierNoteInterne({ interne }, GESTIONNAIRE), { status: 400 });
+    }
+  });
+});
+
+describe('roomsDuCommentaire', () => {
+  const ticket = { _id: TICKET_ID, demandeur: CLIENT.id, suiveurs: [SOPHIE], enCopie: [] };
+
+  it('note interne : uniquement la room ticket:<id>:interne', () => {
+    const rooms = roomsDuCommentaire(ticket, true);
+    assert.deepEqual(rooms, [`ticket:${TICKET_ID}:interne`]);
+    // Ni la room du ticket (demandeur, suiveurs), ni une room personnelle
+    assert.ok(!rooms.includes(`ticket:${TICKET_ID}`));
+    assert.ok(rooms.every((room) => !room.startsWith('user:')));
+  });
+
+  it('commentaire public : la fiche, le support, le pilotage et les personnes concernées', () => {
+    assert.deepEqual(roomsDuCommentaire(ticket, false), [
+      `ticket:${TICKET_ID}`,
+      'support',
+      'pilotage',
+      `user:${CLIENT.id}`,
+      `user:${SOPHIE}`,
+    ]);
+  });
+});
+
+describe('ajouterCommentaire : note interne', () => {
+  it('un CLIENT ne peut pas écrire de note interne : 403, rien n’est écrit', async () => {
+    const ecriture = mock.method(Ticket, 'findOneAndUpdate', () => requete(null));
+    await assert.rejects(ajouterCommentaire(TICKET_ID, { texte: 'Psst', interne: true }, CLIENT), {
+      status: 403,
+    });
+    assert.equal(ecriture.mock.callCount(), 0);
+  });
+
+  it('le gestionnaire enregistre la note, sans changer updatedAt, et la relit', async () => {
+    const ecriture = mock.method(Ticket, 'findOneAndUpdate', () =>
+      requete({ _id: TICKET_ID, statut: 'EN_COURS', demandeur: CLIENT.id }),
+    );
+    mock.method(Ticket, 'findById', () => requete(ticketLu({ commentaires: [PUBLIC, NOTE] })));
+    mock.method(Ticket, 'find', () => requete([]));
+    const ticket = await ajouterCommentaire(
+      TICKET_ID,
+      { texte: NOTE.texte, interne: true },
+      GESTIONNAIRE,
+      MAINTENANT,
+    );
+    const [, miseAJour, options] = ecriture.mock.calls[0].arguments;
+    assert.deepEqual(miseAJour.$push.commentaires, {
+      auteur: GESTIONNAIRE.id,
+      texte: NOTE.texte,
+      interne: true,
+      date: MAINTENANT,
+    });
+    // Le demandeur verrait « Dernière modification » changer : updatedAt reste tel quel
+    assert.equal(options.timestamps, false);
+    assert.deepEqual(
+      ticket.commentaires.map((c) => c._id),
+      ['c1', 'c2'],
+    );
+  });
+
+  it('la réponse au commentaire d’un CLIENT ne contient pas les notes internes', async () => {
+    mock.method(Ticket, 'findOneAndUpdate', () =>
+      requete({ _id: TICKET_ID, statut: 'EN_COURS', demandeur: CLIENT.id }),
+    );
+    mock.method(Ticket, 'findById', () => requete(ticketLu({ commentaires: [NOTE, PUBLIC] })));
+    const ticket = await ajouterCommentaire(TICKET_ID, { texte: 'Merci' }, CLIENT, MAINTENANT);
+    assert.deepEqual(
+      ticket.commentaires.map((c) => c._id),
+      ['c1'],
+    );
+    assert.ok(ticket.commentaires.every((c) => !c.interne));
   });
 });

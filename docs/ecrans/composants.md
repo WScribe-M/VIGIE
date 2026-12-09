@@ -129,7 +129,7 @@ Pétrole + coche blanche ; en cours = contour Pétrole + point 10 px, libellé 7
 message avec le motif. Trait 2 px Pétrole (Sable après le jalon courant).
 Messages : « Votre demande est arrivée. Résolution prévue avant le 20/11 à 11 h. » · « Mamadou Koné s’en occupe depuis
 11:02. Prochaine étape : résolution prévue avant 16:24. » · « Le support attend votre réponse. Le délai reprendra
-dès que vous aurez répondu. » · « Résolu le 14 nov. Confirmez, ou contestez jusqu’au JJ/MM. » · « Abandonné :
+quand le support reprendra votre demande. » · « Résolu le 14 nov. Confirmez, ou contestez jusqu’au JJ/MM. » · « Abandonné :
 rattaché à INC-1015 (doublon). Vous suivez désormais ce ticket. »
 
 ## TimelineItem
@@ -147,7 +147,8 @@ frise (la prise en charge, tracée en deux entrées statut + technicien, n’en 
 
 Voir [06](06-fiche-ticket-gestionnaire.md). Reçue : fond blanc, bordure Sable, rayon `4px 14px 14px 14px`.
 Envoyée : fond `--color-brand-100`, texte `--color-brand-900`, rayon `14px 4px 14px 14px`, à droite.
-Note interne : fond Lin, bordure `1px dashed --color-neutral-400`, étiquette `eye-off` « Note interne ».
+Note interne (prop `interne`, VIGIE-47) : fond Lin, bordure `1px dashed --color-neutral-400`, étiquette `eye-off` « Note interne »
+en fin d'en-tête ; la case « Note interne (invisible des demandeurs) » sous le champ de `EchangesTicket`, support seulement.
 Marges 10 × 14, 14/20, largeur max. 78–80 %. Codée dans `CommentBubble.jsx` ; la carte à onglets des fiches 05 / 06 (fil, champ de réponse, historique) dans `EchangesTicket.jsx` (VIGIE-52). « en train d’écrire… » : 3 points de 6 px Taupe, opacité
 0,25 → 1 en 1,2 s, décalés de 0,2 s.
 

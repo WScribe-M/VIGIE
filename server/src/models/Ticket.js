@@ -17,6 +17,9 @@ const commentaireSchema = new mongoose.Schema(
   {
     auteur: { type: ObjectId, ref: 'User', required: true },
     texte: { type: String, required: true, trim: true },
+    // Note interne (VIGIE-47) : échange du support, jamais renvoyé ni émis vers un CLIENT
+    // (commentairesVisibles dans visibiliteService, room ticket:<id>:interne)
+    interne: { type: Boolean, default: false },
   },
   { timestamps: { createdAt: 'date', updatedAt: false } },
 );
