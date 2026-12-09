@@ -8,6 +8,8 @@ import {
   GitMerge,
   History,
   Layers,
+  Monitor,
+  PenLine,
   RotateCcw,
   Ticket,
   User,
@@ -32,8 +34,8 @@ import { PiecesJointesTicket } from '../composants/PiecesJointesTicket.jsx';
 import { PriorityBadge } from '../composants/PriorityBadge.jsx';
 import { ProgressTracker } from '../composants/ProgressTracker.jsx';
 import { StatusBadge } from '../composants/StatusBadge.jsx';
-import { IconeService, TRAIT_ICONE } from '../styles/icones.js';
-import { LIBELLES_DOMAINE, LIBELLES_PRIORITE } from '../styles/libelles.js';
+import { ICONES_CANAL, IconeService, TRAIT_ICONE } from '../styles/icones.js';
+import { LIBELLES_CANAL, LIBELLES_DOMAINE, LIBELLES_PRIORITE } from '../styles/libelles.js';
 import { socket } from '../tempsReel/socket.js';
 import { formaterDateHeure, formaterEcheance, formaterJourMois } from '../utils/dates.js';
 import styles from './FicheTicket.module.css';
@@ -50,6 +52,12 @@ const MOTIF_MIN = 10;
 const COMMENTAIRE_MAX = 2000;
 const STATUTS_CLOS = ['TERMINE', 'ABANDONNE'];
 const ICONE_16 = { size: 16, strokeWidth: TRAIT_ICONE, 'aria-hidden': true };
+
+// L'application n'a pas d'icône de canal dans icones.js : écran par défaut
+const iconeCanal = (canal) => {
+  const Icone = ICONES_CANAL[canal] ?? Monitor;
+  return <Icone {...ICONE_16} />;
+};
 
 const nomComplet = (personne) => (personne ? `${personne.prenom} ${personne.nom}` : '');
 
@@ -562,6 +570,17 @@ export function FicheTicket() {
                   <Information icone={<UserRound {...ICONE_16} />} libelle="Demandeur">
                     <Personne personne={ticket.demandeur} />
                   </Information>
+                  {/* VIGIE-14 : canal d'origine, et créateur quand le ticket est saisi pour un tiers */}
+                  {ticket.canal && (
+                    <Information icone={iconeCanal(ticket.canal)} libelle="Canal">
+                      {LIBELLES_CANAL[ticket.canal]}
+                    </Information>
+                  )}
+                  {ticket.createur && ticket.createur._id !== ticket.demandeur?._id && (
+                    <Information icone={<PenLine {...ICONE_16} />} libelle="Créé par">
+                      <Personne personne={ticket.createur} />
+                    </Information>
+                  )}
                 </>
               )}
               <Information icone={<User {...ICONE_16} />} libelle="Technicien">

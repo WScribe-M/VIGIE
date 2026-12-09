@@ -1,10 +1,14 @@
 import { Router } from 'express';
-import { creer, lister, modifier } from '../controllers/utilisateurController.js';
+import { creer, lister, modifier, rechercher } from '../controllers/utilisateurController.js';
 import { autoriser } from '../middlewares/auth.js';
 
 export const utilisateurRoutes = Router();
 
-// Administration des utilisateurs et des rôles (VIGIE-37) : ADMIN seulement, sur toutes les routes
+// Annuaire des demandeurs (VIGIE-14) : le support y cherche le Client pour qui il crée un ticket.
+// Déclarée avant le filtre ADMIN ci-dessous, avec ses propres rôles.
+utilisateurRoutes.get('/annuaire', autoriser('GESTIONNAIRE', 'ADMIN'), rechercher);
+
+// Administration des utilisateurs et des rôles (VIGIE-37) : ADMIN seulement, sur les routes suivantes
 utilisateurRoutes.use(autoriser('ADMIN'));
 
 utilisateurRoutes.get('/', lister);

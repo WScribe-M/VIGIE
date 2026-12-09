@@ -11,7 +11,9 @@ import {
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { appelerApi } from '../api.js';
+import { useAuth } from '../auth/AuthContext.jsx';
 import { Button } from '../composants/Button.jsx';
+import { ChampDemandeur } from '../composants/ChampDemandeur.jsx';
 import { TextArea, TextField } from '../composants/Champs.jsx';
 import { ChoiceGroup } from '../composants/ChoiceCard.jsx';
 import { DelayEstimate } from '../composants/DelayEstimate.jsx';
@@ -20,6 +22,7 @@ import { ErrorState, Skeleton } from '../composants/Etats.jsx';
 import { PageHeader } from '../composants/PageHeader.jsx';
 import { PiecesJointesCreation } from '../composants/PiecesJointesCreation.jsx';
 import {
+  ICONES_CANAL,
   ICONES_IMPACT,
   ICONES_URGENCE,
   IconeService,
@@ -29,6 +32,7 @@ import {
 import {
   DESCRIPTIONS_IMPACT,
   DESCRIPTIONS_URGENCE,
+  LIBELLES_CANAL,
   LIBELLES_IMPACT,
   LIBELLES_URGENCE,
 } from '../styles/libelles.js';
@@ -57,10 +61,27 @@ const optionsDe = (libelles, descriptions, icones) =>
 const OPTIONS_IMPACT = optionsDe(LIBELLES_IMPACT, DESCRIPTIONS_IMPACT, ICONES_IMPACT);
 const OPTIONS_URGENCE = optionsDe(LIBELLES_URGENCE, DESCRIPTIONS_URGENCE, ICONES_URGENCE);
 
-const VIDE = { titre: '', probleme: '', depuis: '', messageErreur: '', service: null };
+// Canaux proposés au support (fiche 04) : « Vigie » est réservé aux tickets créés par le demandeur
+const OPTIONS_CANAL = ['TELEPHONE', 'EMAIL', 'DIRECT'].map((valeur) => ({
+  valeur,
+  titre: LIBELLES_CANAL[valeur],
+  icone: ICONES_CANAL[valeur],
+}));
 
-function verifierEtape1(champs) {
+const VIDE = {
+  titre: '',
+  probleme: '',
+  depuis: '',
+  messageErreur: '',
+  service: null,
+  demandeur: null,
+  canal: null,
+};
+
+function verifierEtape1(champs, support) {
   const erreurs = {};
+  if (support && !champs.demandeur) erreurs.demandeur = 'Choisissez le demandeur.';
+  if (support && !champs.canal) erreurs.canal = 'Choisissez le canal d’origine.';
   if (!champs.titre.trim()) erreurs.titre = 'Le titre est obligatoire.';
   if (!champs.probleme.trim()) erreurs.probleme = 'Décrivez ce qui se passe.';
   if (!champs.depuis.trim()) erreurs.depuis = 'Indiquez depuis quand.';
@@ -145,7 +166,7 @@ function RattachementReussi({ ticket }) {
   );
 }
 
-function Confirmation({ ticket }) {
+function Confirmation({ ticket, demandeur }) {
   const navigate = useNavigate();
   return (
     <div className={styles.confirmation} role="status">
@@ -157,16 +178,30 @@ function Confirmation({ ticket }) {
       />
       <h2 className={styles.titreConfirmation}>Ticket {ticket.reference} créé</h2>
       <p className={styles.texteConfirmation}>
-        Résolution prévue avant {formaterEcheance(ticket.echeanceSla)}. Chaque étape vous sera
-        notifiée ici et par e-mail.
+        Résolution prévue avant {formaterEcheance(ticket.echeanceSla)}.{' '}
+        {demandeur
+          ? 'Le demandeur est prévenu de la création.'
+          : 'Chaque étape vous sera notifiée ici et par e-mail.'}
       </p>
-      <Button onClick={() => navigate(`/tickets/${ticket._id}`)}>Suivre ma demande</Button>
+      <Button onClick={() => navigate(`/tickets/${ticket._id}`)}>
+        {demandeur ? 'Ouvrir le ticket' : 'Suivre ma demande'}
+      </Button>
     </div>
   );
 }
 
+// Annuaire des demandeurs : GET /utilisateurs/annuaire?q= (Gestionnaire et Administrateur)
+const rechercherDemandeurs = (q) =>
+  appelerApi(`/utilisateurs/annuaire?${new URLSearchParams({ q })}`);
+
 export function NouveauTicket() {
   const navigate = useNavigate();
+  const { utilisateur } = useAuth();
+  // Gestionnaire et Administrateur créent pour un tiers (VIGIE-14, fiche 04)
+  const support = utilisateur.role !== 'CLIENT';
+  const pageParente = support
+    ? { chemin: '/tickets', libelle: 'Tous les tickets' }
+    : { chemin: '/mes-demandes', libelle: 'Mes demandes' };
   const refBandeau = useRef(null);
   const [etape, setEtape] = useState(1);
   const [champs, setChamps] = useState(VIDE);
@@ -218,7 +253,8 @@ export function NouveauTicket() {
   // Une réponse arrivée après une frappe plus récente est ignorée (annulee) : elle ne remplace
   // jamais les suggestions du titre actuel.
   const titreRecherche = champs.titre.trim();
-  const recherche = titreRecherche.length >= RECHERCHE_MIN ? titreRecherche : null;
+  // Pas de suggestions de doublons pour le support : il décrit le problème d'un tiers
+  const recherche = !support && titreRecherche.length >= RECHERCHE_MIN ? titreRecherche : null;
   const cleRecherche = recherche && `${essaiRecherche}:${recherche}`;
   useEffect(() => {
     if (!cleRecherche) return;
@@ -283,7 +319,7 @@ export function NouveauTicket() {
 
   function continuer(event) {
     event.preventDefault();
-    const trouvees = verifierEtape1(champs);
+    const trouvees = verifierEtape1(champs, support);
     setErreurs(trouvees);
     setEnvois((n) => n + 1);
     if (!Object.keys(trouvees).length) setEtape(2);
@@ -312,6 +348,11 @@ export function NouveauTicket() {
       corps.append('service', champs.service);
       corps.append('impact', reponses.impact);
       corps.append('urgence', reponses.urgence);
+      // Création pour un tiers (VIGIE-14) : demandeur et canal, acceptés seulement du support
+      if (support) {
+        corps.append('demandeur', champs.demandeur._id);
+        corps.append('canal', champs.canal);
+      }
 
       for (const fichier of piecesJointes) {
         corps.append('piecesJointes', fichier);
@@ -333,7 +374,7 @@ export function NouveauTicket() {
 
   return (
     <>
-      <PageHeader retour={{ chemin: '/mes-demandes', libelle: 'Mes demandes' }} />
+      <PageHeader retour={pageParente} />
       <div className={styles.page}>
         <div className={styles.entete}>
           <h1 className="text-display-lg">Nouveau ticket</h1>
@@ -341,13 +382,34 @@ export function NouveauTicket() {
         </div>
 
         {ticketCree ? (
-          <Confirmation ticket={ticketCree} />
+          <Confirmation ticket={ticketCree} demandeur={support ? champs.demandeur : null} />
         ) : (
           <div className={styles.colonnes}>
             {etape === 1 ? (
               <form className={styles.formulaire} onSubmit={continuer} noValidate>
                 {nombreErreurs > 0 && (
                   <BandeauErreurs nombre={nombreErreurs} refBandeau={refBandeau} />
+                )}
+                {support && (
+                  <>
+                    <ChampDemandeur
+                      obligatoire
+                      aide="Gestionnaire : ticket créé pour un tiers."
+                      valeur={champs.demandeur}
+                      onChoisir={(personne) => changerChamp('demandeur', personne)}
+                      rechercher={rechercherDemandeurs}
+                      erreur={erreurs.demandeur}
+                    />
+                    <ChoiceGroup
+                      compacte
+                      question="Canal d’origine"
+                      obligatoire
+                      options={OPTIONS_CANAL}
+                      valeur={champs.canal}
+                      onChange={(canal) => changerChamp('canal', canal)}
+                      erreur={erreurs.canal}
+                    />
+                  </>
                 )}
                 <TextField
                   libelle="Titre"
@@ -416,7 +478,7 @@ export function NouveauTicket() {
 
                 <PiecesJointesCreation fichiers={piecesJointes} onChange={setPiecesJointes} />
                 <div className={styles.pied}>
-                  <Button variante="secondaire" onClick={() => navigate('/mes-demandes')}>
+                  <Button variante="secondaire" onClick={() => navigate(pageParente.chemin)}>
                     Annuler
                   </Button>
                   <Button type="submit" iconeApres={ArrowRight}>
@@ -473,15 +535,17 @@ export function NouveauTicket() {
             <aside className={styles.colonneDroite}>
               {etape === 1 ? (
                 <>
-                  <DuplicatePanel
-                    recherche={similaires?.titre}
-                    etat={etatDoublons}
-                    suggestions={similaires?.suggestions}
-                    rejoints={rejoints}
-                    rattachement={rattachement}
-                    onRejoindre={rejoindre}
-                    onReessayer={() => setEssaiRecherche((n) => n + 1)}
-                  />
+                  {!support && (
+                    <DuplicatePanel
+                      recherche={similaires?.titre}
+                      etat={etatDoublons}
+                      suggestions={similaires?.suggestions}
+                      rejoints={rejoints}
+                      rattachement={rattachement}
+                      onRejoindre={rejoindre}
+                      onReessayer={() => setEssaiRecherche((n) => n + 1)}
+                    />
+                  )}
                   <div className={styles.encart}>
                     <Info size={18} strokeWidth={TRAIT_ICONE} aria-hidden="true" />
                     {/* Texte de la fiche complété pour les données personnelles (cadrage 9.3 et 9.9,
@@ -509,6 +573,16 @@ export function NouveauTicket() {
                     </button>
                   </div>
                   <dl className={styles.rubriques}>
+                    {support && (
+                      <>
+                        <dt>Demandeur</dt>
+                        <dd>
+                          {champs.demandeur.prenom} {champs.demandeur.nom}
+                        </dd>
+                        <dt>Canal</dt>
+                        <dd>{LIBELLES_CANAL[champs.canal]}</dd>
+                      </>
+                    )}
                     <dt>Titre</dt>
                     <dd className={styles.recapTitre}>{champs.titre}</dd>
                     <dt>Service</dt>

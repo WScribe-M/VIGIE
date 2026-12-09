@@ -645,3 +645,73 @@ describe('filtreListe (VIGIE-6, visibilité de la liste)', () => {
     }
   });
 });
+
+describe('création pour un tiers (VIGIE-14)', () => {
+  const DEMANDEUR = '665a1f0c2b7e4a0000000077';
+  const GESTIONNAIRE = { id: '665a1f0c2b7e4a0000000002', role: 'GESTIONNAIRE' };
+  const pourTiers = (champs = {}) =>
+    corpsValide({ demandeur: DEMANDEUR, canal: 'TELEPHONE', ...champs });
+  const refuseSupport = (corps, message, role = 'GESTIONNAIRE') =>
+    assert.throws(
+      () => validerCreation(corps, role),
+      (err) => {
+        assert.equal(err.status, 400);
+        assert.match(err.message, message);
+        return true;
+      },
+    );
+
+  it('le support fournit le demandeur et le canal d’origine', () => {
+    for (const role of ['GESTIONNAIRE', 'ADMIN']) {
+      const champs = validerCreation(pourTiers(), role);
+      assert.equal(champs.demandeur, DEMANDEUR);
+      assert.equal(champs.canal, 'TELEPHONE');
+    }
+    for (const canal of ['TELEPHONE', 'EMAIL', 'DIRECT']) {
+      assert.equal(validerCreation(pourTiers({ canal }), 'GESTIONNAIRE').canal, canal);
+    }
+  });
+
+  it('le support doit choisir un demandeur valide et un canal parmi les trois', () => {
+    refuseSupport(corpsValide({ canal: 'EMAIL' }), /Demandeur invalide/);
+    refuseSupport(pourTiers({ demandeur: 'pas-un-id' }), /Demandeur invalide/);
+    refuseSupport(pourTiers({ demandeur: { $ne: null } }), /Demandeur invalide/);
+    refuseSupport(corpsValide({ demandeur: DEMANDEUR }), /Canal d’origine invalide/);
+    refuseSupport(pourTiers({ canal: 'FAX' }), /Canal d’origine invalide/);
+  });
+
+  it('APPLICATION n’est pas un canal à choisir : c’est celui du demandeur qui crée lui-même', () => {
+    refuseSupport(pourTiers({ canal: 'APPLICATION' }), /Canal d’origine invalide/);
+  });
+
+  it('un CLIENT ne choisit ni le demandeur ni le canal (le demandeur est dans le jeton)', () => {
+    refuse(pourTiers(), /Champ non autorisé : demandeur, canal/);
+    refuse(corpsValide({ canal: 'TELEPHONE' }), /Champ non autorisé : canal/);
+    assert.equal('demandeur' in validerCreation(corpsValide()), false);
+  });
+
+  it('le tiers devient le demandeur, le support reste le créateur, le canal est celui choisi', () => {
+    const champs = validerCreation(pourTiers({ canal: 'DIRECT' }), 'GESTIONNAIRE');
+    const ticket = preparerTicket(champs, GESTIONNAIRE, {
+      numero: 7,
+      domaine: 'RESEAU',
+      maintenant: new Date(2026, 10, 24, 10, 0),
+    });
+    assert.equal(ticket.demandeur, DEMANDEUR);
+    assert.equal(ticket.createur, GESTIONNAIRE.id);
+    assert.equal(ticket.canal, 'DIRECT');
+    // La première entrée de l'historique est au nom du demandeur : « a signalé l'incident »
+    assert.equal(ticket.historique[0].auteur, DEMANDEUR);
+  });
+
+  it('un ticket créé par le client lui-même : il est demandeur et créateur, canal APPLICATION', () => {
+    const ticket = preparerTicket(validerCreation(corpsValide()), CLIENT, {
+      numero: 8,
+      domaine: 'RESEAU',
+      maintenant: new Date(2026, 10, 24, 10, 0),
+    });
+    assert.equal(ticket.demandeur, CLIENT.id);
+    assert.equal(ticket.createur, CLIENT.id);
+    assert.equal(ticket.canal, 'APPLICATION');
+  });
+});

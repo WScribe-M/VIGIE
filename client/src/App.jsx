@@ -46,7 +46,9 @@ function App() {
             <Route element={<MiseEnPage />}>
               <Route element={<RouteProtegee roles={['CLIENT']} />}>
                 <Route path="/mes-demandes" element={<MesDemandes />} />
-                {/* Le gestionnaire crée pour un tiers avec un autre écran (fiche 04, VIGIE-14) */}
+              </Route>
+              {/* Client : pour lui-même ; Gestionnaire et Administrateur : pour un tiers (VIGIE-14) */}
+              <Route element={<RouteProtegee roles={['CLIENT', 'GESTIONNAIRE', 'ADMIN']} />}>
                 <Route path="/tickets/nouveau" element={<NouveauTicket />} />
               </Route>
               {/* Tous les rôles : l'API ne renvoie le ticket qu'à qui peut le voir */}
