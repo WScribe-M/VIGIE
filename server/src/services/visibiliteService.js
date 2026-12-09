@@ -30,3 +30,21 @@ export function peutVoirTicket(utilisateur, ticket) {
     contient(ticket.enCopie)
   );
 }
+
+// Notes internes (VIGIE-47, cadrage 3.1 et 5) : visibles du support et du LECTEUR, qui consulte
+// tout en lecture seule ; jamais d'un CLIENT, même demandeur ou suiveur. On liste les rôles
+// autorisés plutôt que « tout sauf CLIENT » : un rôle ajouté plus tard ne les verrait pas par défaut.
+const ROLES_NOTES_INTERNES = ['GESTIONNAIRE', 'ADMIN', 'LECTEUR'];
+
+export function peutVoirNotesInternes(utilisateur) {
+  return ROLES_NOTES_INTERNES.includes(utilisateur.role);
+}
+
+// Commentaires qu'un utilisateur a le droit de lire : sans les notes internes s'il n'y a pas droit.
+// Le rôle vient toujours du jeton (req.utilisateur), jamais d'un paramètre envoyé par le client.
+export function commentairesVisibles(commentaires = [], utilisateur) {
+  if (peutVoirNotesInternes(utilisateur)) {
+    return commentaires;
+  }
+  return commentaires.filter((commentaire) => commentaire.interne !== true);
+}

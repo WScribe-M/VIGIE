@@ -1,6 +1,7 @@
 import { config } from '../config/env.js';
 import { Ticket } from '../models/index.js';
 import { emettre, roomTicket } from '../socket/index.js';
+import { envoyerEmailRelance } from './emailService.js';
 import { notifierRelance } from './notificationService.js';
 import { dateLimiteContestation, DELAI_CONTESTATION_JOURS } from './statutService.js';
 
@@ -43,13 +44,21 @@ export function relanceDue(
   return ticket.statut !== 'TERMINE' || maintenant < dateLimiteContestation(ticket.dateCloture);
 }
 
+// Une relance prévient le demandeur dans l'application puis par e-mail (VIGIE-22). L'e-mail n'est pas
+// attendu : un serveur SMTP lent ne doit pas retarder les relances suivantes, et envoyerEmailRelance
+// journalise elle-même ses échecs.
+async function relancerDemandeur(ticketId, demandeurId) {
+  await notifierRelance(ticketId, demandeurId);
+  envoyerEmailRelance(ticketId, demandeurId);
+}
+
 // Une passe : renvoie le nombre de relances envoyées. Le modèle, la notification et la diffusion
 // s'injectent pour tester la passe sans base de données ni serveur Socket.io.
 export async function verifierRelances(
   maintenant = new Date(),
   {
     modele = Ticket,
-    notifier = notifierRelance,
+    notifier = relancerDemandeur,
     diffuser = emettre,
     delaiJours = config.relance.delaiJours,
   } = {},

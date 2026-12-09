@@ -74,7 +74,7 @@ Carte blanche, marges 20, écart 16 :
 - Informations : « Service » (`globe` selon le service) · « Technicien » (`user`) · « Signalé le » (`calendar`) · « Échéance » (`clock`) · « Concernés » (`users`, « 9 personnes, dont vous ») · « Pièce jointe » (`paperclip`) · « Description »
 - Onglets : « Échanges » · « Historique » ; en-tête de bulle : « Mamadou Koné · Gestionnaire · 11:02 », « Vous · Client · 11:20 »
 - « Mamadou Koné est en train d’écrire… » · champ : « Écrire un message au support… »
-- En attente : « Le support attend votre réponse » · « Répondre » · « Le délai reprendra dès votre réponse. »
+- En attente : « Le support attend votre réponse » · « Répondre » · « Le délai reprendra quand le support reprendra votre demande. » (voir ⚠)
 - Terminé : « Le problème est-il résolu ? » · « Karim Benali a clos le ticket : « … » (la **solution** saisie à la clôture, cadrage 9.9). Vous pouvez contester jusqu’au JJ/MM. » · « Votre satisfaction » · « Confirmer la résolution » · « Contester » · « Motif de la contestation * (si vous contestez) » · placeholder « Que se passe-t-il encore ? » · erreur « Le motif est obligatoire pour rouvrir le ticket. »
 - Erreur : icône `ticket` 32 Taupe · « Ce ticket n’existe plus ou ne vous est pas accessible » (20/600) · « INC-0999 a peut-être été fusionné avec un autre ticket. Retrouvez vos demandes depuis l’accueil. » · Primaire « Retour à mes demandes ».
 
@@ -91,6 +91,9 @@ Carte blanche, marges 20, écart 16 :
 
 - « Sans nouvelles d’ici le 23/11, le ticket sera clôturé. » → **aucune clôture automatique** (cadrage 3.1) :
   « Sans réponse de votre part, nous vous relancerons le JJ/MM. » (relance après 3 jours).
+- « Le délai reprendra dès votre réponse. » → **pas de reprise automatique** : le ticket reste en attente jusqu’à ce que
+  le technicien le reprenne (cadrage 3.1, décision du 09/12) : « Le délai reprendra quand le support reprendra votre
+  demande. »
 - « Vous pouvez contester jusqu’au 21/11 » → **15 jours** après le passage en Terminé (cadrage 3.1).
 - Suivi (décision 9.11) : **4 jalons** « Reçu → Vu par le support → Pris en charge → Terminé », et non les
   3 étapes de la maquette ; codé avec la fiche ticket (**VIGIE-7**), champ `vuParSupportLe`.

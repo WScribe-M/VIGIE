@@ -28,6 +28,7 @@ import {
   notifierNouveauTicket,
   notifierRattachement,
   notifierTechnicien,
+  prevenirChangementStatut,
 } from './notificationService.js';
 import { preparerDoublon } from './doublonService.js';
 import {
@@ -45,7 +46,11 @@ import {
   verifierChangement,
   verifierReouverture,
 } from './statutService.js';
-import { filtreTicketsVisibles, peutVoirTicket } from './visibiliteService.js';
+import {
+  commentairesVisibles,
+  filtreTicketsVisibles,
+  peutVoirTicket,
+} from './visibiliteService.js';
 // Position dans la file (VIGIE-41) : même ordre qu'« À traiter », prévenue de chaque changement
 import { signalerFileModifiee, TRI_FILE } from './suiviService.js';
 // Relances (VIGIE-21), importé à part : la ligne du slaService est aussi modifiée par VIGIE-24
@@ -295,7 +300,7 @@ export async function lireTicket(id, utilisateur, { marquerVu = true } = {}) {
     throw new ErreurHttp(404, 'Ticket introuvable');
   }
   const ticket = await Ticket.findById(id)
-    // Commentaires publics (VIGIE-29) : les notes internes (VIGIE-47) devront être retirées pour un CLIENT
+    // Commentaires (VIGIE-29) et notes internes (VIGIE-47), filtrées juste après selon le rôle
     .select(`${CHAMPS_FICHE} suiveurs enCopie historique commentaires piecesJointes`)
     .populate('service', 'nom')
     // Le rôle s'affiche dans l'en-tête des bulles (« Mamadou Koné · Gestionnaire », VIGIE-52)
@@ -309,6 +314,9 @@ export async function lireTicket(id, utilisateur, { marquerVu = true } = {}) {
   if (!ticket || !peutVoirTicket(utilisateur, ticket)) {
     throw new ErreurHttp(404, 'Ticket introuvable');
   }
+  // Notes internes (VIGIE-47) retirées dès la lecture pour un CLIENT, selon le rôle du jeton : toute
+  // réponse qui renvoie la fiche (GET, et chaque action qui se termine par lireTicket) en profite
+  ticket.commentaires = commentairesVisibles(ticket.commentaires, utilisateur);
   if (marquerVu) await marquerVuParSupport(ticket, utilisateur);
 
   // Motif du dernier abandon, affiché à la place de la frise (fiche 05)
@@ -459,6 +467,8 @@ export async function changerStatut(id, donnees, utilisateur) {
   }
   const { filtre, miseAJour } = preparerChangementStatut(actuel, donnees, utilisateur, new Date());
   await appliquerTransition(id, filtre, miseAJour);
+  // Notification et e-mail aux personnes concernées (VIGIE-22)
+  await prevenirChangementStatut(id, donnees.statut, utilisateur.id);
   // Un ticket NOUVEAU abandonné quitte la file (VIGIE-41)
   if (actuel.statut === 'NOUVEAU') await signalerFileModifiee();
   return lireTicket(id, utilisateur);
@@ -497,6 +507,8 @@ export async function prendreEnCharge(id, utilisateur) {
       },
     },
   );
+  // Le ticket passe En cours : notification et e-mail aux personnes concernées (VIGIE-22)
+  await prevenirChangementStatut(id, 'EN_COURS', utilisateur.id);
   // Le ticket quitte la file : ceux qui étaient derrière avancent (VIGIE-41)
   await signalerFileModifiee();
   return lireTicket(id, utilisateur);
@@ -922,6 +934,11 @@ export async function rouvrirTicket(id, donnees, utilisateur) {
     new Date(),
   );
   await appliquerTransition(id, filtre, miseAJour);
+  // Retour En cours : notification et e-mail aux personnes concernées, sauf l'auteur (le demandeur
+  // qui conteste). Le technicien a sa propre notification ci-dessous : il n'en reçoit pas deux.
+  await prevenirChangementStatut(id, 'EN_COURS', utilisateur.id, {
+    exclus: actuel.technicien ? [actuel.technicien] : [],
+  });
   if (actuel.technicien && String(actuel.technicien) !== String(utilisateur.id)) {
     await notifierTechnicien(
       id,
@@ -1091,6 +1108,10 @@ export async function marquerDoublon(id, donnees, utilisateur) {
         personne !== String(utilisateur.id) && liste.indexOf(personne) === index,
     );
   await notifierRattachement(principal._id, prevenus);
+  // Le doublon passe Abandonné (VIGIE-22). Dans la cloche, ceux qui viennent de recevoir « Ticket
+  // rattaché » n'ont pas de seconde notification : seules les personnes en copie en reçoivent une.
+  // L'e-mail part à tous, et précise le ticket principal qu'ils suivent désormais.
+  await prevenirChangementStatut(id, 'ABANDONNE', utilisateur.id, { exclus: prevenus });
   return lireTicket(id, utilisateur);
 }
 
