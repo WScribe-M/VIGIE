@@ -41,6 +41,8 @@ export function Pilotage() {
     // On relit l'API après chaque événement et chaque reconnexion (source de vérité).
     socket.on('ticket:cree', actualiser);
     socket.on('ticket:modifie', actualiser);
+    // « Je suis aussi concerné » : un doublon de plus est évité (VIGIE-34)
+    socket.on('suiveur:ajoute', actualiser);
     socket.on('connect', actualiser);
     // Une échéance peut passer sans modification du ticket : recalcul toutes les minutes.
     const minuteur = setInterval(actualiser, 60_000);
@@ -50,6 +52,7 @@ export function Pilotage() {
       ++refRequete.current;
       socket.off('ticket:cree', actualiser);
       socket.off('ticket:modifie', actualiser);
+      socket.off('suiveur:ajoute', actualiser);
       socket.off('connect', actualiser);
     };
   }, [actualiser]);
@@ -57,7 +60,14 @@ export function Pilotage() {
   const compteurs = donnees?.compteurs;
   const cartes = compteurs && [
     { titre: 'Tickets ouverts', nombre: compteurs.ouverts, icone: Ticket },
-    { titre: 'En retard', nombre: compteurs.enRetard, icone: Clock3, alerte: true },
+    {
+      titre: 'En retard',
+      nombre: compteurs.enRetard,
+      icone: Clock3,
+      alerte: true,
+      // Taux de tickets en retard (VIGIE-34), sur les tickets ouverts
+      taux: donnees.qualite.retard.taux,
+    },
   ];
 
   return (
@@ -92,13 +102,20 @@ export function Pilotage() {
         ) : (
           <>
             <div className={styles.kpis}>
-              {cartes.map(({ titre, nombre, icone: Icone, alerte }) => (
+              {cartes.map(({ titre, nombre, icone: Icone, alerte, taux }) => (
                 <div className={`${styles.kpi} ${alerte ? styles.alerte : ''}`} key={titre}>
                   <div className={styles.kpiTitre}>
                     <span>{titre}</span>
                     <Icone size={18} strokeWidth={TRAIT_ICONE} aria-hidden="true" />
                   </div>
-                  <strong className="text-numeric-xl chiffres">{nombre}</strong>
+                  <div className={styles.valeurs}>
+                    <strong className="text-numeric-xl chiffres">{nombre}</strong>
+                    {taux !== undefined && (
+                      <span className={`${styles.taux} chiffres`}>
+                        {taux === null ? '—' : `${taux}\u00a0%`}
+                      </span>
+                    )}
+                  </div>
                 </div>
               ))}
             </div>

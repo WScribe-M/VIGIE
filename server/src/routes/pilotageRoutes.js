@@ -14,5 +14,5 @@ pilotageRoutes.get('/delais', autoriser(...ROLES_PILOTAGE), delais);
 // VIGIE-32 : mêmes droits que les délais de VIGIE-24.
 pilotageRoutes.get('/compteurs', autoriser(...ROLES_PILOTAGE), compteurs);
 
-// VIGIE-26 : indicateurs de qualité, mêmes droits.
+// VIGIE-34 : indicateurs de qualité, mêmes droits.
 pilotageRoutes.get('/qualite', autoriser(...ROLES_PILOTAGE), qualite);

@@ -1579,7 +1579,7 @@ paths:
       tags: [Pilotage]
       summary: Indicateurs de qualité du support (GESTIONNAIRE, ADMIN, LECTEUR)
       description: >-
-        Calculés par agrégation MongoDB sur tous les tickets (VIGIE-26). Les taux sont des
+        Calculés par agrégation MongoDB sur tous les tickets (VIGIE-34). Les taux sont des
         pourcentages entiers, `null` quand le dénominateur est nul. **Retard** : tickets en retard
         (mêmes règles que `/pilotage/compteurs`) sur les tickets ouverts. **Requalification** :
         tickets dont la priorité a été requalifiée au moins une fois, sur tous les tickets.

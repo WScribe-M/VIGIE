@@ -158,11 +158,11 @@ describe('VIGIE-32 : compteurs de pilotage', () => {
   });
 });
 
-describe('indicateurs de qualité du pilotage (VIGIE-26)', () => {
+describe('indicateurs de qualité du pilotage (VIGIE-34)', () => {
   it('pipelineQualite : un seul $group, requalification sur les entrées « priorite »', async () => {
     const { pipelineQualite } = await import('../../src/services/pilotageService.js');
     const pipeline = pipelineQualite();
-    assert.equal(pipeline.length, 1);
+    assert.deepEqual(etape(pipeline, '$match'), {});
     const groupe = etape(pipeline, '$group');
     assert.equal(groupe._id, null);
     assert.deepEqual(groupe.requalifies.$sum.$cond[0], { $in: ['priorite', '$historique.champ'] });
@@ -220,10 +220,10 @@ describe('indicateurs de qualité du pilotage (VIGIE-26)', () => {
     const { indicateursQualite } = await import('../../src/services/pilotageService.js');
     const modele = {
       aggregate: async (pipeline) =>
-        pipeline[0].$group._id === null ? [{ total: 10, requalifies: 1 }] : [],
+        pipeline[1].$group._id === null ? [{ total: 10, requalifies: 1 }] : [],
       countDocuments: async () => 2,
     };
-    const qualite = await indicateursQualite(modele);
+    const qualite = await indicateursQualite({ id: 'u', role: 'LECTEUR' }, modele);
     assert.equal(qualite.total, 10);
     assert.equal(qualite.retard.taux, 100);
   });

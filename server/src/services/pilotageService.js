@@ -84,7 +84,7 @@ export async function calculerDelaisParDomaine(utilisateur, modele = Ticket) {
 // Statuts exclus du retard : délai suspendu ou ticket clos.
 const STATUTS_HORS_RETARD = ['TERMINE', 'ABANDONNE', 'EN_ATTENTE_DEMANDEUR'];
 
-// Même définition du retard pour les compteurs et le taux de retard (VIGIE-26)
+// Même définition du retard pour les compteurs et le taux de retard (VIGIE-34)
 function filtreEnRetard(maintenant) {
   return { statut: { $nin: STATUTS_HORS_RETARD }, echeanceSla: { $lte: maintenant } };
 }
@@ -110,14 +110,16 @@ export async function compteursPilotage(maintenant = new Date(), modele = Ticket
   };
 }
 
-// Indicateurs de qualité du support (VIGIE-26, cadrage 9.10) : taux de retard, de requalification et
+// Indicateurs de qualité du support (VIGIE-34, cadrage 9.10) : taux de retard, de requalification et
 // de réouverture, canal d'origine, doublons évités, satisfaction. Tout est calculé par MongoDB.
 
 // Un seul $group sur toute la collection : chaque indicateur est une somme conditionnelle.
 // « historique.champ » : tableau des champs tracés, pour savoir si une entrée d'un type existe.
-export function pipelineQualite() {
+// `filtreVisibilite` : tickets visibles de l'utilisateur (filtreTicketsVisibles), comme les délais.
+export function pipelineQualite(filtreVisibilite = {}) {
   const compter = (condition) => ({ $sum: { $cond: [condition, 1, 0] } });
   return [
+    { $match: filtreVisibilite },
     {
       $group: {
         _id: null,
@@ -150,8 +152,13 @@ export function pipelineQualite() {
   ];
 }
 
-export function pipelineCanaux() {
-  return [{ $group: { _id: '$canal', nbTickets: { $sum: 1 } } }];
+// Les tickets créés avant VIGIE-14 n'ont pas de champ canal en base (le défaut de Mongoose ne
+// s'applique pas à une agrégation) : ils viennent de l'application, comme le défaut du schéma.
+export function pipelineCanaux(filtreVisibilite = {}) {
+  return [
+    { $match: filtreVisibilite },
+    { $group: { _id: { $ifNull: ['$canal', 'APPLICATION'] }, nbTickets: { $sum: 1 } } },
+  ];
 }
 
 // Pourcentage entier (« 12 % ») ; null sans dénominateur, car 0 % voudrait dire « aucun problème »
@@ -188,12 +195,13 @@ export function mettreEnFormeQualite(global = {}, groupesCanaux = [], retard = {
   };
 }
 
-export async function indicateursQualite(modele = Ticket) {
+export async function indicateursQualite(utilisateur, modele = Ticket) {
+  const visibles = filtreTicketsVisibles(utilisateur);
   const [[global], canaux, enRetard, ouverts] = await Promise.all([
-    modele.aggregate(pipelineQualite()),
-    modele.aggregate(pipelineCanaux()),
-    modele.countDocuments(filtreEnRetard(new Date())),
-    modele.countDocuments({ statut: { $nin: ['TERMINE', 'ABANDONNE'] } }),
+    modele.aggregate(pipelineQualite(visibles)),
+    modele.aggregate(pipelineCanaux(visibles)),
+    modele.countDocuments({ ...filtreEnRetard(new Date()), ...visibles }),
+    modele.countDocuments({ ...visibles, statut: { $nin: ['TERMINE', 'ABANDONNE'] } }),
   ]);
   return mettreEnFormeQualite(global, canaux, { enRetard, ouverts });
 }

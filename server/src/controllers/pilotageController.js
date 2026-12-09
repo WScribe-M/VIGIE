@@ -16,7 +16,7 @@ export async function compteurs(req, res) {
   res.status(200).json(await compteursPilotage());
 }
 
-// Indicateurs de qualité du support (VIGIE-26)
+// Indicateurs de qualité du support (VIGIE-34)
 export async function qualite(req, res) {
-  res.status(200).json(await indicateursQualite());
+  res.status(200).json(await indicateursQualite(req.utilisateur));
 }

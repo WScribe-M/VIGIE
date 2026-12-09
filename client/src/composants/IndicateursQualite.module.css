@@ -1,7 +1,7 @@
-/* Indicateurs de qualité du Pilotage (VIGIE-26) : cartes KPI, taux, canal d'origine (fiche 09) */
+/* Indicateurs de qualité du Pilotage (VIGIE-34) : cartes KPI, taux, canal d'origine (fiche 09) */
 .kpis {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-6);
 }
 
@@ -26,11 +26,6 @@
   margin: 0 0 var(--space-2);
 }
 
-.alerte {
-  border-left-color: var(--color-sla-retard-fg);
-  color: var(--color-sla-retard-fg);
-}
-
 .titre {
   display: flex;
   align-items: center;
@@ -44,10 +39,6 @@
   margin: 0;
   font-size: 13px;
   color: var(--color-neutral-700);
-}
-
-.alerte .detail {
-  color: inherit;
 }
 
 .taux {
@@ -75,7 +66,7 @@
   gap: 2px;
   height: 16px;
   overflow: hidden;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   background: var(--color-neutral-100);
 }
 
