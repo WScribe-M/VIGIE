@@ -1,5 +1,5 @@
 import mongoose from 'mongoose';
-import { NIVEAUX_ALERTE_SLA, TYPES_NOTIFICATION } from './constantes.js';
+import { NIVEAUX_ALERTE_SLA, STATUTS, TYPES_NOTIFICATION } from './constantes.js';
 
 // Enregistrée en base avant d'être émise par Socket.io : rien n'est perdu hors ligne
 const notificationSchema = new mongoose.Schema(
@@ -9,6 +9,9 @@ const notificationSchema = new mongoose.Schema(
     ticket: { type: mongoose.Schema.Types.ObjectId, ref: 'Ticket' },
     // Alerte SLA seulement : ORANGE (échéance proche) ou ROUGE (en retard), jamais AUCUNE
     niveau: { type: String, enum: NIVEAUX_ALERTE_SLA.filter((niveau) => niveau !== 'AUCUNE') },
+    // Changement de statut seulement (VIGIE-22) : le statut pris à ce moment-là. Le ticket a pu
+    // changer encore depuis, la notification doit dire ce qui s'est passé à sa date.
+    statut: { type: String, enum: STATUTS },
     lu: { type: Boolean, default: false },
   },
   { timestamps: { createdAt: 'date', updatedAt: false } },

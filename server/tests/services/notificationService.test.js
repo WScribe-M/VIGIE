@@ -4,8 +4,13 @@ import { describe, it } from 'node:test';
 process.env.MONGODB_URI ??= 'mongodb://localhost:27017/vigie-test';
 process.env.JWT_SECRET ??= 'secret-de-test';
 
-const { notifierAlerteSla, notifierCreationPourTiers, notifierRelance } =
-  await import('../../src/services/notificationService.js');
+const {
+  notifierAlerteSla,
+  notifierChangementStatut,
+  notifierCreationPourTiers,
+  notifierRelance,
+  prevenirChangementStatut,
+} = await import('../../src/services/notificationService.js');
 
 // Faux modèles : ils reproduisent la règle de MongoDB (le filtre role + actif) sur quelques comptes
 const COMPTES = [
@@ -211,5 +216,122 @@ describe('notifierRelance : relance du demandeur (VIGIE-21)', () => {
     await notifierRelance('t1', 'parti', { modeles, diffuser });
     assert.equal(enregistrees.length, 0);
     assert.equal(diffusions.length, 0);
+  });
+});
+
+describe('notifierChangementStatut : notification d’un changement de statut (VIGIE-22)', () => {
+  // Ticket : un demandeur, deux suiveurs (dont un désactivé, et le demandeur en double), une copie
+  const TICKET = {
+    _id: 't1',
+    numero: 42,
+    titre: 'VPN coupé',
+    prioriteFinale: 'HAUTE',
+    statut: 'EN_COURS',
+    service: { nom: 'VPN' },
+    demandeur: 'awa',
+    suiveurs: ['lea', 'parti', 'awa'],
+    enCopie: ['marc'],
+  };
+  const ACTIFS = ['awa', 'lea', 'marc', 'gestionnaire'];
+
+  async function notifier(auteurId, options = {}) {
+    const enregistrees = [];
+    const diffusions = [];
+    const modeles = {
+      Ticket: {
+        findById: () => ({
+          select: () => ({ populate: () => ({ lean: async () => TICKET }) }),
+        }),
+      },
+      User: {
+        // Reproduit le filtre { _id: { $in }, actif: true }
+        find: (filtre) => ({
+          select: () => ({
+            lean: async () =>
+              filtre._id.$in.filter((id) => ACTIFS.includes(id)).map((_id) => ({ _id })),
+          }),
+        }),
+      },
+      Notification: {
+        insertMany: async (documents) => {
+          const avecId = documents.map((document, i) => ({
+            _id: `n${i}`,
+            lu: false,
+            date: new Date(),
+            ...document,
+          }));
+          enregistrees.push(...avecId);
+          return avecId;
+        },
+      },
+    };
+    await notifierChangementStatut('t1', 'EN_ATTENTE_DEMANDEUR', auteurId, {
+      ...options,
+      modeles,
+      diffuser: (...args) => diffusions.push(args),
+    });
+    return { enregistrees, diffusions };
+  }
+
+  it('prévient le demandeur, les suiveurs actifs et la copie, une fois chacun, sauf l’auteur', async () => {
+    const { enregistrees, diffusions } = await notifier('gestionnaire');
+    assert.deepEqual(
+      enregistrees.map((n) => n.destinataire),
+      ['awa', 'lea', 'marc'],
+    );
+    assert.ok(enregistrees.every((n) => n.type === 'CHANGEMENT_STATUT'));
+    assert.deepEqual(
+      diffusions.map(([room, evenement]) => `${room} ${evenement}`),
+      [
+        'user:awa notification:nouvelle',
+        'user:lea notification:nouvelle',
+        'user:marc notification:nouvelle',
+      ],
+    );
+  });
+
+  it('enregistre et émet le statut pris, pas le statut actuel du ticket', async () => {
+    const { enregistrees, diffusions } = await notifier('gestionnaire');
+    assert.equal(enregistrees[0].statut, 'EN_ATTENTE_DEMANDEUR');
+    assert.equal(diffusions[0][2].ticket.statut, 'EN_ATTENTE_DEMANDEUR');
+  });
+
+  it('ne prévient pas l’auteur du changement ni un compte désactivé', async () => {
+    const { enregistrees } = await notifier('awa');
+    const destinataires = enregistrees.map((n) => n.destinataire);
+    assert.ok(!destinataires.includes('awa'));
+    assert.ok(!destinataires.includes('parti'));
+  });
+
+  it('ne prévient pas deux fois les personnes déjà prévenues du même événement', async () => {
+    // Doublon : demandeur et suiveurs ont reçu « Ticket rattaché », seule la copie est prévenue
+    const { enregistrees } = await notifier('gestionnaire', { exclus: ['awa', 'lea', 'parti'] });
+    assert.deepEqual(
+      enregistrees.map((n) => n.destinataire),
+      ['marc'],
+    );
+  });
+
+  it('n’enregistre rien quand personne n’est à prévenir', async () => {
+    const { enregistrees, diffusions } = await notifier('gestionnaire', {
+      exclus: ['awa', 'lea', 'marc'],
+    });
+    assert.equal(enregistrees.length, 0);
+    assert.equal(diffusions.length, 0);
+  });
+});
+
+describe('prevenirChangementStatut : panne de notification (VIGIE-22)', () => {
+  it('ne lève pas d’erreur et envoie quand même l’e-mail', async (t) => {
+    const journal = t.mock.method(console, 'error', () => {});
+    const emails = [];
+    await prevenirChangementStatut('t1', 'TERMINE', 'g1', {
+      notifier: async () => {
+        throw new Error('base indisponible');
+      },
+      envoyerEmails: (...args) => emails.push(args),
+    });
+    assert.equal(journal.mock.callCount(), 1);
+    assert.deepEqual(emails, [['t1', 'g1']]);
   });
 });

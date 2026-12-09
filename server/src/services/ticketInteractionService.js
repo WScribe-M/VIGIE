@@ -9,7 +9,7 @@ import {
   roomTicket,
 } from '../socket/index.js';
 import { ErreurHttp } from '../utils/ErreurHttp.js';
-import { envoyerEmailsStatut } from './emailService.js';
+import { prevenirChangementStatut } from './notificationService.js';
 import { minutesOuvreesEntre } from './slaService.js';
 import { STATUTS_CLOS } from './statutService.js';
 import { lireTicket } from './ticketService.js';
@@ -120,8 +120,11 @@ export async function attribuerTechnicien(id, technicienId, utilisateur, mainten
   }
 
   signalerModification(ticket);
-  // Un ticket NOUVEAU attribué passe En cours : e-mail aux personnes concernées (VIGIE-22)
-  if (actuel.statut === 'NOUVEAU') envoyerEmailsStatut(id, utilisateur.id);
+  // Un ticket NOUVEAU attribué passe En cours : notification et e-mail aux personnes concernées
+  // (VIGIE-22)
+  if (actuel.statut === 'NOUVEAU') {
+    await prevenirChangementStatut(id, 'EN_COURS', utilisateur.id);
+  }
   return lireTicket(id, utilisateur);
 }
 
