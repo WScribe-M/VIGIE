@@ -34,3 +34,14 @@ impact, urgence), précédé de deux champs propres au Gestionnaire, colonne éc
 
 Comme [03](03-creer-un-ticket.md). Erreur propre : aucun demandeur choisi → message sous le champ
 (même style que « Le titre est obligatoire. »).
+
+## Écarts décidés pour VIGIE-14
+
+- **Pas d'e-mail** : le demandeur est prévenu par notification dans l'application seulement (l'envoi d'e-mails
+  relève de VIGIE-22). Le texte « notification et e-mail » n'est donc pas repris.
+- **Annuaire** : seuls les Clients actifs sont proposés ; détail « Client · N tickets ouverts » sans département
+  (le modèle utilisateur n'en a pas). Avatar 32 au lieu de 28 (tailles du composant).
+- **Pas de suggestions de doublons** pour le support (VIGIE-15 concerne le demandeur lui-même) ; les pièces jointes (VIGIE-35) restent proposées.
+- Le canal est seulement stocké : VIGIE-32 est fusionnée sans graphique « répartition par canal ». Ce critère
+  n'est donc pas couvert ici ; proposition, à valider par Mathéa : le confier à VIGIE-33.
+- La fiche ticket du support affiche « Canal » et « Créé par » quand le créateur n'est pas le demandeur.
