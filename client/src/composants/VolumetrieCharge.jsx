@@ -33,81 +33,110 @@ function Barre({ valeur, maximum, couleur }) {
 }
 
 /**
- * Volumétrie et charge du Pilotage (VIGIE-33, fiche 09) : évolution hebdomadaire, charge par
- * technicien, répartition par priorité et par domaine, services les plus touchés.
+ * « Évolution hebdomadaire » du Pilotage (VIGIE-33, fiche 09) : 8 semaines, deux barres par semaine
+ * (créés, résolus), axe de 28 px à gauche, grille pointillée, ligne de base pleine.
+ * Placée par la page à côté de « Tickets ouverts par statut » (grille 4fr / 8fr).
+ *
+ * @param semaines `semaines` de GET /api/pilotage/volumetrie : [{ cle, numero, debut, crees, resolus }]
+ */
+export function EvolutionHebdomadaire({ semaines }) {
+  // Axe en quatre intervalles entiers : le sommet est le plus petit multiple de 4 qui contient le maximum
+  const maximum = Math.max(0, ...semaines.flatMap(({ crees, resolus }) => [crees, resolus]));
+  const sommet = Math.max(4, Math.ceil(maximum / 4) * 4);
+  const graduations = [0, 1, 2, 3, 4].map((i) => ({ valeur: (sommet / 4) * i, pourcent: i * 25 }));
+
+  return (
+    <section className={styles.carte} aria-labelledby="evolution-titre">
+      <h2 id="evolution-titre" className="text-heading-md">
+        Évolution hebdomadaire
+      </h2>
+      <ul className={styles.legende} aria-hidden="true">
+        {SERIES.map(({ cle, libelle, couleur }) => (
+          <li key={cle}>
+            <span className={styles.pastille} style={{ background: couleur }} />
+            {libelle}
+          </li>
+        ))}
+      </ul>
+
+      {/* Graphique masqué aux lecteurs d'écran, qui lisent le tableau ci-dessous à la place */}
+      <div className={styles.graphique} aria-hidden="true">
+        <div className={styles.axe}>
+          {graduations.map(({ valeur, pourcent }) => (
+            <span key={pourcent} className="chiffres" style={{ bottom: `${pourcent}%` }}>
+              {valeur}
+            </span>
+          ))}
+        </div>
+        <div className={styles.trace}>
+          {graduations.map(({ pourcent }) => (
+            <span
+              key={pourcent}
+              className={pourcent === 0 ? styles.base : styles.ligne}
+              style={{ bottom: `${pourcent}%` }}
+            />
+          ))}
+          <div className={styles.colonnes}>
+            {semaines.map((semaine) => (
+              <div key={semaine.cle} className={styles.semaine}>
+                {SERIES.map(({ cle, libelle, couleur }) => (
+                  <span
+                    key={cle}
+                    className={styles.colonne}
+                    style={{ height: `${(semaine[cle] / sommet) * 100}%`, background: couleur }}
+                    title={`${libelle} : ${pluriel(semaine[cle], 'ticket')}`}
+                  />
+                ))}
+              </div>
+            ))}
+          </div>
+        </div>
+        <div className={styles.etiquettes}>
+          {semaines.map((semaine) => (
+            <span key={semaine.cle} className="chiffres">
+              S{semaine.numero}
+            </span>
+          ))}
+        </div>
+      </div>
+
+      <table className="visuellement-cache">
+        <caption>Tickets créés et résolus par semaine</caption>
+        <thead>
+          <tr>
+            <th scope="col">Semaine</th>
+            <th scope="col">Créés</th>
+            <th scope="col">Résolus</th>
+          </tr>
+        </thead>
+        <tbody>
+          {semaines.map((semaine) => (
+            <tr key={semaine.cle}>
+              <th scope="row">S{semaine.numero}</th>
+              <td>{semaine.crees}</td>
+              <td>{semaine.resolus}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </section>
+  );
+}
+
+/**
+ * Volumétrie et charge du Pilotage (VIGIE-33, fiche 09) : charge par technicien, répartition par
+ * priorité et par domaine, services les plus touchés. (L'évolution hebdomadaire est un composant à
+ * part, placé à côté des statuts.)
  * Le composant n'appelle pas l'API : la page charge GET /api/pilotage/volumetrie et lui passe le résultat.
  *
  * @param volumetrie réponse de l'API (voir server/docs/openapi.yaml, /pilotage/volumetrie)
  */
 export function VolumetrieCharge({ volumetrie }) {
-  const { priorites, domaines, services, semaines, charge } = volumetrie;
+  const { priorites, domaines, services, charge } = volumetrie;
   const max = (liste) => Math.max(0, ...liste.map(({ nbTickets }) => nbTickets));
-  const maxSemaine = Math.max(1, ...semaines.flatMap(({ crees, resolus }) => [crees, resolus]));
 
   return (
     <>
-      <section className={styles.carte} aria-labelledby="evolution-titre">
-        <h2 id="evolution-titre" className="text-heading-md">
-          Évolution hebdomadaire
-        </h2>
-        <ul className={styles.legende} aria-hidden="true">
-          {SERIES.map(({ cle, libelle, couleur }) => (
-            <li key={cle}>
-              <span className={styles.pastille} style={{ background: couleur }} />
-              {libelle}
-            </li>
-          ))}
-        </ul>
-
-        {/* Graphique masqué aux lecteurs d'écran, qui lisent le tableau ci-dessous à la place */}
-        <div className={styles.semaines} aria-hidden="true">
-          {semaines.map((semaine) => (
-            <div key={semaine.cle} className={styles.semaine}>
-              <div className={styles.barres}>
-                {SERIES.map(({ cle, libelle, couleur }) => (
-                  <div
-                    key={cle}
-                    className={styles.emplacement}
-                    title={`${libelle} : ${pluriel(semaine[cle], 'ticket')}`}
-                  >
-                    <span className={`${styles.valeur} chiffres`}>{semaine[cle]}</span>
-                    <span
-                      className={styles.colonne}
-                      // La place de la valeur (20 px) est retirée : la plus grande barre tient sous elle
-                      style={{
-                        height: `calc((100% - 20px) * ${semaine[cle] / maxSemaine})`,
-                        background: couleur,
-                      }}
-                    />
-                  </div>
-                ))}
-              </div>
-              <span className={`${styles.etiquette} chiffres`}>S{semaine.numero}</span>
-            </div>
-          ))}
-        </div>
-
-        <table className="visuellement-cache">
-          <caption>Tickets créés et résolus par semaine</caption>
-          <thead>
-            <tr>
-              <th scope="col">Semaine</th>
-              <th scope="col">Créés</th>
-              <th scope="col">Résolus</th>
-            </tr>
-          </thead>
-          <tbody>
-            {semaines.map((semaine) => (
-              <tr key={semaine.cle}>
-                <th scope="row">S{semaine.numero}</th>
-                <td>{semaine.crees}</td>
-                <td>{semaine.resolus}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </section>
-
       <div className={styles.grille}>
         <section className={styles.carte} aria-labelledby="charge-titre">
           <h2 id="charge-titre" className="text-heading-md">
@@ -127,7 +156,7 @@ export function VolumetrieCharge({ volumetrie }) {
                       taille={24}
                     />
                     <span className={styles.nom}>
-                      {personne.prenom} {personne.nom}
+                      {`${personne.prenom} ${personne.nom}`.trim()}
                     </span>
                     <strong className="chiffres">{personne.nbTickets}</strong>
                   </div>

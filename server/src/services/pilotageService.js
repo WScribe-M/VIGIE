@@ -1,8 +1,17 @@
 import { config } from '../config/env.js';
-import { CANAUX, DOMAINES, PRIORITES, STATUTS } from '../models/constantes.js';
+import {
+  CANAUX,
+  DOMAINES,
+  PRIORITES,
+  ROLE_GESTIONNAIRE,
+  STATUT_TERMINE,
+  STATUTS,
+  STATUTS_EN_CHARGE,
+} from '../models/constantes.js';
 import { Service } from '../models/Service.js';
 import { Ticket } from '../models/Ticket.js';
 import { User } from '../models/User.js';
+import { STATUTS_CLOS } from './statutService.js';
 import { filtreTicketsVisibles } from './visibiliteService.js';
 
 // Statistiques du Pilotage (VIGIE-24) : délais moyens de traitement par domaine technique.
@@ -41,7 +50,7 @@ export function pipelinePriseEnCharge(filtreVisibilite = {}) {
 
 // Temps de résolution : création → clôture, tickets TERMINE seulement
 export function pipelineResolution(filtreVisibilite = {}) {
-  return pipelineDelai({ ...filtreVisibilite, statut: 'TERMINE' }, 'minutesResolution');
+  return pipelineDelai({ ...filtreVisibilite, statut: STATUT_TERMINE }, 'minutesResolution');
 }
 
 // Un délai lisible par le client : moyenne en minutes arrondies et nombre de tickets comptés.
@@ -84,7 +93,7 @@ export async function calculerDelaisParDomaine(utilisateur, modele = Ticket) {
 }
 
 // Statuts exclus du retard : délai suspendu ou ticket clos.
-const STATUTS_HORS_RETARD = ['TERMINE', 'ABANDONNE', 'EN_ATTENTE_DEMANDEUR'];
+const STATUTS_HORS_RETARD = [...STATUTS_CLOS, 'EN_ATTENTE_DEMANDEUR'];
 
 // Même définition du retard pour les compteurs et le taux de retard (VIGIE-34)
 function filtreEnRetard(maintenant) {
@@ -131,7 +140,7 @@ export function pipelineQualite(filtreVisibilite = {}) {
         // Un ticket rouvert n'est plus TERMINE : le dénominateur compte les tickets terminés
         // et ceux qui l'ont été avant d'être rouverts (VIGIE-30, nbReouvertures)
         termines: compter({
-          $or: [{ $eq: ['$statut', 'TERMINE'] }, { $gt: ['$nbReouvertures', 0] }],
+          $or: [{ $eq: ['$statut', STATUT_TERMINE] }, { $gt: ['$nbReouvertures', 0] }],
         }),
         reouverts: compter({ $gt: ['$nbReouvertures', 0] }),
         // Doublon évité = une entrée « concerne » (« Je suis aussi concerné », VIGIE-15).
@@ -203,7 +212,7 @@ export async function indicateursQualite(utilisateur, modele = Ticket) {
     modele.aggregate(pipelineQualite(visibles)),
     modele.aggregate(pipelineCanaux(visibles)),
     modele.countDocuments({ ...filtreEnRetard(new Date()), ...visibles }),
-    modele.countDocuments({ ...visibles, statut: { $nin: ['TERMINE', 'ABANDONNE'] } }),
+    modele.countDocuments({ ...visibles, statut: { $nin: STATUTS_CLOS } }),
   ]);
   return mettreEnFormeQualite(global, canaux, { enRetard, ouverts });
 }
@@ -215,9 +224,6 @@ export async function indicateursQualite(utilisateur, modele = Ticket) {
 export const FUSEAU = 'Europe/Paris';
 export const NB_SEMAINES = 8;
 export const NB_SERVICES = 5;
-// Tickets portés par un gestionnaire : en cours, ou en attente d'une réponse du demandeur (il en
-// reste responsable). NOUVEAU n'a pas de technicien ; TERMINE et ABANDONNE ne pèsent plus.
-export const STATUTS_EN_CHARGE = ['EN_COURS', 'EN_ATTENTE_DEMANDEUR'];
 
 const JOUR = 86_400_000;
 
@@ -317,7 +323,7 @@ export function pipelineCrees(semaines, filtreVisibilite = {}) {
 // Résolus : par date de clôture, tickets TERMINE seulement (un abandon n'est pas une résolution).
 // Un ticket rouvert puis refermé compte à sa dernière clôture (dateCloture est remise à null).
 export function pipelineResolus(semaines, filtreVisibilite = {}) {
-  return pipelineSemaines('dateCloture', semaines, { ...filtreVisibilite, statut: 'TERMINE' });
+  return pipelineSemaines('dateCloture', semaines, { ...filtreVisibilite, statut: STATUT_TERMINE });
 }
 
 // Mise en forme pure (testable sans base) : toutes les valeurs de constantes.js, même à zéro, pour
@@ -362,8 +368,14 @@ export function mettreEnFormeVolumetrie({
       crees: parCrees.get(cle) ?? 0,
       resolus: parResolus.get(cle) ?? 0,
     })),
-    // Du plus chargé au moins chargé, puis par nom
-    charge: personnes
+    // Du plus chargé au moins chargé, puis par nom. Un technicien introuvable en base garde sa charge
+    // sous « Technicien inconnu » (comme « Service inconnu ») : ses tickets ne disparaissent pas.
+    charge: [
+      ...personnes,
+      ...[...parTechnicien.keys()]
+        .filter((id) => !personnes.some((personne) => String(personne._id) === id))
+        .map((id) => ({ _id: id, prenom: '', nom: 'Technicien inconnu' })),
+    ]
       .map((personne) => ({
         id: String(personne._id),
         prenom: personne.prenom,
@@ -401,7 +413,7 @@ export async function indicateursVolumetrie(
     modeles.User.find({
       $or: [
         { _id: { $in: charge.map((groupe) => groupe._id) } },
-        { role: 'GESTIONNAIRE', actif: true },
+        { role: ROLE_GESTIONNAIRE, actif: true },
       ],
     })
       .select('prenom nom')

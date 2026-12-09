@@ -800,6 +800,8 @@ export async function corrigerDomaine(id, domaine, utilisateur) {
     }
     throw err;
   }
+  // « Par domaine » du Pilotage (VIGIE-33) et les listes du support se mettent à jour en direct
+  signalerModification(ticket);
   return lireTicket(ticket._id, utilisateur);
 }
 

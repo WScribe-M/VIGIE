@@ -358,6 +358,34 @@ describe('volumétrie et charge du pilotage (VIGIE-33)', () => {
     );
   });
 
+  it('semaines : le $group utilise le format ISO et le fuseau que semainesRecentes suppose', async () => {
+    const { pipelineCrees, pipelineResolus, semainesRecentes } =
+      await import('../../src/services/pilotageService.js');
+    const semaines = semainesRecentes(new Date('2026-12-09T10:00:00Z'));
+    // Si le format ou le fuseau change d'un côté seulement, toutes les semaines tombent à zéro
+    for (const pipeline of [pipelineCrees(semaines), pipelineResolus(semaines)]) {
+      assert.deepEqual(etape(pipeline, '$group')._id.$dateToString.format, '%G-W%V');
+      assert.equal(etape(pipeline, '$group')._id.$dateToString.timezone, 'Europe/Paris');
+    }
+    // La clé produite par semainesRecentes a bien la forme de ce format (« 2026-W50 »)
+    assert.match(semaines.at(-1).cle, /^\d{4}-W\d{2}$/);
+  });
+
+  it('mise en forme : un technicien introuvable garde sa charge sous « Technicien inconnu »', async () => {
+    const { mettreEnFormeVolumetrie } = await import('../../src/services/pilotageService.js');
+    const volumetrie = mettreEnFormeVolumetrie({
+      charge: [{ _id: 'fantome', nbTickets: 3 }],
+      personnes: [{ _id: 'a', prenom: 'Hugo', nom: 'Bernard' }],
+    });
+    assert.deepEqual(
+      volumetrie.charge.map(({ nom, nbTickets }) => [nom, nbTickets]),
+      [
+        ['Technicien inconnu', 3],
+        ['Bernard', 0],
+      ],
+    );
+  });
+
   it('indicateursVolumetrie : assemble les agrégations et les noms des modèles injectés', async () => {
     const { indicateursVolumetrie } = await import('../../src/services/pilotageService.js');
     const lecture = (resultat) => ({ select: () => ({ lean: async () => resultat }) });

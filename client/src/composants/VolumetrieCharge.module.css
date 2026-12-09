@@ -45,52 +45,73 @@
   border-radius: 3px;
 }
 
-/* Évolution : 8 semaines, deux colonnes de 18 px par semaine, ligne de base pleine */
-.semaines {
+/* Évolution : axe de 28 px à droite-aligné, grille pointillée, ligne de base pleine, 8 semaines à
+   deux colonnes de 18 px (fiche 09) */
+.graphique {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr);
+  grid-template-rows: 192px auto;
+  column-gap: var(--space-2);
+}
+
+.axe {
+  position: relative;
+  font-size: 12px;
+  color: var(--color-neutral-600);
+}
+
+.axe span {
+  position: absolute;
+  right: 0;
+  transform: translateY(50%);
+  line-height: 16px;
+}
+
+.trace {
+  position: relative;
+}
+
+.ligne,
+.base {
+  position: absolute;
+  right: 0;
+  left: 0;
+}
+
+.ligne {
+  border-top: 1px dashed var(--color-neutral-200);
+}
+
+.base {
+  border-top: 1px solid var(--color-neutral-300);
+}
+
+.colonnes {
+  position: absolute;
+  inset: 0;
   display: grid;
   grid-template-columns: repeat(8, minmax(0, 1fr));
-  gap: var(--space-2);
-  height: 220px;
 }
 
 .semaine {
   display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-
-.barres {
-  display: flex;
-  flex: 1;
   justify-content: center;
-  align-items: stretch;
+  align-items: flex-end;
   gap: 2px;
-  border-bottom: 1px solid var(--color-neutral-300);
-}
-
-.emplacement {
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-end;
-  align-items: center;
-  width: 18px;
-}
-
-.valeur {
-  height: 20px;
-  font-size: 12px;
-  line-height: 20px;
-  color: var(--color-neutral-600);
 }
 
 .colonne {
   display: block;
   width: 18px;
+  max-width: 45%;
   border-radius: var(--radius-xs) var(--radius-xs) 0 0;
   transition: height var(--duration-base) var(--ease-out);
 }
 
-.etiquette {
+.etiquettes {
+  grid-column: 2;
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
   padding-top: var(--space-2);
   text-align: center;
   font-size: 12px;
