@@ -2200,7 +2200,14 @@ components:
         _id:
           type: string
         auteur:
-          $ref: '#/components/schemas/Personne'
+          allOf:
+            - $ref: '#/components/schemas/Personne'
+            - type: object
+              properties:
+                role:
+                  type: string
+                  enum: [ADMIN, GESTIONNAIRE, CLIENT, LECTEUR]
+                  description: Affiché dans l'en-tête de la bulle (VIGIE-52).
         texte:
           type: string
         date:
@@ -2265,6 +2272,12 @@ components:
               nullable: true
               description: >-
                 Passage à `TERMINE` ou `ABANDONNE` ; remise à `null` à la réouverture (VIGIE-30).
+            nbSuiveurs:
+              type: integer
+              minimum: 0
+              description: >-
+                Fiche seulement : nombre de suiveurs (personnes déclarées concernées), sans leurs
+                identifiants. Sert au champ de réponse du support (VIGIE-52).
             nbReouvertures:
               type: integer
               minimum: 0

@@ -294,7 +294,8 @@ export async function lireTicket(id, utilisateur, { marquerVu = true } = {}) {
     // Commentaires publics (VIGIE-29) : les notes internes (VIGIE-47) devront être retirées pour un CLIENT
     .select(`${CHAMPS_FICHE} suiveurs enCopie historique commentaires piecesJointes`)
     .populate('service', 'nom')
-    .populate('commentaires.auteur', 'nom prenom')
+    // Le rôle s'affiche dans l'en-tête des bulles (« Mamadou Koné · Gestionnaire », VIGIE-52)
+    .populate('commentaires.auteur', 'nom prenom role')
     .populate('demandeur', 'nom prenom')
     .populate('createur', 'nom prenom')
     .populate('technicien', 'nom prenom')
@@ -368,7 +369,10 @@ export async function lireTicket(id, utilisateur, { marquerVu = true } = {}) {
     }),
   );
 
-  // suiveurs et enCopie ne servent qu'au contrôle de visibilité : on ne les renvoie pas
+  // Seul leur nombre est renvoyé, pour le champ de réponse du support (« Répondre à Awa Diallo et
+  // aux 8 personnes concernées… », VIGIE-52) ; leurs identifiants ne servent qu'au contrôle de
+  // visibilité. enCopie non plus n'est pas renvoyé.
+  ticket.nbSuiveurs = ticket.suiveurs?.length ?? 0;
   delete ticket.suiveurs;
   delete ticket.enCopie;
   // Canal d'origine et créateur (VIGIE-14) : une information du support. Un CLIENT, y compris celui
