@@ -18,7 +18,8 @@ describe('calculerPriorite (matrice impact × urgence, cadrage 9.1)', () => {
     ['MOYEN', 'HAUTE', 'HAUTE'],
     ['FAIBLE', 'FAIBLE', 'BASSE'],
     ['FAIBLE', 'MOYENNE', 'BASSE'],
-    ['FAIBLE', 'HAUTE', 'MOYENNE'],
+    // Décision du 09/12 : une personne seule bloquée passe en Haute
+    ['FAIBLE', 'HAUTE', 'HAUTE'],
   ];
 
   for (const [impact, urgence, priorite] of attendu) {
@@ -32,6 +33,12 @@ describe('calculerPriorite (matrice impact × urgence, cadrage 9.1)', () => {
       for (const urgence of URGENCES) {
         assert.ok(PRIORITES.includes(calculerPriorite(impact, urgence)), `${impact} × ${urgence}`);
       }
+    }
+  });
+
+  it('toute personne bloquée est au moins en Haute', () => {
+    for (const impact of IMPACTS) {
+      assert.ok(['HAUTE', 'CRITIQUE'].includes(calculerPriorite(impact, 'HAUTE')), impact);
     }
   });
 

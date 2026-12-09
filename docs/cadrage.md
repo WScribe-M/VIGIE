@@ -176,7 +176,9 @@ Urgence : je peux continuer (`FAIBLE`) / mode dégradé (`MOYENNE`) / je suis bl
 | ---------------- | ------- | ------- | -------- |
 | **Fort**         | Moyenne | Haute   | Critique |
 | **Moyen**        | Basse   | Moyenne | Haute    |
-| **Faible**       | Basse   | Basse   | Moyenne  |
+| **Faible**       | Basse   | Basse   | Haute    |
+
+Décision du 09/12 : « Moi seul » + « Je suis bloqué » passe de Moyenne (3 jours ouvrés) à **Haute** (1 jour ouvré). Une personne qui ne peut plus travailler du tout est au moins en Haute, et en Critique si toute l'entreprise est bloquée. Le risque d'abus est encadré par la requalification motivée du support (VIGIE-5) et l'indicateur de requalifications par demandeur (VIGIE-26). Les tickets existants gardent leur priorité.
 
 ### 9.2 SLA (VIGIE-20)
 
