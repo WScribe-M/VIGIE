@@ -916,7 +916,7 @@ export function Styleguide() {
       <Bloc titre="Suivi de la demande" note="4 jalons (décision 9.11) · fait, en cours, à venir">
         <ProgressTracker
           jalons={JALONS_DEMO}
-          message="Le support attend votre réponse. Le délai reprendra dès que vous aurez répondu."
+          message="Le support attend votre réponse. Le délai reprendra quand le support reprendra votre demande."
         />
       </Bloc>
 

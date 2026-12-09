@@ -129,7 +129,7 @@ Pétrole + coche blanche ; en cours = contour Pétrole + point 10 px, libellé 7
 message avec le motif. Trait 2 px Pétrole (Sable après le jalon courant).
 Messages : « Votre demande est arrivée. Résolution prévue avant le 20/11 à 11 h. » · « Mamadou Koné s’en occupe depuis
 11:02. Prochaine étape : résolution prévue avant 16:24. » · « Le support attend votre réponse. Le délai reprendra
-dès que vous aurez répondu. » · « Résolu le 14 nov. Confirmez, ou contestez jusqu’au JJ/MM. » · « Abandonné :
+quand le support reprendra votre demande. » · « Résolu le 14 nov. Confirmez, ou contestez jusqu’au JJ/MM. » · « Abandonné :
 rattaché à INC-1015 (doublon). Vous suivez désormais ce ticket. »
 
 ## TimelineItem
