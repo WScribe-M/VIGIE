@@ -1,0 +1,66 @@
+/* Bulle d'échange (docs/ecrans/composants.md, CommentBubble ; captures 05, 06, composants-03-echanges) */
+
+.message {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+/* Message envoyé : avatar à droite, bulle alignée à droite */
+.envoye {
+  flex-direction: row-reverse;
+}
+
+.contenu {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  min-width: 0;
+  max-width: 80%;
+}
+
+.envoye .contenu {
+  align-items: flex-end;
+}
+
+/* « Mamadou Koné · Gestionnaire · 11:02 » : nom en Encre, le reste en Taupe */
+.entete {
+  margin: 0;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--color-neutral-600);
+}
+
+.entete strong {
+  font-weight: 600;
+  color: var(--color-neutral-900);
+}
+
+/* Reçue : fond blanc, bordure Sable, coin haut gauche resserré vers l'avatar */
+.bulle {
+  margin: 0;
+  padding: 10px 14px;
+  border: 1px solid var(--color-neutral-200);
+  border-radius: 4px var(--radius-lg) var(--radius-lg) var(--radius-lg);
+  background: var(--color-neutral-0);
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--color-neutral-900);
+  /* Les retours à la ligne du message sont gardés ; un long lien ne déborde pas */
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* Envoyée : Pétrole clair, coin haut droit resserré */
+.envoye .bulle {
+  border-color: var(--color-brand-100);
+  border-radius: var(--radius-lg) 4px var(--radius-lg) var(--radius-lg);
+  background: var(--color-brand-100);
+  color: var(--color-brand-900);
+}
+
+/* Message arrivé en direct : le fond Pétrole clair s'efface en 1,5 s */
+.surbrillance {
+  animation: vigie-surbrillance var(--duration-highlight) var(--ease-out);
+}

@@ -21,7 +21,8 @@ Couleurs : uniquement les tokens de `client/src/styles/tokens.css`.
 | TicketCard                                                                  | À faire  | `composants-03-carte-de-ticket.png`               |
 | ProgressTracker                                                             | **Fait** | `composants-03-suivi-davancement.png`             |
 | TimelineItem                                                                | **Fait** | `composants-03-frise.png`                         |
-| CommentBubble, TypingIndicator, PresenceAvatars                             | À faire  | `composants-03-echanges.png`                      |
+| CommentBubble (VIGIE-52 ; variante « Note interne » : VIGIE-47)             | **Fait** | `composants-03-echanges.png`                      |
+| TypingIndicator, PresenceAvatars                                            | À faire  | `composants-03-echanges.png`                      |
 | NotificationBell, NotificationPanel (panneau simple, sans filtres par type) | **Fait** | `composants-03-notifications.png`                 |
 | Toast (variante « nouveau ticket » ; succès et erreur : à faire)            | **Fait** | `composants-03-toasts.png`                        |
 | Tabs, PuceFiltre, Pagination                                                | **Fait** | `composants-onglets-souligne.png` (VIGIE-50)      |
@@ -52,6 +53,13 @@ Couleurs : uniquement les tokens de `client/src/styles/tokens.css`.
   `paperclip` 16, nom, « · 412 Ko » Taupe, `x` 16.
 - Textes : « Résumez le problème en quelques mots. » · « 32 / 120 caractères » · « Le titre est obligatoire. » ·
   « Modifiable uniquement par le support. » · « Recherche dans l’annuaire… »
+
+## ChampDemandeur (VIGIE-14)
+
+Champ de recherche dans l'annuaire des Clients (fiche 04) : combobox ARIA, recherche 300 ms après la frappe
+(2 caractères minimum), résultats « Prénom Nom · Client · N tickets ouverts », états « Recherche dans
+l'annuaire… », aucun résultat, erreur. Une fois choisie, la personne s'affiche avec « Changer ». Visible sur
+`/styleguide`.
 
 ## ServiceSelect
 
@@ -140,7 +148,7 @@ frise (la prise en charge, tracée en deux entrées statut + technicien, n’en 
 Voir [06](06-fiche-ticket-gestionnaire.md). Reçue : fond blanc, bordure Sable, rayon `4px 14px 14px 14px`.
 Envoyée : fond `--color-brand-100`, texte `--color-brand-900`, rayon `14px 4px 14px 14px`, à droite.
 Note interne : fond Lin, bordure `1px dashed --color-neutral-400`, étiquette `eye-off` « Note interne ».
-Marges 10 × 14, 14/20, largeur max. 78–80 %. « en train d’écrire… » : 3 points de 6 px Taupe, opacité
+Marges 10 × 14, 14/20, largeur max. 78–80 %. Codée dans `CommentBubble.jsx` ; la carte à onglets des fiches 05 / 06 (fil, champ de réponse, historique) dans `EchangesTicket.jsx` (VIGIE-52). « en train d’écrire… » : 3 points de 6 px Taupe, opacité
 0,25 → 1 en 1,2 s, décalés de 0,2 s.
 
 ## NotificationBell, NotificationPanel

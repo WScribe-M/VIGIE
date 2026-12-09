@@ -31,7 +31,8 @@ export function NotificationsProvider({ children }) {
     const surNouvelle = (notification) => {
       setNotifications((liste) => [notification, ...liste]);
       setNonLues((nombre) => nombre + 1);
-      if (notification.type === 'NOUVEAU_TICKET') {
+      // Nouveau ticket (support) ou ticket créé pour vous (VIGIE-14) : son et toast
+      if (notification.type === 'NOUVEAU_TICKET' || notification.type === 'TICKET_CREE_POUR_VOUS') {
         jouerSonAlerte();
         setToasts((liste) => [notification, ...liste].slice(0, TOASTS_MAX));
       }

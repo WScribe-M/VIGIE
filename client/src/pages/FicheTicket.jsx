@@ -8,13 +8,15 @@ import {
   GitMerge,
   History,
   Layers,
+  Monitor,
+  PenLine,
   RotateCcw,
   Ticket,
   User,
   UserRound,
   Users,
 } from 'lucide-react';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { appelerApi } from '../api.js';
 import { useAuth } from '../auth/AuthContext.jsx';
@@ -23,9 +25,9 @@ import { Avatar } from '../composants/Avatar.jsx';
 import { Button } from '../composants/Button.jsx';
 import { Select, TextArea } from '../composants/Champs.jsx';
 import { CarteContestation, EncartRouvert } from '../composants/Contestation.jsx';
+import { EchangesTicket } from '../composants/EchangesTicket.jsx';
 import { EmptyState, ErrorState, Skeleton } from '../composants/Etats.jsx';
 import { FenetreDoublon } from '../composants/FenetreDoublon.jsx';
-import { HistoriqueTicket } from '../composants/HistoriqueTicket.jsx';
 import { MenuStatut } from '../composants/MenuStatut.jsx';
 import { Modal } from '../composants/Modal.jsx';
 import { PageHeader } from '../composants/PageHeader.jsx';
@@ -33,24 +35,29 @@ import { PiecesJointesTicket } from '../composants/PiecesJointesTicket.jsx';
 import { PriorityBadge } from '../composants/PriorityBadge.jsx';
 import { ProgressTracker } from '../composants/ProgressTracker.jsx';
 import { StatusBadge } from '../composants/StatusBadge.jsx';
-import { IconeService, TRAIT_ICONE } from '../styles/icones.js';
-import { LIBELLES_DOMAINE, LIBELLES_PRIORITE } from '../styles/libelles.js';
+import { ICONES_CANAL, IconeService, TRAIT_ICONE } from '../styles/icones.js';
+import { LIBELLES_CANAL, LIBELLES_DOMAINE, LIBELLES_PRIORITE } from '../styles/libelles.js';
 import { socket } from '../tempsReel/socket.js';
 import { formaterDateHeure, formaterEcheance, formaterJourMois } from '../utils/dates.js';
 import styles from './FicheTicket.module.css';
 
 // Fiche d'un ticket (VIGIE-7) : docs/ecrans/05-fiche-ticket-client.md pour le demandeur,
-// 06-fiche-ticket-gestionnaire.md pour le support. Historique : VIGIE-9 ; échanges : VIGIE-29.
+// 06-fiche-ticket-gestionnaire.md pour le support. Historique : VIGIE-9 ; échanges : VIGIE-29, en
+// bulles et onglets depuis VIGIE-52.
 
 const ROLES_SUPPORT = ['GESTIONNAIRE', 'ADMIN'];
 const TEXTE_MAX = 500;
 // Requalification (VIGIE-5) : mêmes règles que le serveur (prioriteService), vérifiées ici pour
 // répondre tout de suite ; le serveur reste celui qui décide
 const MOTIF_MIN = 10;
-// Commentaires (VIGIE-29) : même limite que le serveur (ticketInteractionService)
-const COMMENTAIRE_MAX = 2000;
 const STATUTS_CLOS = ['TERMINE', 'ABANDONNE'];
 const ICONE_16 = { size: 16, strokeWidth: TRAIT_ICONE, 'aria-hidden': true };
+
+// L'application n'a pas d'icône de canal dans icones.js : écran par défaut
+const iconeCanal = (canal) => {
+  const Icone = ICONES_CANAL[canal] ?? Monitor;
+  return <Icone {...ICONE_16} />;
+};
 
 const nomComplet = (personne) => (personne ? `${personne.prenom} ${personne.nom}` : '');
 
@@ -217,9 +224,12 @@ export function FicheTicket() {
   const [contesteParMoi, setContesteParMoi] = useState(false);
   const [saisie, setSaisie] = useState({ cause: '', solution: '', motif: '', priorite: '' });
   const [erreursSaisie, setErreursSaisie] = useState({});
-  // VIGIE-29 : commentaire en cours de saisie, et attribution à un technicien
-  const [nouveauCommentaire, setNouveauCommentaire] = useState('');
+  // VIGIE-29 : erreur d'envoi d'un commentaire, et attribution à un technicien
   const [erreurCommentaire, setErreurCommentaire] = useState(null);
+  // VIGIE-52 : commentaires arrivés en direct (mis en surbrillance) ; idsVus garde ceux déjà
+  // affichés, pour reconnaître les nouveaux au rechargement suivant
+  const [nouveaux, setNouveaux] = useState(new Set());
+  const idsVus = useRef(null);
   const [gestionnaires, setGestionnaires] = useState([]);
   const [technicienChoisi, setTechnicienChoisi] = useState('');
   // Présence volatile : la room Socket.io ne stocke rien en base.
@@ -243,13 +253,36 @@ export function FicheTicket() {
       .catch(() => setErreurAction('Impossible de charger la liste des techniciens.'));
   }, [support]);
 
+  // Affiche la fiche renvoyée par l'API. Les commentaires des autres, inconnus jusque-là, sont en
+  // surbrillance ; jamais au premier affichage (rien n'est « nouveau »), ni les nôtres (l'événement
+  // de notre propre envoi peut arriver avant la réponse du POST)
+  const recevoir = useCallback(
+    (fiche, enDirect) => {
+      const commentaires = fiche.commentaires ?? [];
+      const vus = idsVus.current;
+      const arrives =
+        enDirect && vus
+          ? commentaires.filter((c) => !vus.has(c._id) && c.auteur?._id !== utilisateur.id)
+          : [];
+      setNouveaux(new Set(arrives.map((c) => c._id)));
+      idsVus.current = new Set(commentaires.map((c) => c._id));
+      setTicket(fiche);
+    },
+    [utilisateur.id],
+  );
+
   // Les états ne changent que dans la réponse de l'API, jamais directement dans l'effet
-  const charger = useCallback(() => {
-    appelerApi(`/tickets/${id}`)
-      .then(setTicket)
-      .catch((err) => setErreur(err.status === 404 ? 'introuvable' : 'reseau'));
-  }, [id]);
+  const charger = useCallback(
+    (enDirect = false) => {
+      appelerApi(`/tickets/${id}`)
+        .then((fiche) => recevoir(fiche, enDirect))
+        .catch((err) => setErreur(err.status === 404 ? 'introuvable' : 'reseau'));
+    },
+    [id, recevoir],
+  );
   useEffect(() => {
+    // Autre ticket : ses commentaires ne sont pas « nouveaux »
+    idsVus.current = null;
     charger();
   }, [charger]);
 
@@ -257,13 +290,8 @@ export function FicheTicket() {
   // serveur, on recharge le ticket par l'API, qui reste la source de vérité
   useEffect(() => {
     const rejoindre = () => socket.emit('ticket:rejoindre', id, () => {});
-    const surModification = (evenement) => evenement._id === id && charger();
-    const surPresence = (evenement) => {
-      if (evenement.ticketId === id) setPresence(evenement);
-    };
-    const surDeconnexion = () => setPresence({ ticketId: null, personnes: [] });
-    socket.on('ticket:presence', surPresence);
-    socket.on('disconnect', surDeconnexion);
+    const surModification = (evenement) => evenement._id === id && charger(true);
+    rejoindre();
     socket.on('connect', rejoindre);
     socket.on('ticket:modifie', surModification);
     if (socket.connected) rejoindre();
@@ -289,7 +317,7 @@ export function FicheTicket() {
     setEnCours(type);
     afficherErreur(null);
     try {
-      setTicket(await appelerApi(chemin, options));
+      recevoir(await appelerApi(chemin, options), false);
       return true;
     } catch (err) {
       // 409 : un collègue a agi entre-temps, on recharge pour montrer l'état réel
@@ -301,16 +329,14 @@ export function FicheTicket() {
     }
   }
 
-  // VIGIE-29 : commentaire visible du demandeur, des suiveurs et du support
-  async function envoyerCommentaire(event) {
-    event.preventDefault();
-    const texte = nouveauCommentaire.trim();
-    if (!texte || enCours) return;
-    const reussi = await executer('commentaire', `/tickets/${id}/commentaires`, {
+  // VIGIE-29 : commentaire visible du demandeur, des suiveurs et du support. Renvoie true si
+  // l'API l'a enregistré : le champ de réponse se vide alors (EchangesTicket)
+  function envoyerCommentaire(texte) {
+    if (enCours) return Promise.resolve(false);
+    return executer('commentaire', `/tickets/${id}/commentaires`, {
       methode: 'POST',
       corps: { texte },
     });
-    if (reussi) setNouveauCommentaire('');
   }
 
   // VIGIE-29 : attribuer ou réattribuer le ticket à un gestionnaire
@@ -574,156 +600,128 @@ export function FicheTicket() {
           <EncartRouvert technicien={ticket.technicien} />
         )}
 
-        {/* Deux colonnes (fiches 05 et 06) : Informations à gauche pour le demandeur, historique
-            à gauche pour le support */}
+        {/* Deux colonnes (fiches 05 et 06) : pour le demandeur, Informations à gauche (5/12) et
+            échanges à droite (7/12) ; pour le support, l'inverse */}
         <div className={support ? styles.colonnesSupport : styles.colonnesClient}>
-          <section className={styles.carte} aria-label="Informations">
-            <dl className={styles.informations}>
-              <Information
-                icone={<IconeService nom={ticket.service?.nom} size={16} />}
-                libelle="Service"
-              >
-                {ticket.service?.nom}
-              </Information>
-              {support && (
-                <>
-                  <Information icone={<Layers {...ICONE_16} />} libelle="Domaine">
-                    {LIBELLES_DOMAINE[ticket.domaine]}
-                  </Information>
-                  <Information icone={<UserRound {...ICONE_16} />} libelle="Demandeur">
-                    <Personne personne={ticket.demandeur} />
-                  </Information>
-                </>
-              )}
-              <Information icone={<User {...ICONE_16} />} libelle="Technicien">
-                <Personne personne={ticket.technicien} />
-              </Information>
-              <Information icone={<Calendar {...ICONE_16} />} libelle="Signalé le">
-                {formaterDateHeure(ticket.createdAt)}
-              </Information>
-              {ticket.echeanceSla && (
-                <Information icone={<Clock {...ICONE_16} />} libelle="Échéance">
-                  {formaterDateHeure(ticket.echeanceSla)}
+          <div className={styles.colonne}>
+            <section className={styles.carte} aria-label="Informations">
+              <dl className={styles.informations}>
+                <Information
+                  icone={<IconeService nom={ticket.service?.nom} size={16} />}
+                  libelle="Service"
+                >
+                  {ticket.service?.nom}
                 </Information>
-              )}
-              {/* VIGIE-16, fiche 06 : « Doublons · 1 rattaché (INC-1026) » */}
-              {support && ticket.doublons?.length > 0 && (
-                <Information icone={<GitMerge {...ICONE_16} />} libelle="Doublons">
-                  {ticket.doublons.length} rattaché{ticket.doublons.length > 1 ? 's' : ''} (
-                  {ticket.doublons.map((doublon, index) => (
-                    <span key={doublon._id}>
-                      {index > 0 && ', '}
-                      <Link to={`/tickets/${doublon._id}`} className={styles.lienTicket}>
-                        {doublon.reference}
-                      </Link>
-                    </span>
-                  ))}
-                  )
-                </Information>
-              )}
-              {support && (
-                <Information icone={<RotateCcw {...ICONE_16} />} libelle="Réouvertures">
-                  <span className="chiffres">{ticket.nbReouvertures ?? 0}</span>
-                </Information>
-              )}
-              <Information icone={<History {...ICONE_16} />} libelle="Dernière modification">
-                {formaterDateHeure(ticket.updatedAt)}
-              </Information>
-              {ticket.dateCloture && (
-                <Information icone={<CalendarCheck {...ICONE_16} />} libelle="Clôturé le">
-                  {formaterDateHeure(ticket.dateCloture)}
-                </Information>
-              )}
-            </dl>
-
-            {/* Résolution structurée (VIGIE-44), visible du demandeur et du support */}
-            {ticket.resolution && (
-              <div className={styles.bloc}>
-                {/* Ticket rouvert (VIGIE-30) : la résolution est gardée jusqu'à la prochaine
-                  clôture, qui la remplace (cadrage 9.9) */}
-                <h2 className={styles.libelleBloc}>
-                  {ticket.statut === 'TERMINE' ? 'Résolution' : 'Résolution précédente'}
-                </h2>
-                <p className={styles.texteResolution}>
-                  <strong>Cause :</strong> {ticket.resolution.cause}
-                </p>
-                <p className={styles.texteResolution}>
-                  <strong>Solution :</strong> {ticket.resolution.solution}
-                </p>
-                {ticket.resolution.auteur && (
-                  <p className={styles.auteurResolution}>
-                    {nomComplet(ticket.resolution.auteur)} a clos le ticket le{' '}
-                    {formaterDateHeure(ticket.resolution.date)}.
-                  </p>
+                {support && (
+                  <>
+                    <Information icone={<Layers {...ICONE_16} />} libelle="Domaine">
+                      {LIBELLES_DOMAINE[ticket.domaine]}
+                    </Information>
+                    <Information icone={<UserRound {...ICONE_16} />} libelle="Demandeur">
+                      <Personne personne={ticket.demandeur} />
+                    </Information>
+                    {/* VIGIE-14 : canal d'origine, et créateur quand le ticket est saisi pour un tiers */}
+                    {ticket.canal && (
+                      <Information icone={iconeCanal(ticket.canal)} libelle="Canal">
+                        {LIBELLES_CANAL[ticket.canal]}
+                      </Information>
+                    )}
+                    {ticket.createur && ticket.createur._id !== ticket.demandeur?._id && (
+                      <Information icone={<PenLine {...ICONE_16} />} libelle="Créé par">
+                        <Personne personne={ticket.createur} />
+                      </Information>
+                    )}
+                  </>
                 )}
+                <Information icone={<User {...ICONE_16} />} libelle="Technicien">
+                  <Personne personne={ticket.technicien} />
+                </Information>
+                <Information icone={<Calendar {...ICONE_16} />} libelle="Signalé le">
+                  {formaterDateHeure(ticket.createdAt)}
+                </Information>
+                {ticket.echeanceSla && (
+                  <Information icone={<Clock {...ICONE_16} />} libelle="Échéance">
+                    {formaterDateHeure(ticket.echeanceSla)}
+                  </Information>
+                )}
+                {/* VIGIE-16, fiche 06 : « Doublons · 1 rattaché (INC-1026) » */}
+                {support && ticket.doublons?.length > 0 && (
+                  <Information icone={<GitMerge {...ICONE_16} />} libelle="Doublons">
+                    {ticket.doublons.length} rattaché{ticket.doublons.length > 1 ? 's' : ''} (
+                    {ticket.doublons.map((doublon, index) => (
+                      <span key={doublon._id}>
+                        {index > 0 && ', '}
+                        <Link to={`/tickets/${doublon._id}`} className={styles.lienTicket}>
+                          {doublon.reference}
+                        </Link>
+                      </span>
+                    ))}
+                    )
+                  </Information>
+                )}
+                {support && (
+                  <Information icone={<RotateCcw {...ICONE_16} />} libelle="Réouvertures">
+                    <span className="chiffres">{ticket.nbReouvertures ?? 0}</span>
+                  </Information>
+                )}
+                <Information icone={<History {...ICONE_16} />} libelle="Dernière modification">
+                  {formaterDateHeure(ticket.updatedAt)}
+                </Information>
+                {ticket.dateCloture && (
+                  <Information icone={<CalendarCheck {...ICONE_16} />} libelle="Clôturé le">
+                    {formaterDateHeure(ticket.dateCloture)}
+                  </Information>
+                )}
+              </dl>
+
+              {/* Résolution structurée (VIGIE-44), visible du demandeur et du support */}
+              {ticket.resolution && (
+                <div className={styles.bloc}>
+                  {/* Ticket rouvert (VIGIE-30) : la résolution est gardée jusqu'à la prochaine
+                    clôture, qui la remplace (cadrage 9.9) */}
+                  <h2 className={styles.libelleBloc}>
+                    {ticket.statut === 'TERMINE' ? 'Résolution' : 'Résolution précédente'}
+                  </h2>
+                  <p className={styles.texteResolution}>
+                    <strong>Cause :</strong> {ticket.resolution.cause}
+                  </p>
+                  <p className={styles.texteResolution}>
+                    <strong>Solution :</strong> {ticket.resolution.solution}
+                  </p>
+                  {ticket.resolution.auteur && (
+                    <p className={styles.auteurResolution}>
+                      {nomComplet(ticket.resolution.auteur)} a clos le ticket le{' '}
+                      {formaterDateHeure(ticket.resolution.date)}.
+                    </p>
+                  )}
+                </div>
+              )}
+
+              <div className={styles.bloc}>
+                <h2 className={styles.libelleBloc}>Description</h2>
+                <p className={styles.description}>{ticket.description}</p>
               </div>
-            )}
+            </section>
 
-            <div className={styles.bloc}>
-              <h2 className={styles.libelleBloc}>Description</h2>
-              <p className={styles.description}>{ticket.description}</p>
-            </div>
-          </section>
+            {/* Pièces jointes (VIGIE-35) : carte à part, sous les informations (fiche 06) */}
+            <PiecesJointesTicket ticketId={ticket._id} piecesJointes={ticket.piecesJointes} />
+          </div>
 
-          {/* Pièces jointes (VIGIE-35) : carte à part, sous les informations (fiche 06) */}
-          <PiecesJointesTicket ticketId={ticket._id} piecesJointes={ticket.piecesJointes} />
-
-          {/* Historique (VIGIE-9) : rechargé avec la fiche à chaque ticket:modifie. Il ira dans
-            l'onglet « Historique » quand les échanges et les onglets (VIGIE-50) seront là. */}
-          <section
-            className={`${styles.carte} ${styles.historique}`}
-            aria-labelledby="titre-historique"
-          >
-            <h2 id="titre-historique" className="text-heading-md">
-              Historique
-            </h2>
-            <HistoriqueTicket historique={ticket.historique} demandeur={ticket.demandeur} />
-          </section>
+          {/* Échanges et historique (VIGIE-52), rechargés avec la fiche à chaque ticket:modifie.
+              Le LECTEUR consulte seulement : pas de champ de réponse */}
+          <div className={`${styles.colonne} ${styles.colonneEchanges}`}>
+            <EchangesTicket
+              ticket={ticket}
+              utilisateurId={utilisateur.id}
+              support={support}
+              peutRepondre={utilisateur.role !== 'LECTEUR'}
+              onEnvoyer={envoyerCommentaire}
+              envoiEnCours={enCours === 'commentaire'}
+              erreur={erreurCommentaire}
+              nouveaux={nouveaux}
+            />
+          </div>
         </div>
-
-        {/* Commentaires (VIGIE-29). Mise en forme des fiches 05 et 06 (onglets Échanges /
-            Commentaires · Historique, bulles) : story de suite, avec le composant Tabs (VIGIE-50) */}
-        <section className={styles.carte} aria-label="Commentaires">
-          <h2 className={styles.titreCommentaires}>Commentaires</h2>
-          {ticket.commentaires?.length ? (
-            <div className={styles.listeCommentaires}>
-              {ticket.commentaires.map((commentaire) => (
-                <article key={commentaire._id} className={styles.commentaire}>
-                  <div className={styles.enteteCommentaire}>
-                    <strong>{nomComplet(commentaire.auteur) || 'Utilisateur'}</strong>
-                    <time dateTime={commentaire.date}>{formaterDateHeure(commentaire.date)}</time>
-                  </div>
-                  <p className={styles.texteCommentaire}>{commentaire.texte}</p>
-                </article>
-              ))}
-            </div>
-          ) : (
-            <p className={styles.aucunCommentaire}>Aucun commentaire pour le moment.</p>
-          )}
-
-          {/* Le LECTEUR consulte seulement */}
-          {utilisateur.role !== 'LECTEUR' && (
-            <form onSubmit={envoyerCommentaire} className={styles.formulaireCommentaire}>
-              <TextArea
-                libelle="Votre commentaire"
-                obligatoire
-                maxLength={COMMENTAIRE_MAX}
-                value={nouveauCommentaire}
-                onChange={(event) => setNouveauCommentaire(event.target.value)}
-                placeholder="Écrivez votre message au sujet de ce ticket…"
-                compteur={{ valeur: nouveauCommentaire.length, max: COMMENTAIRE_MAX }}
-                erreur={erreurCommentaire}
-              />
-              <Button
-                type="submit"
-                disabled={!nouveauCommentaire.trim() || Boolean(enCours)}
-                chargement={enCours === 'commentaire' && 'Envoi…'}
-              >
-                Envoyer le commentaire
-              </Button>
-            </form>
-          )}
-        </section>
       </div>
     );
   }

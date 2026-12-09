@@ -130,6 +130,25 @@ export async function notifierAlerteSla(
   }
 }
 
+// Ticket créé au nom d'un tiers (VIGIE-14, fiche 04) : le demandeur apprend qu'un ticket a été ouvert
+// pour lui. Enregistrée en base puis émise dans sa room personnelle, comme les autres. Le modèle et
+// la diffusion s'injectent pour tester sans base de données.
+export async function notifierCreationPourTiers(
+  ticketId,
+  demandeurId,
+  { modeles = { Ticket, Notification }, diffuser = emettre } = {},
+) {
+  const [notification, ticket] = await Promise.all([
+    modeles.Notification.create({
+      destinataire: demandeurId,
+      type: 'TICKET_CREE_POUR_VOUS',
+      ticket: ticketId,
+    }),
+    modeles.Ticket.findById(ticketId).select(CHAMPS_TICKET).populate('service', 'nom').lean(),
+  ]);
+  diffuser(roomUtilisateur(demandeurId), 'notification:nouvelle', versClient(notification, ticket));
+}
+
 // Doublon marqué par le support (VIGIE-16) : le demandeur et les suiveurs du doublon apprennent
 // qu'ils suivent désormais le ticket principal, vers lequel pointe la notification
 export async function notifierRattachement(principalId, destinataires) {

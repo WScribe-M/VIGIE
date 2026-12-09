@@ -82,8 +82,8 @@
   font-weight: 600;
 }
 
-/* Deux colonnes alignées en haut : Informations 5/12 et historique 7/12 pour le demandeur (fiche 05),
-   historique 7/12 à gauche et Informations 5/12 à droite pour le support (fiche 06) */
+/* Deux colonnes alignées en haut : Informations 5/12 et échanges 7/12 pour le demandeur (fiche 05),
+   commentaires 7/12 à gauche et Informations 5/12 à droite pour le support (fiche 06) */
 .colonnesClient,
 .colonnesSupport {
   display: grid;
@@ -99,8 +99,16 @@
   grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
 }
 
-.colonnesSupport .historique {
+.colonnesSupport .colonneEchanges {
   order: -1;
+}
+
+/* Une colonne : ses cartes empilées (Informations puis pièces jointes) */
+.colonne {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
 }
 
 /* Carte « Informations » */
@@ -189,26 +197,14 @@
   color: var(--color-neutral-600);
 }
 
-/* Carte « Historique » : fil avec marges de 20 px (fiches 05 et 06) */
-.historique {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-  padding: var(--space-5);
-}
-
-.historique h2 {
-  margin: 0;
-}
-
-/* Une seule colonne quand la place manque : Informations d'abord, puis l'historique */
+/* Une seule colonne quand la place manque : Informations d'abord, puis les échanges */
 @media (max-width: 1024px) {
   .colonnesClient,
   .colonnesSupport {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .colonnesSupport .historique {
+  .colonnesSupport .colonneEchanges {
     order: 0;
   }
 }
@@ -219,46 +215,12 @@
   }
 }
 
-/* VIGIE-29 : commentaires sur le ticket */
+/* VIGIE-29 : carte « Attribuer un technicien » */
 
 .titreCommentaires {
   margin: var(--space-4) 0;
   font-size: 18px;
   font-weight: 600;
-}
-
-.listeCommentaires {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-}
-
-.commentaire {
-  padding: var(--space-4);
-  border: 1px solid var(--color-neutral-200);
-  border-radius: var(--radius-md);
-}
-
-.enteteCommentaire {
-  display: flex;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  font-size: 13px;
-}
-
-.enteteCommentaire time,
-.aucunCommentaire {
-  color: var(--color-neutral-600);
-  font-size: 13px;
-}
-
-.texteCommentaire {
-  margin: var(--space-3) 0 0;
-  font-size: 14px;
-  line-height: 1.5;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
 }
 
 .formulaireCommentaire {

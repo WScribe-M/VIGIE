@@ -265,6 +265,35 @@ describe('droits sur /api/tickets (sans base : les middlewares répondent avant)
   });
 });
 
+describe('annuaire /api/utilisateurs/annuaire (VIGIE-14, sans base : les middlewares répondent avant)', () => {
+  const entetes = async (role) => {
+    const { creerJeton } = await import('../src/services/jetonService.js');
+    return { Authorization: `Bearer ${creerJeton({ _id: '665a1f0c2b7e4a0000000001', role })}` };
+  };
+
+  it('exige un jeton (401)', async () => {
+    assert.equal((await appeler('/utilisateurs/annuaire?q=lea')).status, 401);
+  });
+
+  it('l’annuaire est fermé au CLIENT et au LECTEUR (403)', async () => {
+    for (const role of ['CLIENT', 'LECTEUR']) {
+      const { status } = await appeler('/utilisateurs/annuaire?q=lea', {
+        headers: await entetes(role),
+      });
+      assert.equal(status, 403, role);
+    }
+  });
+
+  it('une recherche absente ou trop courte répond 400 sans toucher à la base', async () => {
+    for (const q of ['', '?q=', '?q=a']) {
+      const { status } = await appeler(`/utilisateurs/annuaire${q}`, {
+        headers: await entetes('GESTIONNAIRE'),
+      });
+      assert.equal(status, 400, q);
+    }
+  });
+});
+
 describe('droits sur /api/utilisateurs (VIGIE-37, sans base : les middlewares répondent avant)', () => {
   const ID = '665a1f0c2b7e4a0000000001';
   const entetes = async (role) => {

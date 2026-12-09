@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp, ArrowUpDown, Eye, Search, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, ArrowUpDown, Eye, Plus, Search, X } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
 import { appelerApi } from '../api.js';
@@ -196,6 +196,7 @@ function Chargement() {
 
 export function TousLesTickets() {
   const { utilisateur } = useAuth();
+  const navigate = useNavigate();
   const [parametres, setParametres] = useSearchParams();
   const location = useLocation();
   const [reponse, setReponse] = useState(null); // null : chargement
@@ -412,7 +413,14 @@ export function TousLesTickets() {
     <>
       <PageHeader />
       <div className={styles.page}>
-        <h1 className="text-display-lg">Tous les tickets</h1>
+        <div className={styles.titreLigne}>
+          <h1 className="text-display-lg">Tous les tickets</h1>
+          {!lecteur && (
+            <Button icone={Plus} onClick={() => navigate('/tickets/nouveau')}>
+              Nouveau ticket
+            </Button>
+          )}
+        </div>
 
         {lecteur && (
           <p className={styles.lectureSeule}>
