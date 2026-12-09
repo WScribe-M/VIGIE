@@ -22,7 +22,8 @@ Couleurs : uniquement les tokens de `client/src/styles/tokens.css`.
 | ProgressTracker                                                             | **Fait** | `composants-03-suivi-davancement.png`             |
 | TimelineItem                                                                | **Fait** | `composants-03-frise.png`                         |
 | CommentBubble (VIGIE-52 ; variante « Note interne » : VIGIE-47)             | **Fait** | `composants-03-echanges.png`                      |
-| TypingIndicator, PresenceAvatars                                            | À faire  | `composants-03-echanges.png`                      |
+| TypingIndicator                                                             | À faire  | `composants-03-echanges.png`                      |
+| PresenceAvatars (VIGIE-17)                                                  | **Fait** | `composants-03-echanges.png`                      |
 | NotificationBell, NotificationPanel (panneau simple, sans filtres par type) | **Fait** | `composants-03-notifications.png`                 |
 | Toast (variante « nouveau ticket » ; succès et erreur : à faire)            | **Fait** | `composants-03-toasts.png`                        |
 | Tabs, PuceFiltre, Pagination                                                | **Fait** | `composants-onglets-souligne.png` (VIGIE-50)      |

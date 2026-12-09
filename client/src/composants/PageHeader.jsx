@@ -4,6 +4,7 @@ import { useAuth } from '../auth/AuthContext.jsx';
 import { TRAIT_ICONE } from '../styles/icones.js';
 import { Avatar } from './Avatar.jsx';
 import { NotificationBell } from './NotificationBell.jsx';
+import { PresenceAvatars } from './PresenceAvatars.jsx';
 import styles from './PageHeader.module.css';
 
 /**
@@ -13,7 +14,7 @@ import styles from './PageHeader.module.css';
  *
  * @param retour { chemin, libelle } : « ← Mes demandes »
  */
-export function PageHeader({ retour }) {
+export function PageHeader({ retour, presence = [] }) {
   const { utilisateur } = useAuth();
 
   return (
@@ -25,6 +26,7 @@ export function PageHeader({ retour }) {
         </Link>
       )}
       <span className={styles.espace} />
+      <PresenceAvatars personnes={presence} />
       <NotificationBell />
       {utilisateur && (
         <Avatar id={utilisateur.id} prenom={utilisateur.prenom} nom={utilisateur.nom} taille={40} />
