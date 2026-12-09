@@ -21,6 +21,7 @@ import {
   premiereNoteMinPourModifier,
   STATUTS_CLOS,
 } from './statutService.js';
+import { signalerFileModifiee } from './suiviService.js';
 import { lireTicket } from './ticketService.js';
 import { filtreTicketsVisibles, peutVoirTicket } from './visibiliteService.js';
 
@@ -138,6 +139,8 @@ export async function attribuerTechnicien(id, technicienId, utilisateur, mainten
   if (actuel.statut === 'NOUVEAU') {
     await prevenirChangementStatut(id, 'EN_COURS', utilisateur.id);
   }
+  // Attribuer un ticket NOUVEAU vaut prise en charge : il quitte la file (VIGIE-41)
+  if (actuel.statut === 'NOUVEAU') await signalerFileModifiee();
   return lireTicket(id, utilisateur);
 }
 

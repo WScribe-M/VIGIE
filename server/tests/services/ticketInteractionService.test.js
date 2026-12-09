@@ -148,6 +148,27 @@ describe('attribuerTechnicien', () => {
     assert.equal(ticket.reference, 'VIG-0027');
   });
 
+  it('ticket NOUVEAU attribué : la file change, ses personnes sont prévenues (VIGIE-41)', async () => {
+    for (const [statut, fileModifiee] of [
+      ['NOUVEAU', true],
+      ['EN_COURS', false],
+    ]) {
+      mock.method(User, 'findOne', () => requete({ _id: SOPHIE }));
+      mock.method(Ticket, 'findById', () => requete(ticketLu({ statut, technicien: null })));
+      mock.method(Ticket, 'findOneAndUpdate', () =>
+        requete({ _id: TICKET_ID, statut: 'EN_COURS' }),
+      );
+      const find = mock.method(Ticket, 'find', () => requete([]));
+      await attribuerTechnicien(TICKET_ID, SOPHIE, GESTIONNAIRE, MAINTENANT);
+      // signalerFileModifiee cherche les tickets NOUVEAU pour trouver qui prévenir
+      const fileLue = find.mock.calls.some(
+        ({ arguments: [filtre] }) => filtre?.statut === 'NOUVEAU',
+      );
+      assert.equal(fileLue, fileModifiee, statut);
+      mock.restoreAll();
+    }
+  });
+
   it('technicien invalide, inactif ou non gestionnaire : 400', async () => {
     await assert.rejects(attribuerTechnicien(TICKET_ID, 'abc', GESTIONNAIRE), { status: 400 });
     // findOne filtre sur role GESTIONNAIRE et actif : personne trouvé

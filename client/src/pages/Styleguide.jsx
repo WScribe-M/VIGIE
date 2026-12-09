@@ -37,6 +37,7 @@ import { PriorityBadge } from '../composants/PriorityBadge.jsx';
 import { PresenceAvatars } from '../composants/PresenceAvatars.jsx';
 import { PuceFiltre } from '../composants/PuceFiltre.jsx';
 import { ProgressTracker } from '../composants/ProgressTracker.jsx';
+import { PositionFile } from '../composants/SuiviFile.jsx';
 import { Sidebar } from '../composants/Sidebar.jsx';
 import { SlaBadge } from '../composants/SlaBadge.jsx';
 import { StatusBadge } from '../composants/StatusBadge.jsx';
@@ -425,6 +426,20 @@ const JALONS_DEMO = [
   },
   { libelle: 'Terminé', detail: 'prévu avant le 20/11 à 11 h', etat: 'aVenir' },
 ];
+
+// Ticket NOUVEAU (VIGIE-41) : frise sur « Vu par le support », position et estimation
+// (réponse de GET /api/tickets/:id/suivi, en minutes ouvrées ; journée ouvrée de 540 min)
+const JALONS_NOUVEAU_DEMO = [
+  { libelle: 'Reçu', detail: '17 nov., 10:24', etat: 'fait' },
+  { libelle: 'Vu par le support', etat: 'courant' },
+  { libelle: 'Pris en charge', etat: 'aVenir' },
+  { libelle: 'Terminé', detail: 'prévu avant le 20/11 à 11 h', etat: 'aVenir' },
+];
+const SUIVI_FILE_DEMO = {
+  position: 4,
+  estimation: { minMinutes: 60, maxMinutes: 150 },
+  minutesParJour: 540,
+};
 
 // Le menu et la modale ont besoin d'un état pour être manipulés sur la page
 // Délais moyens par domaine (VIGIE-24) : réponse de GET /api/pilotage/delais, en minutes ouvrées
@@ -934,6 +949,21 @@ export function Styleguide() {
           jalons={JALONS_DEMO}
           message="Le support attend votre réponse. Le délai reprendra quand le support reprendra votre demande."
         />
+      </Bloc>
+
+      <Bloc
+        titre="Position dans la file"
+        note="VIGIE-41 · ticket Nouveau · estimation absente sous 10 tickets comparables · chargement, erreur"
+      >
+        <ProgressTracker
+          jalons={JALONS_NOUVEAU_DEMO}
+          message="Votre demande est arrivée. Résolution prévue avant le 20/11 à 11 h."
+        >
+          <PositionFile suivi={SUIVI_FILE_DEMO} />
+        </ProgressTracker>
+        <PositionFile suivi={{ ...SUIVI_FILE_DEMO, position: 1, estimation: null }} />
+        <PositionFile chargement />
+        <PositionFile erreur />
       </Bloc>
 
       <Bloc
