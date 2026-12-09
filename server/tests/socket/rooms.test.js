@@ -117,6 +117,30 @@ describe('rejoindreTicket', () => {
   });
 });
 
+describe('VIGIE-17 : départ pendant un rejoindre en attente', () => {
+  it('ne rejoint pas après un quitter arrivé pendant la lecture du ticket', async () => {
+    const socket = fauxSocket(CLIENT);
+    let terminerLecture;
+    const lente = () => new Promise((resolve) => (terminerLecture = resolve));
+    const arrivee = rejoindreTicket(socket, TICKET_ID, lente);
+    assert.deepEqual(await quitterTicket(socket, TICKET_ID), { ok: true });
+    terminerLecture(ticket);
+    assert.equal((await arrivee).ok, false);
+    assert.equal(socket.rooms.has(`ticket:${TICKET_ID}`), false);
+  });
+
+  it('ne rejoint pas si le socket se déconnecte pendant la lecture', async () => {
+    const socket = fauxSocket(CLIENT);
+    let terminerLecture;
+    const lente = () => new Promise((resolve) => (terminerLecture = resolve));
+    const arrivee = rejoindreTicket(socket, TICKET_ID, lente);
+    socket.disconnected = true;
+    terminerLecture(ticket);
+    assert.equal((await arrivee).ok, false);
+    assert.equal(socket.rooms.has(`ticket:${TICKET_ID}`), false);
+  });
+});
+
 describe('quitterTicket', () => {
   it('le support quitte aussi la room des notes internes', async () => {
     const socket = fauxSocket({ id: '665a1f0c2b7e4a0000000009', role: 'GESTIONNAIRE' });

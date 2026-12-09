@@ -34,6 +34,7 @@ import { MenuStatut } from '../composants/MenuStatut.jsx';
 import { Modal } from '../composants/Modal.jsx';
 import { Pagination } from '../composants/Pagination.jsx';
 import { PriorityBadge } from '../composants/PriorityBadge.jsx';
+import { PresenceAvatars } from '../composants/PresenceAvatars.jsx';
 import { PuceFiltre } from '../composants/PuceFiltre.jsx';
 import { ProgressTracker } from '../composants/ProgressTracker.jsx';
 import { PositionFile } from '../composants/SuiviFile.jsx';
@@ -367,6 +368,8 @@ function DemoEchanges() {
           erreur={vide ? 'Le message n’a pas pu être envoyé. Réessayez.' : undefined}
           nouveaux={vue === 'gestionnaire' ? new Set(['c2']) : undefined}
           maintenant={MAINTENANT_ECHANGES}
+          // « en train d'écrire… » (VIGIE-13) : l'autre partie de l'échange
+          ecrivent={vide ? [] : [vue === 'client' ? MAMADOU_GESTIONNAIRE : AWA_CLIENT]}
         />
       </Tabs>
     </div>
@@ -1082,6 +1085,28 @@ export function Styleguide() {
             <Avatar taille={taille} />
           </div>
         ))}
+      </Bloc>
+
+      <Bloc
+        titre="PresenceAvatars"
+        note="Présence en temps réel · fiche 06 · avatars 32 superposés"
+      >
+        <div className={styles.colonneDemo}>
+          <PresenceAvatars personnes={[{ id: 'demo-1', prenom: 'Karim', nom: 'Benali' }]} />
+          <PresenceAvatars
+            personnes={[
+              { id: 'demo-2', prenom: 'Karim', nom: 'Benali' },
+              { id: 'demo-3', prenom: 'Sophie', nom: 'Laurent' },
+            ]}
+          />
+          <PresenceAvatars
+            personnes={[
+              { id: 'demo-4', prenom: 'Mamadou', nom: 'Koné' },
+              { id: 'demo-5', prenom: 'Sophie', nom: 'Laurent' },
+              { id: 'demo-6', prenom: 'Karim', nom: 'Benali' },
+            ]}
+          />
+        </div>
       </Bloc>
 
       <Bloc titre="Barre latérale par rôle" note="248 px · Encre brune · le menu dépend du rôle">

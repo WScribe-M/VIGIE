@@ -131,18 +131,18 @@ Authentification JWT pour le MVP, quatre rôles globaux : `ADMIN`, `GESTIONNAIRE
 - **Notes internes** (VIGIE-47) : quand un utilisateur non `CLIENT` rejoint `ticket:<id>`, le serveur l'ajoute aussi à `ticket:<id>:interne`. Une note interne n'est émise **que** dans cette room, jamais dans `ticket:<id>` ni dans `user:<id>` d'un client.
 - **Événements** : noms **en français**, au format `objet:action` (décision de VIGIE-12). Les noms anglais du handoff de design sont remplacés ; la story qui émet un événement en précise le contenu.
 
-| Événement                              | Émis par | Room(s)                                                   | Effet dans l'interface                                                  |
-| -------------------------------------- | -------- | --------------------------------------------------------- | ----------------------------------------------------------------------- |
-| `ticket:cree`                          | serveur  | `support`                                                 | Toast à **tous** les gestionnaires + ligne surlignée dans « À traiter » |
-| `ticket:modifie`                       | serveur  | `ticket:<id>`, `support`, `pilotage`                      | Statut, priorité, technicien mis à jour                                 |
-| `suiveur:ajoute`                       | serveur  | `ticket:<id>`, `support`                                  | Compteur de personnes concernées                                        |
-| `file:modifiee`                        | serveur  | `user:<id>` des personnes de chaque ticket `NOUVEAU`      | Position dans la file rechargée par l'API (sans données, VIGIE-41)      |
-| `commentaire:cree`                     | serveur  | `ticket:<id>` (note interne : `ticket:<id>:interne`)      | Nouveau message dans les échanges                                       |
-| `ecriture:debut` / `ecriture:fin`      | client   | `ticket:<id>` (`ticketId` ; auteur ajouté par le serveur) | « … est en train d'écrire… » (éphémère)                                 |
-| `ticket:rejoindre` / `ticket:quitter`  | client   | `ticket:<id>` (`ticketId`, accusé de réception)           | Entrer dans la room du ticket ou en sortir (droits vérifiés, VIGIE-12)  |
-| `presence:arrivee` / `presence:depart` | serveur  | `ticket:<id>`                                             | Avatars « consultent aussi ce ticket » (éphémère)                       |
-| `service:etat`                         | serveur  | tous les connectés                                        | État des services (VIGIE-42, section 9.8)                               |
-| `notification:nouvelle`                | serveur  | `user:<id>`                                               | Compteur de la cloche, panneau de notifications                         |
+| Événement                              | Émis par | Room(s)                                                                                                                 | Effet dans l'interface                                                  |
+| -------------------------------------- | -------- | ----------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| `ticket:cree`                          | serveur  | `support`                                                                                                               | Toast à **tous** les gestionnaires + ligne surlignée dans « À traiter » |
+| `ticket:modifie`                       | serveur  | `ticket:<id>`, `support`, `pilotage`                                                                                    | Statut, priorité, technicien mis à jour                                 |
+| `suiveur:ajoute`                       | serveur  | `ticket:<id>`, `support`                                                                                                | Compteur de personnes concernées                                        |
+| `file:modifiee`                        | serveur  | `user:<id>` des personnes de chaque ticket `NOUVEAU`                                                                    | Position dans la file rechargée par l'API (sans données, VIGIE-41)      |
+| `commentaire:cree`                     | serveur  | `ticket:<id>` (note interne : `ticket:<id>:interne`)                                                                    | Nouveau message dans les échanges                                       |
+| `ecriture:debut` / `ecriture:fin`      | client   | `ticket:<id>`, ou `ticket:<id>:interne` pendant une note interne (`ticketId`, `interne` ; auteur ajouté par le serveur) | « … est en train d'écrire… » (éphémère)                                 |
+| `ticket:rejoindre` / `ticket:quitter`  | client   | `ticket:<id>` (`ticketId`, accusé de réception)                                                                         | Entrer dans la room du ticket ou en sortir (droits vérifiés, VIGIE-12)  |
+| `presence:arrivee` / `presence:depart` | serveur  | `ticket:<id>`                                                                                                           | Avatars « consultent aussi ce ticket » (éphémère)                       |
+| `service:etat`                         | serveur  | tous les connectés                                                                                                      | État des services (VIGIE-42, section 9.8)                               |
+| `notification:nouvelle`                | serveur  | `user:<id>`                                                                                                             | Compteur de la cloche, panneau de notifications                         |
 
 Les événements émis par le client sont **éphémères** ; toute modification passe par l'API REST, puis le serveur émet.
 
@@ -177,7 +177,9 @@ Urgence : je peux continuer (`FAIBLE`) / mode dégradé (`MOYENNE`) / je suis bl
 | ---------------- | ------- | ------- | -------- |
 | **Fort**         | Moyenne | Haute   | Critique |
 | **Moyen**        | Basse   | Moyenne | Haute    |
-| **Faible**       | Basse   | Basse   | Moyenne  |
+| **Faible**       | Basse   | Basse   | Haute    |
+
+Décision du 09/12 : « Moi seul » + « Je suis bloqué » passe de Moyenne (3 jours ouvrés) à **Haute** (1 jour ouvré). Une personne qui ne peut plus travailler du tout est au moins en Haute, et en Critique si toute l'entreprise est bloquée. Le risque d'abus est encadré par la requalification motivée du support (VIGIE-5) et l'indicateur de requalifications par demandeur (VIGIE-26). Les tickets existants gardent leur priorité.
 
 ### 9.2 SLA (VIGIE-20)
 

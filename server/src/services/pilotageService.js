@@ -1,6 +1,17 @@
 import { config } from '../config/env.js';
-import { CANAUX, DOMAINES, STATUTS } from '../models/constantes.js';
+import {
+  CANAUX,
+  DOMAINES,
+  PRIORITES,
+  ROLE_GESTIONNAIRE,
+  STATUT_TERMINE,
+  STATUTS,
+  STATUTS_EN_CHARGE,
+} from '../models/constantes.js';
+import { Service } from '../models/Service.js';
 import { Ticket } from '../models/Ticket.js';
+import { User } from '../models/User.js';
+import { STATUTS_CLOS } from './statutService.js';
 import { filtreTicketsVisibles } from './visibiliteService.js';
 
 // Statistiques du Pilotage (VIGIE-24) : délais moyens de traitement par domaine technique.
@@ -39,7 +50,7 @@ export function pipelinePriseEnCharge(filtreVisibilite = {}) {
 
 // Temps de résolution : création → clôture, tickets TERMINE seulement
 export function pipelineResolution(filtreVisibilite = {}) {
-  return pipelineDelai({ ...filtreVisibilite, statut: 'TERMINE' }, 'minutesResolution');
+  return pipelineDelai({ ...filtreVisibilite, statut: STATUT_TERMINE }, 'minutesResolution');
 }
 
 // Un délai lisible par le client : moyenne en minutes arrondies et nombre de tickets comptés.
@@ -82,7 +93,7 @@ export async function calculerDelaisParDomaine(utilisateur, modele = Ticket) {
 }
 
 // Statuts exclus du retard : délai suspendu ou ticket clos.
-const STATUTS_HORS_RETARD = ['TERMINE', 'ABANDONNE', 'EN_ATTENTE_DEMANDEUR'];
+const STATUTS_HORS_RETARD = [...STATUTS_CLOS, 'EN_ATTENTE_DEMANDEUR'];
 
 // Même définition du retard pour les compteurs et le taux de retard (VIGIE-34)
 function filtreEnRetard(maintenant) {
@@ -129,7 +140,7 @@ export function pipelineQualite(filtreVisibilite = {}) {
         // Un ticket rouvert n'est plus TERMINE : le dénominateur compte les tickets terminés
         // et ceux qui l'ont été avant d'être rouverts (VIGIE-30, nbReouvertures)
         termines: compter({
-          $or: [{ $eq: ['$statut', 'TERMINE'] }, { $gt: ['$nbReouvertures', 0] }],
+          $or: [{ $eq: ['$statut', STATUT_TERMINE] }, { $gt: ['$nbReouvertures', 0] }],
         }),
         reouverts: compter({ $gt: ['$nbReouvertures', 0] }),
         // Doublon évité = une entrée « concerne » (« Je suis aussi concerné », VIGIE-15).
@@ -201,7 +212,223 @@ export async function indicateursQualite(utilisateur, modele = Ticket) {
     modele.aggregate(pipelineQualite(visibles)),
     modele.aggregate(pipelineCanaux(visibles)),
     modele.countDocuments({ ...filtreEnRetard(new Date()), ...visibles }),
-    modele.countDocuments({ ...visibles, statut: { $nin: ['TERMINE', 'ABANDONNE'] } }),
+    modele.countDocuments({ ...visibles, statut: { $nin: STATUTS_CLOS } }),
   ]);
   return mettreEnFormeQualite(global, canaux, { enRetard, ouverts });
+}
+
+// Volumétrie et charge (VIGIE-33, cadrage 9.10) : services les plus touchés, répartition par priorité
+// et par domaine, évolution hebdomadaire, charge par gestionnaire. Sans sélecteur de période (décision
+// de l'équipe) : les répartitions portent sur tous les tickets, l'évolution sur les 8 dernières semaines.
+
+export const FUSEAU = 'Europe/Paris';
+export const NB_SEMAINES = 8;
+export const NB_SERVICES = 5;
+
+const JOUR = 86_400_000;
+
+// Nombre de tickets par valeur d'un champ (priorité, domaine, service)
+function pipelineRepartition(champ, filtreVisibilite) {
+  return [{ $match: filtreVisibilite }, { $group: { _id: `$${champ}`, nbTickets: { $sum: 1 } } }];
+}
+
+export function pipelinePriorites(filtreVisibilite = {}) {
+  return pipelineRepartition('prioriteFinale', filtreVisibilite);
+}
+
+export function pipelineDomaines(filtreVisibilite = {}) {
+  return pipelineRepartition('domaine', filtreVisibilite);
+}
+
+// Top des services : le tri secondaire sur _id rend l'ordre stable en cas d'égalité
+export function pipelineServices(filtreVisibilite = {}) {
+  return [
+    ...pipelineRepartition('service', filtreVisibilite),
+    { $sort: { nbTickets: -1, _id: 1 } },
+    { $limit: NB_SERVICES },
+  ];
+}
+
+// Charge : tickets en charge par technicien. Les gestionnaires sans ticket sont ajoutés à la mise
+// en forme, car un technicien libre est justement ce que le responsable cherche.
+export function pipelineCharge(filtreVisibilite = {}) {
+  return [
+    {
+      $match: {
+        ...filtreVisibilite,
+        statut: { $in: STATUTS_EN_CHARGE },
+        technicien: { $ne: null },
+      },
+    },
+    { $group: { _id: '$technicien', nbTickets: { $sum: 1 } } },
+  ];
+}
+
+// Semaines ISO (lundi à dimanche) en heure de Paris, de la plus ancienne à la semaine en cours :
+// { cle: '2026-W49', numero: 49, debut: '2026-11-30' }. Calcul sur la date civile, en UTC, pour que
+// le passage à l'heure d'hiver ne décale jamais une semaine.
+export function semainesRecentes(maintenant = new Date(), nombre = NB_SEMAINES) {
+  const parties = Object.fromEntries(
+    new Intl.DateTimeFormat('en-CA', {
+      timeZone: FUSEAU,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    })
+      .formatToParts(maintenant)
+      .map(({ type, value }) => [type, Number(value)]),
+  );
+  const aujourdhui = Date.UTC(parties.year, parties.month - 1, parties.day);
+
+  return Array.from({ length: nombre }, (_, i) => {
+    const date = new Date(aujourdhui - (nombre - 1 - i) * 7 * JOUR);
+    const jourIso = date.getUTCDay() === 0 ? 7 : date.getUTCDay();
+    const lundi = new Date(date.getTime() - (jourIso - 1) * JOUR);
+    // Le jeudi donne l'année ISO ; la semaine est le rang de ce jeudi dans l'année
+    const jeudi = new Date(lundi.getTime() + 3 * JOUR);
+    const anneeIso = jeudi.getUTCFullYear();
+    const numero = Math.floor((jeudi.getTime() - Date.UTC(anneeIso, 0, 1)) / JOUR / 7) + 1;
+    return {
+      cle: `${anneeIso}-W${String(numero).padStart(2, '0')}`,
+      numero,
+      debut: lundi.toISOString().slice(0, 10),
+    };
+  });
+}
+
+// Un jour de marge avant le premier lundi : minuit à Paris est la veille en UTC. Les semaines hors
+// liste sont écartées à la mise en forme.
+function debutDeLaPeriode(semaines) {
+  return new Date(Date.parse(`${semaines[0].debut}T00:00:00Z`) - JOUR);
+}
+
+// Tickets par semaine ISO (heure de Paris) d'un champ date
+function pipelineSemaines(champDate, semaines, filtre) {
+  return [
+    { $match: { ...filtre, [champDate]: { $gte: debutDeLaPeriode(semaines) } } },
+    {
+      $group: {
+        _id: { $dateToString: { format: '%G-W%V', date: `$${champDate}`, timezone: FUSEAU } },
+        nbTickets: { $sum: 1 },
+      },
+    },
+  ];
+}
+
+// Créés : par date de création
+export function pipelineCrees(semaines, filtreVisibilite = {}) {
+  return pipelineSemaines('createdAt', semaines, filtreVisibilite);
+}
+
+// Résolus : par date de clôture, tickets TERMINE seulement (un abandon n'est pas une résolution).
+// Un ticket rouvert puis refermé compte à sa dernière clôture (dateCloture est remise à null).
+export function pipelineResolus(semaines, filtreVisibilite = {}) {
+  return pipelineSemaines('dateCloture', semaines, { ...filtreVisibilite, statut: STATUT_TERMINE });
+}
+
+// Mise en forme pure (testable sans base) : toutes les valeurs de constantes.js, même à zéro, pour
+// que les graphiques gardent les mêmes lignes.
+export function mettreEnFormeVolumetrie({
+  priorites = [],
+  domaines = [],
+  services = [],
+  nomsServices = new Map(),
+  semaines = [],
+  crees = [],
+  resolus = [],
+  charge = [],
+  personnes = [],
+}) {
+  const nombres = (groupes) => new Map(groupes.map((g) => [String(g._id), g.nbTickets]));
+  const parPriorite = nombres(priorites);
+  const parDomaine = nombres(domaines);
+  const parCrees = nombres(crees);
+  const parResolus = nombres(resolus);
+  const parTechnicien = nombres(charge);
+
+  // Du plus urgent au moins urgent
+  const listePriorites = [...PRIORITES].reverse().map((priorite) => ({
+    priorite,
+    nbTickets: parPriorite.get(priorite) ?? 0,
+  }));
+
+  return {
+    total: listePriorites.reduce((somme, { nbTickets }) => somme + nbTickets, 0),
+    priorites: listePriorites,
+    domaines: DOMAINES.map((domaine) => ({ domaine, nbTickets: parDomaine.get(domaine) ?? 0 })),
+    services: services.map((groupe) => ({
+      id: String(groupe._id),
+      nom: nomsServices.get(String(groupe._id)) ?? 'Service inconnu',
+      nbTickets: groupe.nbTickets,
+    })),
+    semaines: semaines.map(({ cle, numero, debut }) => ({
+      cle,
+      numero,
+      debut,
+      crees: parCrees.get(cle) ?? 0,
+      resolus: parResolus.get(cle) ?? 0,
+    })),
+    // Du plus chargé au moins chargé, puis par nom. Un technicien introuvable en base garde sa charge
+    // sous « Technicien inconnu » (comme « Service inconnu ») : ses tickets ne disparaissent pas.
+    charge: [
+      ...personnes,
+      ...[...parTechnicien.keys()]
+        .filter((id) => !personnes.some((personne) => String(personne._id) === id))
+        .map((id) => ({ _id: id, prenom: '', nom: 'Technicien inconnu' })),
+    ]
+      .map((personne) => ({
+        id: String(personne._id),
+        prenom: personne.prenom,
+        nom: personne.nom,
+        nbTickets: parTechnicien.get(String(personne._id)) ?? 0,
+      }))
+      .sort((a, b) => b.nbTickets - a.nbTickets || a.nom.localeCompare(b.nom, 'fr')),
+  };
+}
+
+// Volumétrie et charge sur les tickets visibles de l'utilisateur. Les noms des services et des
+// personnes sont lus ensuite (un seul find chacun) : l'agrégation ne renvoie que des identifiants.
+// Personnes de la charge : les gestionnaires actifs, même sans ticket, et toute personne qui porte
+// des tickets (un ADMIN peut en avoir pris un).
+export async function indicateursVolumetrie(
+  utilisateur,
+  maintenant = new Date(),
+  modeles = { Ticket, Service, User },
+) {
+  const visibles = filtreTicketsVisibles(utilisateur);
+  const semaines = semainesRecentes(maintenant);
+  const [priorites, domaines, services, crees, resolus, charge] = await Promise.all([
+    modeles.Ticket.aggregate(pipelinePriorites(visibles)),
+    modeles.Ticket.aggregate(pipelineDomaines(visibles)),
+    modeles.Ticket.aggregate(pipelineServices(visibles)),
+    modeles.Ticket.aggregate(pipelineCrees(semaines, visibles)),
+    modeles.Ticket.aggregate(pipelineResolus(semaines, visibles)),
+    modeles.Ticket.aggregate(pipelineCharge(visibles)),
+  ]);
+
+  const [fichesServices, personnes] = await Promise.all([
+    modeles.Service.find({ _id: { $in: services.map((groupe) => groupe._id) } })
+      .select('nom')
+      .lean(),
+    modeles.User.find({
+      $or: [
+        { _id: { $in: charge.map((groupe) => groupe._id) } },
+        { role: ROLE_GESTIONNAIRE, actif: true },
+      ],
+    })
+      .select('prenom nom')
+      .lean(),
+  ]);
+
+  return mettreEnFormeVolumetrie({
+    priorites,
+    domaines,
+    services,
+    nomsServices: new Map(fichesServices.map((fiche) => [String(fiche._id), fiche.nom])),
+    semaines,
+    crees,
+    resolus,
+    charge,
+    personnes,
+  });
 }

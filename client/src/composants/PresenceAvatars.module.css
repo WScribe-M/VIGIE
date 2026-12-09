@@ -1,0 +1,36 @@
+.presence {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.avatars {
+  display: flex;
+  align-items: center;
+  padding-left: 0;
+  flex: none;
+}
+.avatar {
+  display: inline-flex;
+  border: 2px solid var(--color-neutral-50);
+  border-radius: var(--radius-full);
+}
+.avatar + .avatar {
+  margin-left: -8px;
+}
+.icone {
+  color: var(--color-brand-600);
+  flex: none;
+}
+.texte {
+  font-size: 13px;
+  color: var(--color-neutral-700);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@media (max-width: 768px) {
+  .texte {
+    max-width: 180px;
+  }
+}

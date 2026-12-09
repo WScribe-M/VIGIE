@@ -1,0 +1,52 @@
+/* « … est en train d'écrire… » (docs/ecrans/composants.md : 3 points de 6 px Taupe, opacité
+   0,25 → 1 en 1,2 s, décalés de 0,2 s) */
+
+.indicateur {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+/* Pastille des trois points, dans la forme d'une bulle reçue */
+.points {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 12px 14px;
+  border-radius: var(--radius-lg);
+  background: var(--color-neutral-100);
+}
+
+.points span {
+  width: 6px;
+  height: 6px;
+  border-radius: var(--radius-full);
+  background: var(--color-neutral-600);
+  animation: allumer var(--duration-typing) var(--ease-out) infinite;
+}
+
+.points span:nth-child(2) {
+  animation-delay: 0.2s;
+}
+
+.points span:nth-child(3) {
+  animation-delay: 0.4s;
+}
+
+/* Mouvement réduit (base.css) : l'animation s'arrête, les points restent visibles */
+@keyframes allumer {
+  0%,
+  100% {
+    opacity: 0.25;
+  }
+
+  50% {
+    opacity: 1;
+  }
+}
+
+.texte {
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--color-neutral-600);
+}

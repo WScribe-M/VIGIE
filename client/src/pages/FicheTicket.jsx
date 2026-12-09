@@ -38,6 +38,7 @@ import { SuiviFile } from '../composants/SuiviFile.jsx';
 import { ICONES_CANAL, IconeService, TRAIT_ICONE } from '../styles/icones.js';
 import { LIBELLES_CANAL, LIBELLES_DOMAINE, LIBELLES_PRIORITE } from '../styles/libelles.js';
 import { socket } from '../tempsReel/socket.js';
+import { useEcritureEnDirect } from '../tempsReel/useEcritureEnDirect.js';
 import { formaterDateHeure, formaterEcheance, formaterJourMois } from '../utils/dates.js';
 import styles from './FicheTicket.module.css';
 
@@ -235,8 +236,12 @@ export function FicheTicket() {
   const idsVus = useRef(null);
   const [gestionnaires, setGestionnaires] = useState([]);
   const [technicienChoisi, setTechnicienChoisi] = useState('');
+  // Liste volatile fournie uniquement aux membres du support.
+  const [presence, setPresence] = useState({ ticketId: null, personnes: [] });
 
   const support = ROLES_SUPPORT.includes(utilisateur.role);
+  // « … est en train d'écrire… » (VIGIE-13) : éphémère, relayé par Socket.io, rien en base
+  const { ecrivent, signalerSaisie, arreterSaisie } = useEcritureEnDirect(id, utilisateur.id);
   // Retour vers la liste d'où l'on vient (« Tous les tickets » avec ses filtres), sinon vers
   // l'accueil du rôle : « Mes demandes » pour un client, « À traiter » pour le support
   const location = useLocation();
@@ -292,11 +297,20 @@ export function FicheTicket() {
   useEffect(() => {
     const rejoindre = () => socket.emit('ticket:rejoindre', id, () => {});
     const surModification = (evenement) => evenement._id === id && charger(true);
-    rejoindre();
+    const surPresence = (evenement) => {
+      if (evenement.ticketId === id) setPresence(evenement);
+    };
+    const surDeconnexion = () => setPresence({ ticketId: null, personnes: [] });
+    // Abonnements avant rejoindre : ne pas perdre le premier état de présence.
+    socket.on('ticket:presence', surPresence);
+    socket.on('disconnect', surDeconnexion);
     socket.on('connect', rejoindre);
     socket.on('ticket:modifie', surModification);
+    if (socket.connected) rejoindre();
     return () => {
-      socket.emit('ticket:quitter', id, () => {});
+      if (socket.connected) socket.emit('ticket:quitter', id, () => {});
+      socket.off('ticket:presence', surPresence);
+      socket.off('disconnect', surDeconnexion);
       socket.off('connect', rejoindre);
       socket.off('ticket:modifie', surModification);
     };
@@ -332,6 +346,8 @@ export function FicheTicket() {
   // VIGIE-47 : « interne » vient de la case du support ; le serveur refuse le drapeau à un client.
   function envoyerCommentaire(texte, interne = false) {
     if (enCours) return Promise.resolve(false);
+    // Le message part : on n'est plus « en train d'écrire »
+    arreterSaisie();
     return executer('commentaire', `/tickets/${id}/commentaires`, {
       methode: 'POST',
       corps: { texte, interne },
@@ -713,6 +729,8 @@ export function FicheTicket() {
               envoiEnCours={enCours === 'commentaire'}
               erreur={erreurCommentaire}
               nouveaux={nouveaux}
+              ecrivent={ecrivent}
+              onSaisie={signalerSaisie}
             />
           </div>
         </div>
@@ -722,7 +740,14 @@ export function FicheTicket() {
 
   return (
     <>
-      <PageHeader retour={retour} />
+      <PageHeader
+        retour={retour}
+        presence={
+          support && presence.ticketId === id
+            ? presence.personnes.filter((personne) => personne.id !== utilisateur.id)
+            : []
+        }
+      />
       <div className={styles.conteneur}>{contenu}</div>
 
       <Modal

@@ -1831,6 +1831,102 @@ paths:
         '403':
           $ref: '#/components/responses/Interdit'
 
+  /pilotage/volumetrie:
+    get:
+      tags: [Pilotage]
+      summary: Volumétrie et charge (GESTIONNAIRE, ADMIN, LECTEUR)
+      description: >-
+        Calculée par agrégation MongoDB (VIGIE-33). **Priorités** et **domaines** : tous les tickets,
+        toutes les valeurs de `Priorite` (de la plus urgente à la moins urgente) et de `Domaine`, même
+        à zéro. **Services** : les 5 les plus touchés, du plus au moins touché. **Semaines** : les 8
+        dernières semaines ISO (lundi à dimanche, heure de Paris), la semaine en cours comprise ;
+        `crees` par date de création, `resolus` par date de clôture des tickets `TERMINE` (un
+        ticket rouvert compte à sa dernière clôture). **Charge** : tickets `EN_COURS` ou
+        `EN_ATTENTE_DEMANDEUR` par technicien, tous les gestionnaires actifs étant listés, même à zéro,
+        du plus au moins chargé.
+      responses:
+        '200':
+          description: Volumétrie et charge.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [total, priorites, domaines, services, semaines, charge]
+                properties:
+                  total: { type: integer, minimum: 0 }
+                  priorites:
+                    type: array
+                    items:
+                      type: object
+                      required: [priorite, nbTickets]
+                      properties:
+                        priorite: { $ref: '#/components/schemas/Priorite' }
+                        nbTickets: { type: integer }
+                  domaines:
+                    type: array
+                    items:
+                      type: object
+                      required: [domaine, nbTickets]
+                      properties:
+                        domaine: { $ref: '#/components/schemas/Domaine' }
+                        nbTickets: { type: integer }
+                  services:
+                    type: array
+                    maxItems: 5
+                    items:
+                      type: object
+                      required: [id, nom, nbTickets]
+                      properties:
+                        id: { type: string }
+                        nom: { type: string }
+                        nbTickets: { type: integer }
+                  semaines:
+                    type: array
+                    minItems: 8
+                    maxItems: 8
+                    items:
+                      type: object
+                      required: [cle, numero, debut, crees, resolus]
+                      properties:
+                        cle: { type: string, example: 2026-W49 }
+                        numero: { type: integer, example: 49 }
+                        debut: { type: string, format: date, description: Lundi de la semaine. }
+                        crees: { type: integer }
+                        resolus: { type: integer }
+                  charge:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, prenom, nom, nbTickets]
+                      properties:
+                        id: { type: string }
+                        prenom: { type: string }
+                        nom: { type: string }
+                        nbTickets: { type: integer }
+              example:
+                total: 300
+                priorites:
+                  - { priorite: CRITIQUE, nbTickets: 21 }
+                  - { priorite: HAUTE, nbTickets: 80 }
+                  - { priorite: MOYENNE, nbTickets: 130 }
+                  - { priorite: BASSE, nbTickets: 69 }
+                domaines:
+                  - { domaine: RESEAU, nbTickets: 84 }
+                  - { domaine: INFRASTRUCTURE, nbTickets: 60 }
+                  - { domaine: APPLICATIF, nbTickets: 90 }
+                  - { domaine: BASE_DE_DONNEES, nbTickets: 40 }
+                  - { domaine: A_QUALIFIER, nbTickets: 26 }
+                services:
+                  - { id: 66f1a0000000000000000001, nom: VPN, nbTickets: 72 }
+                semaines:
+                  - { cle: 2026-W49, numero: 49, debut: '2026-11-30', crees: 31, resolus: 28 }
+                charge:
+                  - { id: 66f1a0000000000000000002, prenom: Hugo, nom: Bernard, nbTickets: 7 }
+        '401':
+          $ref: '#/components/responses/NonAuthentifie'
+        '403':
+          $ref: '#/components/responses/Interdit'
+
   /tickets/{id}/pieces-jointes/{pieceJointeId}:
     get:
       tags: [Tickets]
