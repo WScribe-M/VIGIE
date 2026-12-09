@@ -1,0 +1,44 @@
+/* Position dans la file et estimation (VIGIE-41), sous le message de la frise (ProgressTracker) */
+
+.bloc {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.ligne {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  margin: 0;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--color-neutral-700);
+}
+
+/* Icône 16 alignée sur la première ligne de texte (20 px) */
+.ligne svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--color-neutral-600);
+}
+
+.position {
+  font-weight: 600;
+  color: var(--color-neutral-900);
+}
+
+/* Estimation, pas engagement : rappel sous la fourchette */
+.note {
+  display: block;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--color-neutral-600);
+}
+
+.erreur {
+  margin: 0;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--color-neutral-600);
+}

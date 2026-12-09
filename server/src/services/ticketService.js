@@ -46,6 +46,8 @@ import {
   verifierReouverture,
 } from './statutService.js';
 import { filtreTicketsVisibles, peutVoirTicket } from './visibiliteService.js';
+// Position dans la file (VIGIE-41) : même ordre qu'« À traiter », prévenue de chaque changement
+import { signalerFileModifiee, TRI_FILE } from './suiviService.js';
 // Relances (VIGIE-21), importé à part : la ligne du slaService est aussi modifiée par VIGIE-24
 import { dateRelance } from './relanceService.js';
 
@@ -253,6 +255,8 @@ export async function creerTicket(donnees, utilisateur, piecesJointes = []) {
   }
   // « Mes demandes » du demandeur (VIGIE-18), ouverte dans un autre onglet ou sur un autre appareil
   emettre(roomsConcernes(ticket), 'ticket:cree', { _id: String(ticket._id) });
+  // Un ticket de plus dans la file : les tickets moins prioritaires reculent (VIGIE-41)
+  await signalerFileModifiee();
   // Relecture sans jalon : créer un ticket n'est pas l'avoir « vu » (cadrage 9.8), y compris pour
   // un GESTIONNAIRE qui le crée pour un tiers
   return lireTicket(ticket._id, utilisateur, { marquerVu: false });
@@ -455,6 +459,8 @@ export async function changerStatut(id, donnees, utilisateur) {
   }
   const { filtre, miseAJour } = preparerChangementStatut(actuel, donnees, utilisateur, new Date());
   await appliquerTransition(id, filtre, miseAJour);
+  // Un ticket NOUVEAU abandonné quitte la file (VIGIE-41)
+  if (actuel.statut === 'NOUVEAU') await signalerFileModifiee();
   return lireTicket(id, utilisateur);
 }
 
@@ -491,6 +497,8 @@ export async function prendreEnCharge(id, utilisateur) {
       },
     },
   );
+  // Le ticket quitte la file : ceux qui étaient derrière avancent (VIGIE-41)
+  await signalerFileModifiee();
   return lireTicket(id, utilisateur);
 }
 
@@ -715,8 +723,9 @@ function chercherFile(filtre, tri) {
 export async function maFile(utilisateur, maintenant = new Date()) {
   const [aPrendre, enCours, enAttente, totalAPrendre, totalEnAttente] = await Promise.all([
     // Une seule équipe support : tous les nouveaux tickets, sans filtre par domaine (cadrage 3.1).
-    // Même ordre que la position dans la file (cadrage 9.8) : priorité, puis échéance.
-    chercherFile({ statut: 'NOUVEAU' }, { rangPriorite: -1, echeanceSla: 1 }),
+    // Même ordre que la position dans la file (cadrage 9.8, VIGIE-41) : priorité, échéance, puis
+    // ancienneté à échéance égale. TRI_FILE est partagé pour que les deux ne divergent jamais.
+    chercherFile({ statut: 'NOUVEAU' }, TRI_FILE),
     chercherFile(
       { technicien: utilisateur.id, statut: 'EN_COURS' },
       { echeanceSla: 1, rangPriorite: -1 },
@@ -847,6 +856,8 @@ export async function requalifierPriorite(id, donnees, utilisateur) {
   }
   const { filtre, miseAJour } = preparerRequalification(actuel, donnees, utilisateur, new Date());
   await appliquerTransition(id, filtre, miseAJour);
+  // Un ticket NOUVEAU requalifié change de place dans la file (VIGIE-41)
+  if (actuel.statut === 'NOUVEAU') await signalerFileModifiee();
   return lireTicket(id, utilisateur);
 }
 
@@ -1060,6 +1071,8 @@ export async function marquerDoublon(id, donnees, utilisateur) {
   // appliquerTransition ajoute lui-même l'_id au filtre
   const { statut, doublonDe } = ecritures.doublon.filtre;
   await appliquerTransition(id, { statut, doublonDe }, ecritures.doublon.miseAJour);
+  // Un ticket NOUVEAU rattaché est abandonné : il quitte la file (VIGIE-41)
+  if (doublon.statut === 'NOUVEAU') await signalerFileModifiee();
 
   const principalModifie = await Ticket.findOneAndUpdate(
     ecritures.principal.filtre,

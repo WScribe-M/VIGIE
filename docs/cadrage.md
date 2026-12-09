@@ -136,6 +136,7 @@ Authentification JWT pour le MVP, quatre rôles globaux : `ADMIN`, `GESTIONNAIRE
 | `ticket:cree`                          | serveur  | `support`                                                 | Toast à **tous** les gestionnaires + ligne surlignée dans « À traiter » |
 | `ticket:modifie`                       | serveur  | `ticket:<id>`, `support`, `pilotage`                      | Statut, priorité, technicien mis à jour                                 |
 | `suiveur:ajoute`                       | serveur  | `ticket:<id>`, `support`                                  | Compteur de personnes concernées                                        |
+| `file:modifiee`                        | serveur  | `user:<id>` des personnes de chaque ticket `NOUVEAU`      | Position dans la file rechargée par l'API (sans données, VIGIE-41)      |
 | `commentaire:cree`                     | serveur  | `ticket:<id>` (note interne : `ticket:<id>:interne`)      | Nouveau message dans les échanges                                       |
 | `ecriture:debut` / `ecriture:fin`      | client   | `ticket:<id>` (`ticketId` ; auteur ajouté par le serveur) | « … est en train d'écrire… » (éphémère)                                 |
 | `ticket:rejoindre` / `ticket:quitter`  | client   | `ticket:<id>` (`ticketId`, accusé de réception)           | Entrer dans la room du ticket ou en sortir (droits vérifiés, VIGIE-12)  |
@@ -227,7 +228,7 @@ Deux fonctionnalités `Could` (lot 4), ajoutées pour répondre plus finement à
 
 **Suivi de la prise en charge (VIGIE-41)** : « chacun suit l'avancement d'une demande ». Un statut `NOUVEAU` qui dure ne dit rien au client, qui relance alors par téléphone ou par e-mail : exactement ce que VIGIE doit remplacer.
 
-- Sur un ticket `NOUVEAU`, le demandeur et les suiveurs voient leur **position dans la file** : un simple nombre, dans l'ordre de « À traiter » (`prioriteFinale` décroissante, puis `echeanceSla` croissante). Aucune information sur les autres tickets n'est exposée.
+- Sur un ticket `NOUVEAU`, le demandeur et les suiveurs voient leur **position dans la file** : un simple nombre, dans l'ordre de « À traiter » (`prioriteFinale` décroissante, puis `echeanceSla` croissante, puis le plus ancien à échéance égale). Aucune information sur les autres tickets n'est exposée.
 - **Estimation de prise en charge** en fourchette : 25e à 75e percentile du délai de prise en charge (en heures ouvrées) des tickets de même priorité sur **90 jours**. Rien n'est affiché sous **10 tickets** comparables. C'est une estimation, pas un engagement : l'engagement reste l'échéance SLA.
 - **Jalons** (décision du 19/11, section 9.11) : **Reçu → Vu par le support → Pris en charge → Terminé** (« Pris en charge » et « En cours » arrivent au même instant). « Vu par le support » (`vuParSupportLe`) est posé une seule fois, à la première ouverture par un `GESTIONNAIRE`. La frise est codée avec la fiche ticket (VIGIE-7), même sans le reste de VIGIE-41.
 - Mise à jour en direct quand la file change.

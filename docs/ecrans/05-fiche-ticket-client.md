@@ -66,6 +66,11 @@ Carte blanche, marges 20, écart 16 :
 - Méta : « INC-1024 · signalé par vous le 17 nov. 2026, 10:24 »
 - « 9 personnes concernées » · « Notifications activées » · « Où en est ma demande ? »
 - Jalons : « Reçu » · « Vu par le support » · « Pris en charge » · « Terminé » (les captures montrent les 3 étapes de la maquette) ; message : « Mamadou Koné s’en occupe depuis 11:02. Prochaine étape : résolution prévue avant 16:24. »
+- Position dans la file (VIGIE-41, ticket Nouveau, sous le message de la frise ; pas de maquette) : « Vous êtes 4e dans
+  la file du support. » (1re place, sans accord : « Votre demande est la prochaine dans la file du support. ») ·
+  « Prise en charge habituellement entre 1 h et 2 h 30. » (bornes égales : « … en 1 h environ. ») · « Estimation en
+  heures ouvrées, pas un engagement : seule l’échéance de résolution engage le support. » · erreur : « Position dans
+  la file indisponible pour le moment. »
 - Informations : « Service » (`globe` selon le service) · « Technicien » (`user`) · « Signalé le » (`calendar`) · « Échéance » (`clock`) · « Concernés » (`users`, « 9 personnes, dont vous ») · « Pièce jointe » (`paperclip`) · « Description »
 - Onglets : « Échanges » · « Historique » ; en-tête de bulle : « Mamadou Koné · Gestionnaire · 11:02 », « Vous · Client · 11:20 »
 - « Mamadou Koné est en train d’écrire… » · champ : « Écrire un message au support… »
@@ -80,7 +85,7 @@ Carte blanche, marges 20, écart 16 :
 | Chargement | Squelettes sur fond Lin : méta 220 × 12, titre 360 × 28 (reflet), badges 100 × 28 et 180 × 28, carte 140 px. Teinte `--color-neutral-200`, reflet `--color-neutral-100`. |
 | Erreur     | Introuvable ou non autorisé : même message (ne pas révéler l'existence du ticket).                                                                                       |
 | Vide       | Aucun échange : le fil n'affiche que le champ de réponse.                                                                                                                |
-| Temps réel | Message reçu, « en train d’écrire… », statut et suivi mis à jour, toast (voir [parcours 2](parcours.md)).                                                                |
+| Temps réel | Message reçu, « en train d’écrire… », statut et suivi mis à jour, toast (voir [parcours 2](parcours.md)). Position rechargée à chaque `file:modifiee` (VIGIE-41).        |
 
 ## ⚠ Écarts avec les règles
 

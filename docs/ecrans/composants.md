@@ -132,6 +132,12 @@ Messages : « Votre demande est arrivée. Résolution prévue avant le 20/11 à 
 dès que vous aurez répondu. » · « Résolu le 14 nov. Confirmez, ou contestez jusqu’au JJ/MM. » · « Abandonné :
 rattaché à INC-1015 (doublon). Vous suivez désormais ce ticket. »
 
+**Position dans la file** (VIGIE-41, `SuiviFile.jsx`, sans maquette) : sur un ticket Nouveau, sous le message de la
+frise, deux lignes 14/20 `--color-neutral-700`, écart 8, icône 16 Taupe : `list-ordered` + position 600
+`--color-neutral-900` ; `clock` + fourchette, puis la note 13/18 Taupe. Chargement : deux squelettes de 14 px ;
+erreur : une phrase 13 Taupe ; rien sous 10 tickets comparables (estimation) ni après la prise en charge. Textes :
+voir [05](05-fiche-ticket-client.md).
+
 ## TimelineItem
 
 ![](captures/composants-03-frise.png)

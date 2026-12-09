@@ -34,6 +34,7 @@ import { PiecesJointesTicket } from '../composants/PiecesJointesTicket.jsx';
 import { PriorityBadge } from '../composants/PriorityBadge.jsx';
 import { ProgressTracker } from '../composants/ProgressTracker.jsx';
 import { StatusBadge } from '../composants/StatusBadge.jsx';
+import { SuiviFile } from '../composants/SuiviFile.jsx';
 import { ICONES_CANAL, IconeService, TRAIT_ICONE } from '../styles/icones.js';
 import { LIBELLES_CANAL, LIBELLES_DOMAINE, LIBELLES_PRIORITE } from '../styles/libelles.js';
 import { socket } from '../tempsReel/socket.js';
@@ -558,7 +559,12 @@ export function FicheTicket() {
             )}
           </p>
         ) : (
-          !support && <ProgressTracker {...suiviDuTicket(ticket)} />
+          !support && (
+            <ProgressTracker {...suiviDuTicket(ticket)}>
+              {/* Position dans la file et estimation (VIGIE-41) : ticket NOUVEAU seulement */}
+              <SuiviFile ticket={ticket} />
+            </ProgressTracker>
+          )
         )}
 
         {/* Contestation (VIGIE-30, fiche 05 et parcours 3) : le demandeur seul, pas les suiveurs */}

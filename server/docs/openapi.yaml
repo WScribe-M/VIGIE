@@ -965,6 +965,73 @@ paths:
         '404':
           $ref: '#/components/responses/Introuvable'
 
+  /tickets/{id}/suivi:
+    get:
+      tags: [Tickets]
+      summary: Position dans la file et estimation de prise en charge
+      description: >-
+        Suivi de la prise en charge (VIGIE-41, cadrage 9.8), pour toute personne qui voit le ticket
+        (`peutVoirTicket`). Sur un ticket `NOUVEAU` : sa **position** dans la file des tickets
+        `NOUVEAU`, dans l'ordre de « À traiter » (`rangPriorite` décroissant, `echeanceSla`
+        croissante, puis le plus ancien), sous forme d'un simple nombre ; et une **estimation** du
+        délai de prise en charge : 25e et 75e percentiles (`$percentile`) du délai de prise en
+        charge, en minutes **ouvrées**, des tickets de même `prioriteFinale` pris en charge ces
+        90 derniers jours. Avec moins de 10 tickets comparables, `estimation` vaut `null`. C'est une
+        estimation, pas un engagement : l'engagement reste `echeanceSla`. Pour tout autre statut,
+        `position` et `estimation` valent `null`. Quand la file change (ticket créé, pris en charge,
+        attribué, abandonné ou requalifié alors qu'il était `NOUVEAU`), le serveur émet
+        `file:modifiee`, **sans données**, dans les rooms `user:<id>` du demandeur, des suiveurs et
+        des personnes en copie de chaque ticket `NOUVEAU` : le client rappelle cette route.
+      parameters:
+        - $ref: '#/components/parameters/IdTicket'
+      responses:
+        '200':
+          description: Suivi du ticket.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [position, estimation, minutesParJour]
+                properties:
+                  position:
+                    type: integer
+                    nullable: true
+                    minimum: 1
+                    description: « Vous êtes 4e » ; `null` si le ticket n'est pas `NOUVEAU`.
+                    example: 4
+                  estimation:
+                    type: object
+                    nullable: true
+                    description: >-
+                      Fourchette en minutes ouvrées arrondies ; `null` sous 10 tickets comparables
+                      ou si le ticket n'est pas `NOUVEAU`.
+                    required: [minMinutes, maxMinutes]
+                    properties:
+                      minMinutes:
+                        type: integer
+                        description: 25e percentile.
+                        example: 60
+                      maxMinutes:
+                        type: integer
+                        description: 75e percentile.
+                        example: 150
+                  minutesParJour:
+                    type: integer
+                    description: Longueur d'une journée ouvrée, pour afficher « 1 j 3 h ».
+                    example: 540
+        '401':
+          $ref: '#/components/responses/NonAuthentifie'
+        '403':
+          description: L'utilisateur ne peut pas voir ce ticket.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erreur'
+              example:
+                message: Accès interdit
+        '404':
+          $ref: '#/components/responses/Introuvable'
+
   /tickets/{id}/suiveurs:
     post:
       tags: [Tickets]

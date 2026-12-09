@@ -11,6 +11,7 @@ import {
 import { ErreurHttp } from '../utils/ErreurHttp.js';
 import { minutesOuvreesEntre } from './slaService.js';
 import { STATUTS_CLOS } from './statutService.js';
+import { signalerFileModifiee } from './suiviService.js';
 import { lireTicket } from './ticketService.js';
 import { filtreTicketsVisibles } from './visibiliteService.js';
 
@@ -119,6 +120,8 @@ export async function attribuerTechnicien(id, technicienId, utilisateur, mainten
   }
 
   signalerModification(ticket);
+  // Attribuer un ticket NOUVEAU vaut prise en charge : il quitte la file (VIGIE-41)
+  if (actuel.statut === 'NOUVEAU') await signalerFileModifiee();
   return lireTicket(id, utilisateur);
 }
 

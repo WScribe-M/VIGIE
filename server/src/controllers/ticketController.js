@@ -1,4 +1,5 @@
 import { chercherSimilaires, rejoindreTicket } from '../services/doublonService.js';
+import { suiviTicket } from '../services/suiviService.js';
 import { trouverPieceJointe } from '../services/telechargementPieceJointeService.js';
 import {
   changerStatut,
@@ -144,4 +145,9 @@ export async function telechargerPieceJointe(req, res) {
       res.status(404).json({ message: 'Téléchargement impossible' });
     }
   });
+}
+
+// Suivi de la prise en charge (VIGIE-41) : position dans la file et estimation, ticket NOUVEAU
+export async function suivi(req, res) {
+  res.json(await suiviTicket(req.params.id, req.utilisateur));
 }

@@ -18,6 +18,7 @@ import {
   requalifier,
   rouvrir,
   similaires,
+  suivi,
   telechargerPieceJointe,
 } from '../controllers/ticketController.js';
 import { autoriser } from '../middlewares/auth.js';
@@ -42,6 +43,9 @@ ticketRoutes.get('/similaires', autoriser('CLIENT'), similaires);
 // Le LECTEUR la lit aussi : elle alimente le filtre « Technicien » de la liste (VIGIE-6)
 ticketRoutes.get('/gestionnaires', autoriser('GESTIONNAIRE', 'ADMIN', 'LECTEUR'), gestionnaires);
 ticketRoutes.get('/:id', lire);
+// Position dans la file et estimation de prise en charge (VIGIE-41) : quiconque voit le ticket ;
+// le service répond 404 (inexistant) ou 403 (peutVoirTicket)
+ticketRoutes.get('/:id/suivi', suivi);
 // VIGIE-35 : le service vérifie les droits avant tout accès au fichier.
 ticketRoutes.get('/:id/pieces-jointes/:pieceJointeId', telechargerPieceJointe);
 
