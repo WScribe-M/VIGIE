@@ -5,7 +5,7 @@ import { lireExpiration, verifierJeton } from '../services/jetonService.js';
 const DELAI_MAX = 2 ** 31 - 1;
 
 async function chargerCompte(id) {
-  return User.findById(id).select('role actif').lean();
+  return User.findById(id).select('role actif prenom nom').lean();
 }
 
 // Middleware du handshake : même règle que l'API, le jeton est obligatoire et l'identité
@@ -30,8 +30,9 @@ export async function authentifierSocket(socket, next, charger = chargerCompte) 
     return next(new Error('Session invalide ou expirée'));
   }
 
+  let compte;
   try {
-    const compte = await charger(utilisateur.id);
+    compte = await charger(utilisateur.id);
     if (!compte || !compte.actif || compte.role !== utilisateur.role) {
       return next(new Error('Session invalide ou expirée'));
     }
@@ -41,6 +42,7 @@ export async function authentifierSocket(socket, next, charger = chargerCompte) 
   }
 
   socket.data.utilisateur = utilisateur;
+  socket.data.presence = { prenom: compte.prenom, nom: compte.nom };
   socket.data.expiration = expiration;
   next();
 }

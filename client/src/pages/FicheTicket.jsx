@@ -235,6 +235,8 @@ export function FicheTicket() {
   const idsVus = useRef(null);
   const [gestionnaires, setGestionnaires] = useState([]);
   const [technicienChoisi, setTechnicienChoisi] = useState('');
+  // Liste volatile fournie uniquement aux membres du support.
+  const [presence, setPresence] = useState({ ticketId: null, personnes: [] });
 
   const support = ROLES_SUPPORT.includes(utilisateur.role);
   // « … est en train d'écrire… » (VIGIE-13) : éphémère, relayé par Socket.io, rien en base
@@ -294,11 +296,20 @@ export function FicheTicket() {
   useEffect(() => {
     const rejoindre = () => socket.emit('ticket:rejoindre', id, () => {});
     const surModification = (evenement) => evenement._id === id && charger(true);
-    rejoindre();
+    const surPresence = (evenement) => {
+      if (evenement.ticketId === id) setPresence(evenement);
+    };
+    const surDeconnexion = () => setPresence({ ticketId: null, personnes: [] });
+    // Abonnements avant rejoindre : ne pas perdre le premier état de présence.
+    socket.on('ticket:presence', surPresence);
+    socket.on('disconnect', surDeconnexion);
     socket.on('connect', rejoindre);
     socket.on('ticket:modifie', surModification);
+    if (socket.connected) rejoindre();
     return () => {
-      socket.emit('ticket:quitter', id, () => {});
+      if (socket.connected) socket.emit('ticket:quitter', id, () => {});
+      socket.off('ticket:presence', surPresence);
+      socket.off('disconnect', surDeconnexion);
       socket.off('connect', rejoindre);
       socket.off('ticket:modifie', surModification);
     };
@@ -723,7 +734,14 @@ export function FicheTicket() {
 
   return (
     <>
-      <PageHeader retour={retour} />
+      <PageHeader
+        retour={retour}
+        presence={
+          support && presence.ticketId === id
+            ? presence.personnes.filter((personne) => personne.id !== utilisateur.id)
+            : []
+        }
+      />
       <div className={styles.conteneur}>{contenu}</div>
 
       <Modal

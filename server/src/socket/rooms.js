@@ -56,7 +56,15 @@ export async function rejoindreTicket(socket, ticketId, charger = chargerTicket)
   if (!mongoose.isObjectIdOrHexString(ticketId)) {
     return { ok: false, message: 'Ticket introuvable' };
   }
+  // Un départ peut arriver pendant l'attente de MongoDB : chaque intention plus récente
+  // invalide l'ancienne. La présence n'est jamais recréée par un join tardif.
+  socket.data.generationsTicket ??= new Map();
+  const generation = (socket.data.generationsTicket.get(ticketId) ?? 0) + 1;
+  socket.data.generationsTicket.set(ticketId, generation);
   const ticket = await charger(ticketId);
+  if (socket.disconnected || socket.data.generationsTicket.get(ticketId) !== generation) {
+    return { ok: false, message: 'Ticket introuvable' };
+  }
   if (!ticket || !peutVoirTicket(socket.data.utilisateur, ticket)) {
     return { ok: false, message: 'Ticket introuvable' };
   }
@@ -72,6 +80,12 @@ export async function quitterTicket(socket, ticketId) {
   if (!mongoose.isObjectIdOrHexString(ticketId)) {
     return { ok: false, message: 'Ticket introuvable' };
   }
+  // Invalide d'abord toutes les demandes rejoindre encore en attente.
+  socket.data.generationsTicket ??= new Map();
+  socket.data.generationsTicket.set(
+    ticketId,
+    (socket.data.generationsTicket.get(ticketId) ?? 0) + 1,
+  );
   await socket.leave(roomTicket(ticketId));
   await socket.leave(roomTicketInterne(ticketId));
   return { ok: true };
