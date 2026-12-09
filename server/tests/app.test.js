@@ -152,6 +152,13 @@ describe('droits sur /api/tickets (sans base : les middlewares répondent avant)
     }
   });
 
+  it('« Mes demandes » est réservée au CLIENT (403 pour le support et le LECTEUR)', async () => {
+    for (const role of ['GESTIONNAIRE', 'ADMIN', 'LECTEUR']) {
+      const { status } = await appeler('/tickets/mes-demandes', { headers: await entetes(role) });
+      assert.equal(status, 403, role);
+    }
+  });
+
   it('seul le support marque un doublon (403 pour CLIENT et LECTEUR)', async () => {
     for (const role of ['CLIENT', 'LECTEUR']) {
       const recherche = await appeler(`/tickets/${ID}/principaux`, {
@@ -258,30 +265,99 @@ describe('droits sur /api/tickets (sans base : les middlewares répondent avant)
   });
 });
 
-describe('droits sur /api/utilisateurs (sans base : les middlewares répondent avant)', () => {
+describe('annuaire /api/utilisateurs/annuaire (VIGIE-10, sans base : les middlewares répondent avant)', () => {
   const entetes = async (role) => {
     const { creerJeton } = await import('../src/services/jetonService.js');
     return { Authorization: `Bearer ${creerJeton({ _id: '665a1f0c2b7e4a0000000001', role })}` };
   };
 
   it('exige un jeton (401)', async () => {
-    assert.equal((await appeler('/utilisateurs?q=lea')).status, 401);
+    assert.equal((await appeler('/utilisateurs/annuaire?q=lea')).status, 401);
   });
 
   it('l’annuaire est fermé au CLIENT et au LECTEUR (403)', async () => {
     for (const role of ['CLIENT', 'LECTEUR']) {
-      const { status } = await appeler('/utilisateurs?q=lea', { headers: await entetes(role) });
+      const { status } = await appeler('/utilisateurs/annuaire?q=lea', {
+        headers: await entetes(role),
+      });
       assert.equal(status, 403, role);
     }
   });
 
   it('une recherche absente ou trop courte répond 400 sans toucher à la base', async () => {
     for (const q of ['', '?q=', '?q=a']) {
-      const { status } = await appeler(`/utilisateurs${q}`, {
+      const { status } = await appeler(`/utilisateurs/annuaire${q}`, {
         headers: await entetes('GESTIONNAIRE'),
       });
       assert.equal(status, 400, q);
     }
+  });
+});
+
+describe('droits sur /api/utilisateurs (VIGIE-37, sans base : les middlewares répondent avant)', () => {
+  const ID = '665a1f0c2b7e4a0000000001';
+  const entetes = async (role) => {
+    const { creerJeton } = await import('../src/services/jetonService.js');
+    return {
+      Authorization: `Bearer ${creerJeton({ _id: ID, role })}`,
+      'Content-Type': 'application/json',
+    };
+  };
+
+  it('exige un jeton (401)', async () => {
+    assert.equal((await appeler('/utilisateurs')).status, 401);
+  });
+
+  it('seul un ADMIN liste, crée ou modifie un utilisateur (403 pour les autres rôles)', async () => {
+    for (const role of ['CLIENT', 'GESTIONNAIRE', 'LECTEUR']) {
+      const headers = await entetes(role);
+      assert.equal((await appeler('/utilisateurs', { headers })).status, 403, role);
+      const creation = await appeler('/utilisateurs', { method: 'POST', headers, body: '{}' });
+      assert.equal(creation.status, 403, role);
+      const modification = await appeler(`/utilisateurs/${ID}`, {
+        method: 'PATCH',
+        headers,
+        body: '{"role":"ADMIN"}',
+      });
+      assert.equal(modification.status, 403, role);
+    }
+  });
+
+  it('un ADMIN ne retire pas son propre rôle ni son compte (400), sans toucher à la base', async () => {
+    const headers = await entetes('ADMIN');
+    for (const corps of ['{"role":"CLIENT"}', '{"actif":false}']) {
+      const { status } = await appeler(`/utilisateurs/${ID}`, {
+        method: 'PATCH',
+        headers,
+        body: corps,
+      });
+      assert.equal(status, 400, corps);
+    }
+  });
+
+  it('une création invalide répond 400 sans toucher à la base', async () => {
+    const { status } = await appeler('/utilisateurs', {
+      method: 'POST',
+      headers: await entetes('ADMIN'),
+      body: '{"prenom":"Léa","nom":"Martin","email":"pas-un-email","role":"CLIENT","motDePasse":"12345678"}',
+    });
+    assert.equal(status, 400);
+  });
+});
+
+describe('droits sur /api/pilotage (VIGIE-24, sans base : les middlewares répondent avant)', () => {
+  it('exige un jeton (401)', async () => {
+    assert.equal((await appeler('/pilotage/delais')).status, 401);
+  });
+
+  it('les délais moyens sont fermés au CLIENT (403)', async () => {
+    const { creerJeton } = await import('../src/services/jetonService.js');
+    const { status } = await appeler('/pilotage/delais', {
+      headers: {
+        Authorization: `Bearer ${creerJeton({ _id: '665a1f0c2b7e4a0000000001', role: 'CLIENT' })}`,
+      },
+    });
+    assert.equal(status, 403);
   });
 });
 
@@ -300,5 +376,19 @@ describe('droits sur /api/notifications', () => {
       },
     });
     assert.equal(status, 404);
+  });
+});
+
+// VIGIE-32 : contrôle d'accès avant tout calcul en base.
+describe('droits sur /api/pilotage/compteurs', () => {
+  it('refuse un visiteur (401) et un CLIENT (403)', async () => {
+    assert.equal((await appeler('/pilotage/compteurs')).status, 401);
+    const { creerJeton } = await import('../src/services/jetonService.js');
+    const { status } = await appeler('/pilotage/compteurs', {
+      headers: {
+        Authorization: 'Bearer ' + creerJeton({ _id: '665a1f0c2b7e4a0000000001', role: 'CLIENT' }),
+      },
+    });
+    assert.equal(status, 403);
   });
 });

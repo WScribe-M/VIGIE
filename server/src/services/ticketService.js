@@ -10,7 +10,13 @@ import {
   URGENCES,
 } from '../models/constantes.js';
 import { Service, Ticket, User } from '../models/index.js';
-import { emettre, ROOM_PILOTAGE, ROOM_SUPPORT, roomTicket } from '../socket/index.js';
+import {
+  emettre,
+  ROOM_PILOTAGE,
+  ROOM_SUPPORT,
+  roomsConcernes,
+  roomTicket,
+} from '../socket/index.js';
 import { ErreurHttp } from '../utils/ErreurHttp.js';
 import { motifRecherche } from '../utils/recherche.js';
 import { masquerConcernes, preparerHistorique } from './historiqueService.js';
@@ -24,9 +30,15 @@ import {
   notifierTechnicien,
 } from './notificationService.js';
 import { preparerDoublon } from './doublonService.js';
-import { calculerEcheance, echeanceApresAttente, niveauSla } from './slaService.js';
+import {
+  calculerEcheance,
+  echeanceApresAttente,
+  minutesOuvreesEntre,
+  niveauSla,
+} from './slaService.js';
 import {
   dateLimiteContestation,
+  DELAI_CONTESTATION_JOURS,
   peutContester,
   STATUTS_CLOS,
   transitionsDuMenu,
@@ -34,6 +46,8 @@ import {
   verifierReouverture,
 } from './statutService.js';
 import { filtreTicketsVisibles, peutVoirTicket } from './visibiliteService.js';
+// Relances (VIGIE-21), importé à part : la ligne du slaService est aussi modifiée par VIGIE-24
+import { dateRelance } from './relanceService.js';
 
 // Longueur maximale du titre : celle du compteur du formulaire (docs/ecrans/03-creer-un-ticket.md)
 const TITRE_MAX = 120;
@@ -60,7 +74,7 @@ const CANAUX_SUPPORT = CANAUX.filter((canal) => canal !== 'APPLICATION');
 // Ni commentaires ni pièces jointes : chaque story les ajoutera avec ses droits. L'historique
 // (VIGIE-9) n'est lu que par lireTicket, jamais dans une liste.
 const CHAMPS_FICHE =
-  'numero titre description service domaine impact urgence prioriteCalculee prioriteFinale statut dateStatut echeanceSla demandeur technicien createdAt updatedAt dateCloture datePriseEnCharge vuParSupportLe resolution nbReouvertures doublonDe canal createur';
+  'numero titre description service domaine impact urgence prioriteCalculee prioriteFinale statut dateStatut echeanceSla demandeur technicien createdAt updatedAt dateCloture datePriseEnCharge vuParSupportLe resolution nbReouvertures doublonDe derniereRelance canal createur';
 // Rôles du support : ils font avancer les tickets (une seule équipe, cadrage 3.1)
 const ROLES_SUPPORT = ['GESTIONNAIRE', 'ADMIN'];
 const CHAMPS_LISTE = 'numero titre service statut prioriteFinale echeanceSla createdAt';
@@ -190,7 +204,7 @@ function avecReference(ticket) {
   return { ...ticket, reference: formaterNumero(ticket.numero) };
 }
 
-export async function creerTicket(donnees, utilisateur) {
+export async function creerTicket(donnees, utilisateur, piecesJointes = []) {
   // Tout est vérifié avant de prendre un numéro : une requête invalide ne consomme pas de numéro
   const champs = validerCreation(donnees, utilisateur.role);
   if (champs.demandeur) {
@@ -210,9 +224,10 @@ export async function creerTicket(donnees, utilisateur) {
     throw err.status === 404 ? new ErreurHttp(400, 'Service inconnu') : err;
   }
   const numero = await prochainNumeroTicket();
-  const ticket = await Ticket.create(
-    preparerTicket(champs, utilisateur, { numero, domaine, maintenant: new Date() }),
-  );
+  const ticket = await Ticket.create({
+    ...preparerTicket(champs, utilisateur, { numero, domaine, maintenant: new Date() }),
+    piecesJointes,
+  });
   // Le ticket est enregistré : une panne de notification ne doit pas faire échouer la création
   // (le demandeur recevrait une erreur pour un ticket bien créé). On la journalise.
   try {
@@ -224,14 +239,17 @@ export async function creerTicket(donnees, utilisateur) {
   } catch (err) {
     console.error('Notification du nouveau ticket impossible :', err);
   }
+  // « Mes demandes » du demandeur (VIGIE-18), ouverte dans un autre onglet ou sur un autre appareil
+  emettre(roomsConcernes(ticket), 'ticket:cree', { _id: String(ticket._id) });
   return lireTicket(ticket._id, utilisateur);
 }
 
-// Prévient ceux qui regardent le ticket, « À traiter » et le pilotage : ils rechargent par l'API.
-// L'événement ne contient que l'identifiant et le statut, jamais de donnée réservée au support.
+// Rooms prévenues d'une modification : la fiche ouverte, le support, le pilotage, et « Mes
+// demandes » du demandeur, des suiveurs et des personnes en copie (VIGIE-18). L'événement ne
+// contient que l'identifiant et le statut : chacun recharge par l'API, qui applique ses droits.
 function signalerModification(
   ticket,
-  rooms = [roomTicket(ticket._id), ROOM_SUPPORT, ROOM_PILOTAGE],
+  rooms = [roomTicket(ticket._id), ROOM_SUPPORT, ROOM_PILOTAGE, ...roomsConcernes(ticket)],
 ) {
   emettre(rooms, 'ticket:modifie', { _id: String(ticket._id), statut: ticket.statut });
 }
@@ -260,7 +278,7 @@ export async function lireTicket(id, utilisateur) {
   }
   const ticket = await Ticket.findById(id)
     // Commentaires publics (VIGIE-29) : les notes internes (VIGIE-47) devront être retirées pour un CLIENT
-    .select(`${CHAMPS_FICHE} suiveurs enCopie historique commentaires`)
+    .select(`${CHAMPS_FICHE} suiveurs enCopie historique commentaires piecesJointes`)
     .populate('service', 'nom')
     .populate('commentaires.auteur', 'nom prenom')
     .populate('demandeur', 'nom prenom')
@@ -313,11 +331,28 @@ export async function lireTicket(id, utilisateur) {
     };
   }
 
+  // Relance (VIGIE-21) : « Sans réponse de votre part, nous vous relancerons le JJ/MM. » La date vient
+  // du serveur, qui seul connaît le délai paramétré ; null une fois la relance envoyée.
+  if (ticket.statut === 'EN_ATTENTE_DEMANDEUR') {
+    ticket.relancePrevueLe = dateRelance(ticket);
+  }
+
   // Historique (VIGIE-9), affiché sur la fiche par ordre chronologique. Tous ceux qui voient le
   // ticket le voient : il ne contient que des changements de statut, d'assignation, de priorité et
   // de domaine (jamais de note interne), et leurs motifs s'adressent aussi au demandeur. Seule
   // exception : un client ne voit pas qui d'autre s'est déclaré concerné (VIGIE-15).
   ticket.historique = masquerConcernes(await preparerHistorique(ticket.historique), utilisateur);
+
+  // Pièces jointes (VIGIE-35) : le nom du fichier sur le disque reste côté serveur ; le client
+  // télécharge par l'identifiant de la pièce, après contrôle des droits
+  ticket.piecesJointes = (ticket.piecesJointes ?? []).map(
+    ({ _id, nomOriginal, typeMime, taille }) => ({
+      _id,
+      nomOriginal,
+      typeMime,
+      taille,
+    }),
+  );
 
   // suiveurs et enCopie ne servent qu'au contrôle de visibilité : on ne les renvoie pas
   delete ticket.suiveurs;
@@ -337,7 +372,7 @@ async function appliquerTransition(id, filtre, miseAJour) {
   const ticket = await Ticket.findOneAndUpdate({ _id: id, ...filtre }, miseAJour, {
     returnDocument: 'after',
   })
-    .select('statut')
+    .select('statut demandeur suiveurs enCopie')
     .lean();
   if (!ticket) {
     const existe = await Ticket.exists({ _id: id });
@@ -365,6 +400,10 @@ export function preparerChangementStatut(actuel, donnees, utilisateur, maintenan
     dateStatut: maintenant,
     // Remplie à la clôture : le délai de contestation de 15 jours part de cette date
     dateCloture: STATUTS_CLOS.includes(vers) ? maintenant : null,
+    // Temps de résolution en minutes ouvrées (Pilotage, VIGIE-24) : TERMINE seulement, un abandon
+    // n'est pas une résolution
+    minutesResolution:
+      vers === 'TERMINE' ? minutesOuvreesEntre(actuel.createdAt, maintenant) : null,
     ...reprise,
   };
   if (resolution) {
@@ -391,7 +430,7 @@ export async function changerStatut(id, donnees, utilisateur) {
     throw new ErreurHttp(404, 'Ticket introuvable');
   }
   const actuel = await Ticket.findById(id)
-    .select('statut dateStatut echeanceSla prioriteFinale niveauAlerteSla')
+    .select('statut dateStatut echeanceSla prioriteFinale niveauAlerteSla createdAt')
     .lean();
   if (!actuel) {
     throw new ErreurHttp(404, 'Ticket introuvable');
@@ -409,6 +448,9 @@ export async function prendreEnCharge(id, utilisateur) {
     throw new ErreurHttp(404, 'Ticket introuvable');
   }
   const maintenant = new Date();
+  // createdAt ne change jamais : le lire avant l'écriture conditionnelle ne crée pas de course
+  const actuel = await Ticket.findById(id).select('createdAt').lean();
+  if (!actuel) throw new ErreurHttp(404, 'Ticket introuvable');
   await appliquerTransition(
     id,
     { statut: 'NOUVEAU', technicien: null },
@@ -418,6 +460,8 @@ export async function prendreEnCharge(id, utilisateur) {
         technicien: utilisateur.id,
         dateStatut: maintenant,
         datePriseEnCharge: maintenant,
+        // Délai de prise en charge en minutes ouvrées (Pilotage, VIGIE-24)
+        minutesPriseEnCharge: minutesOuvreesEntre(actuel.createdAt, maintenant),
       },
       $push: {
         historique: {
@@ -818,6 +862,8 @@ export function preparerReouverture(actuel, donnees, utilisateur, maintenant) {
         statut: 'EN_COURS',
         dateStatut: maintenant,
         dateCloture: null,
+        // Le ticket n'est plus résolu : sa durée sera recalculée à la prochaine clôture
+        minutesResolution: null,
         echeanceSla: calculerEcheance(maintenant, actuel.prioriteFinale),
         niveauAlerteSla: 'AUCUNE',
       },
@@ -855,6 +901,116 @@ export async function rouvrirTicket(id, donnees, utilisateur) {
     );
   }
   return lireTicket(id, utilisateur);
+}
+
+// « Mes demandes » (VIGIE-18, fiche 02) : l'accueil du CLIENT. Trois cartes de synthèse (ce qui est
+// en cours, ce qui attend sa réponse, ce qu'il peut encore contester), ses tickets récents et ceux
+// qu'il suit. Mis à jour en direct : chaque modification est émise dans sa room user:<id>.
+const STATUTS_EN_COURS = ['NOUVEAU', 'EN_COURS'];
+const CHAMPS_DEMANDE =
+  'numero titre service statut dateStatut echeanceSla dateCloture datePriseEnCharge demandeur technicien suiveurs updatedAt';
+const DEMANDES_MAX = 50;
+// Titres cités dans le détail d'une carte : la ligne est tronquée au-delà
+const TITRES_MAX = 3;
+
+// Une ligne de liste. Les identifiants des suiveurs ne sont jamais renvoyés à un client : seulement
+// leur nombre, avec le demandeur (« 9 personnes concernées »).
+export function ligneDemande(ticket, utilisateur, maintenant = new Date()) {
+  const { suiveurs = [], numero, ...ligne } = ticket;
+  const resultat = {
+    ...ligne,
+    reference: formaterNumero(numero),
+    concernes: 1 + suiveurs.length,
+  };
+  if (ticket.statut === 'TERMINE') {
+    resultat.contestation = {
+      possible: peutContester(ticket, utilisateur, maintenant),
+      jusquau: dateLimiteContestation(ticket.dateCloture),
+    };
+  }
+  return resultat;
+}
+
+// Cartes de synthèse, calculées sur les tickets dont l'utilisateur est le demandeur. Pure.
+// - « En cours » : NOUVEAU et EN_COURS, du point de vue du demandeur le support s'en occupe ;
+// - « Attendent ma réponse » : EN_ATTENTE_DEMANDEUR, avec l'attente la plus ancienne ;
+// - « Terminés à confirmer » : TERMINE encore contestables, avec la limite la plus proche.
+// Phrase d'accueil : le ticket pris en charge le plus récemment (fiche 02).
+export function syntheseDemandes(lignes) {
+  const carte = (tickets) => ({
+    nombre: tickets.length,
+    titres: tickets.slice(0, TITRES_MAX).map((ticket) => ticket.titre),
+  });
+  const plusAncienne = (dates) =>
+    dates.length ? new Date(Math.min(...dates.map((date) => new Date(date)))) : null;
+
+  const enCours = lignes.filter((ligne) => STATUTS_EN_COURS.includes(ligne.statut));
+  const enAttente = lignes.filter((ligne) => ligne.statut === 'EN_ATTENTE_DEMANDEUR');
+  const aConfirmer = lignes.filter((ligne) => ligne.contestation?.possible);
+  const priseEnCharge = enCours
+    .filter((ligne) => ligne.statut === 'EN_COURS' && ligne.technicien && ligne.datePriseEnCharge)
+    .sort((a, b) => new Date(b.datePriseEnCharge) - new Date(a.datePriseEnCharge))[0];
+
+  return {
+    enCours: carte(enCours),
+    enAttente: { ...carte(enAttente), depuis: plusAncienne(enAttente.map((l) => l.dateStatut)) },
+    aConfirmer: {
+      ...carte(aConfirmer),
+      jusquau: plusAncienne(aConfirmer.map((l) => l.contestation.jusquau)),
+    },
+    priseEnCharge: priseEnCharge
+      ? {
+          service: priseEnCharge.service?.nom ?? null,
+          technicien: priseEnCharge.technicien,
+          depuis: priseEnCharge.datePriseEnCharge,
+        }
+      : null,
+  };
+}
+
+function chercherDemandes(filtre, limite) {
+  const requete = Ticket.find(filtre)
+    .select(CHAMPS_DEMANDE)
+    .populate('service', 'nom')
+    .populate('demandeur', 'nom prenom')
+    .populate('technicien', 'nom prenom')
+    .sort({ updatedAt: -1 });
+  return (limite ? requete.limit(limite) : requete).lean();
+}
+
+export async function mesDemandes(utilisateur, maintenant = new Date()) {
+  if (utilisateur.role !== 'CLIENT') {
+    throw new ErreurHttp(403, 'Réservé aux demandeurs');
+  }
+  const moi = utilisateur.id;
+  // Début de la fenêtre de contestation : un ticket clos avant ne compte plus dans les cartes
+  const debutContestation = new Date(
+    maintenant.getTime() - DELAI_CONTESTATION_JOURS * 24 * 60 * 60 * 1000,
+  );
+  const [actifs, recents, suivis] = await Promise.all([
+    // Cartes : tous les tickets qui demandent une action ou une attention, sans limite (peu nombreux)
+    chercherDemandes({
+      demandeur: moi,
+      $or: [
+        { statut: { $in: [...STATUTS_EN_COURS, 'EN_ATTENTE_DEMANDEUR'] } },
+        { statut: 'TERMINE', dateCloture: { $gte: debutContestation } },
+      ],
+    }),
+    // Listes : les plus récemment modifiés d'abord (un nouveau commentaire fait remonter le ticket)
+    chercherDemandes({ demandeur: moi }, DEMANDES_MAX),
+    // Signalés par d'autres, que je suis ou dont je suis en copie
+    chercherDemandes(
+      { demandeur: { $ne: moi }, $or: [{ suiveurs: moi }, { enCopie: moi }] },
+      DEMANDES_MAX,
+    ),
+  ]);
+  const lignes = (tickets) =>
+    tickets.map((ticket) => ligneDemande(ticket, utilisateur, maintenant));
+  return {
+    synthese: syntheseDemandes(lignes(actifs)),
+    recents: lignes(recents),
+    suivis: lignes(suivis),
+  };
 }
 
 // « Marquer comme doublon » (VIGIE-16, GESTIONNAIRE et ADMIN) : le ticket est abandonné et rattaché

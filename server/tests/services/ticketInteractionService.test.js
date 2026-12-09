@@ -55,7 +55,13 @@ afterEach(() => mock.restoreAll());
 describe('preparerAttribution', () => {
   it('ticket NOUVEAU : passe En cours, avec le statut puis le technicien dans l’historique', () => {
     const { filtre, miseAJour } = preparerAttribution(
-      { _id: TICKET_ID, statut: 'NOUVEAU', technicien: null },
+      {
+        _id: TICKET_ID,
+        statut: 'NOUVEAU',
+        technicien: null,
+        // Créé 30 minutes plus tôt, un vendredi en heures ouvrées
+        createdAt: new Date(MAINTENANT.getTime() - 30 * 60 * 1000),
+      },
       SOPHIE,
       GESTIONNAIRE,
       MAINTENANT,
@@ -67,6 +73,8 @@ describe('preparerAttribution', () => {
       statut: 'EN_COURS',
       dateStatut: MAINTENANT,
       datePriseEnCharge: MAINTENANT,
+      // Délai de prise en charge en minutes ouvrées (VIGIE-24)
+      minutesPriseEnCharge: 30,
     });
     const entrees = miseAJour.$push.historique.$each;
     assert.deepEqual(

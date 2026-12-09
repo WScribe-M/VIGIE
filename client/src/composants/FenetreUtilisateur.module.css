@@ -1,0 +1,62 @@
+/* Fenêtre « Modifier un utilisateur » (fiche 12, capture 12-modifier-un-utilisateur) */
+
+.formulaire {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+/* Prénom et Nom côte à côte, écart 12 */
+.deuxColonnes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+.note {
+  margin: 0;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--color-neutral-600);
+}
+
+.erreur {
+  margin: 0;
+  font-size: 13px;
+  color: var(--color-feedback-danger-fg);
+}
+
+/* Pied : « Désactiver le compte » à gauche, Annuler et Enregistrer à droite */
+.pied {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-top: var(--space-2);
+}
+
+.boutons {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.lienDanger {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-feedback-danger-fg);
+  cursor: pointer;
+}
+
+.lienDanger:hover {
+  text-decoration: underline;
+}
+
+@media (max-width: 480px) {
+  .deuxColonnes {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

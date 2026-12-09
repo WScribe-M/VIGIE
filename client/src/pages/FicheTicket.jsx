@@ -30,13 +30,14 @@ import { HistoriqueTicket } from '../composants/HistoriqueTicket.jsx';
 import { MenuStatut } from '../composants/MenuStatut.jsx';
 import { Modal } from '../composants/Modal.jsx';
 import { PageHeader } from '../composants/PageHeader.jsx';
+import { PiecesJointesTicket } from '../composants/PiecesJointesTicket.jsx';
 import { PriorityBadge } from '../composants/PriorityBadge.jsx';
 import { ProgressTracker } from '../composants/ProgressTracker.jsx';
 import { StatusBadge } from '../composants/StatusBadge.jsx';
 import { ICONES_CANAL, IconeService, TRAIT_ICONE } from '../styles/icones.js';
 import { LIBELLES_CANAL, LIBELLES_DOMAINE, LIBELLES_PRIORITE } from '../styles/libelles.js';
 import { socket } from '../tempsReel/socket.js';
-import { formaterDateHeure, formaterEcheance } from '../utils/dates.js';
+import { formaterDateHeure, formaterEcheance, formaterJourMois } from '../utils/dates.js';
 import styles from './FicheTicket.module.css';
 
 // Fiche d'un ticket (VIGIE-7) : docs/ecrans/05-fiche-ticket-client.md pour le demandeur,
@@ -129,9 +130,12 @@ function suiviDuTicket(ticket) {
   const echeance = ticket.echeanceSla && formaterEcheance(ticket.echeanceSla);
   let message;
   if (termine) message = `Résolu le ${heure(ticket.dateCloture)}.`;
-  else if (enAttente)
+  else if (enAttente) {
     message = 'Le support attend votre réponse. Le délai reprendra dès que vous aurez répondu.';
-  else if (ticket.datePriseEnCharge)
+    // Relance (VIGIE-21) : jamais de clôture automatique, seulement une relance annoncée
+    if (ticket.relancePrevueLe)
+      message += ` Sans réponse de votre part, nous vous relancerons le ${formaterJourMois(ticket.relancePrevueLe)}.`;
+  } else if (ticket.datePriseEnCharge)
     message = `${nomComplet(ticket.technicien)} s’en occupe depuis le ${heure(ticket.datePriseEnCharge)}. Prochaine étape : résolution prévue avant ${echeance}.`;
   else message = `Votre demande est arrivée. Résolution prévue avant ${echeance}.`;
 
@@ -648,6 +652,9 @@ export function FicheTicket() {
               <p className={styles.description}>{ticket.description}</p>
             </div>
           </section>
+
+          {/* Pièces jointes (VIGIE-35) : carte à part, sous les informations (fiche 06) */}
+          <PiecesJointesTicket ticketId={ticket._id} piecesJointes={ticket.piecesJointes} />
 
           {/* Historique (VIGIE-9) : rechargé avec la fiche à chaque ticket:modifie. Il ira dans
             l'onglet « Historique » quand les échanges et les onglets (VIGIE-50) seront là. */}

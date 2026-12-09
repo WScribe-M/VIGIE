@@ -31,6 +31,8 @@ function versClient(notification, ticket) {
       service: ticket.service ? { nom: ticket.service.nom } : null,
       // Alerte SLA : niveau et temps restant (ou de retard) à cet instant, comme le badge de délai
       ...(notification.type === 'ALERTE_SLA' && { sla: niveauSla(ticket) }),
+      // Relance (VIGIE-21) : le texte dépend du statut actuel (réponse attendue ou confirmation)
+      ...(notification.type === 'RELANCE' && { statut: ticket.statut }),
     },
     // Pour écrire « reste 1 j » : longueur d'une journée ouvrée, en minutes
     ...(notification.type === 'ALERTE_SLA' && {
@@ -215,4 +217,26 @@ export async function toutMarquerLu(utilisateur) {
     { $set: { lu: true } },
   );
   return { nonLues: 0 };
+}
+
+// Relance (VIGIE-21) : le demandeur seul, s'il a encore un compte actif. Les suiveurs ne sont pas
+// relancés : c'est au demandeur de répondre, de confirmer ou de contester.
+export async function notifierRelance(
+  ticketId,
+  demandeurId,
+  { modeles = { Ticket, User, Notification }, diffuser = emettre } = {},
+) {
+  const demandeur = await modeles.User.findOne({ _id: demandeurId, actif: true })
+    .select('_id')
+    .lean();
+  if (!demandeur) return;
+  const [notification, ticket] = await Promise.all([
+    modeles.Notification.create({ destinataire: demandeur._id, type: 'RELANCE', ticket: ticketId }),
+    modeles.Ticket.findById(ticketId).select(CHAMPS_TICKET).populate('service', 'nom').lean(),
+  ]);
+  diffuser(
+    roomUtilisateur(demandeur._id),
+    'notification:nouvelle',
+    versClient(notification, ticket),
+  );
 }

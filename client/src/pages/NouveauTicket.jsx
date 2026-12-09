@@ -5,6 +5,7 @@ import {
   CircleAlert,
   CircleCheck,
   Info,
+  Paperclip,
   PenLine,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
@@ -19,6 +20,7 @@ import { DelayEstimate } from '../composants/DelayEstimate.jsx';
 import { DuplicatePanel } from '../composants/DuplicatePanel.jsx';
 import { ErrorState, Skeleton } from '../composants/Etats.jsx';
 import { PageHeader } from '../composants/PageHeader.jsx';
+import { PiecesJointesCreation } from '../composants/PiecesJointesCreation.jsx';
 import {
   ICONES_CANAL,
   ICONES_IMPACT,
@@ -35,6 +37,7 @@ import {
   LIBELLES_URGENCE,
 } from '../styles/libelles.js';
 import { formaterEcheance } from '../utils/dates.js';
+import { formaterTaille } from '../utils/fichiers.js';
 import styles from './NouveauTicket.module.css';
 
 // Création d'un ticket en deux étapes (docs/ecrans/03-creer-un-ticket.md, VIGIE-3).
@@ -188,7 +191,8 @@ function Confirmation({ ticket, demandeur }) {
 }
 
 // Annuaire des demandeurs : GET /utilisateurs?q= (Gestionnaire et Administrateur)
-const rechercherDemandeurs = (q) => appelerApi(`/utilisateurs?${new URLSearchParams({ q })}`);
+const rechercherDemandeurs = (q) =>
+  appelerApi(`/utilisateurs/annuaire?${new URLSearchParams({ q })}`);
 
 export function NouveauTicket() {
   const navigate = useNavigate();
@@ -209,6 +213,7 @@ export function NouveauTicket() {
   const [envoi, setEnvoi] = useState(false);
   const [erreurServeur, setErreurServeur] = useState(null);
   const [ticketCree, setTicketCree] = useState(null);
+  const [piecesJointes, setPiecesJointes] = useState([]);
   // Doublons : dernière réponse de la recherche, tickets rejoints et rattachement en cours
   const [similaires, setSimilaires] = useState(null); // { cle, suggestions } ou { cle, erreur }
   const [essaiRecherche, setEssaiRecherche] = useState(0);
@@ -330,19 +335,32 @@ export function NouveauTicket() {
 
     setEnvoi(true);
     try {
+      const corps = new FormData();
+      corps.append('titre', champs.titre);
+      corps.append(
+        'description',
+        JSON.stringify({
+          probleme: champs.probleme,
+          depuis: champs.depuis,
+          messageErreur: champs.messageErreur,
+        }),
+      );
+      corps.append('service', champs.service);
+      corps.append('impact', reponses.impact);
+      corps.append('urgence', reponses.urgence);
+      // Création pour un tiers (VIGIE-10) : demandeur et canal, acceptés seulement du support
+      if (support) {
+        corps.append('demandeur', champs.demandeur._id);
+        corps.append('canal', champs.canal);
+      }
+
+      for (const fichier of piecesJointes) {
+        corps.append('piecesJointes', fichier);
+      }
+
       const ticket = await appelerApi('/tickets', {
         methode: 'POST',
-        corps: {
-          titre: champs.titre,
-          description: {
-            probleme: champs.probleme,
-            depuis: champs.depuis,
-            messageErreur: champs.messageErreur,
-          },
-          service: champs.service,
-          ...(support && { demandeur: champs.demandeur._id, canal: champs.canal }),
-          ...reponses,
-        },
+        corps,
       });
       setTicketCree(ticket);
     } catch (err) {
@@ -458,6 +476,7 @@ export function NouveauTicket() {
                   />
                 )}
 
+                <PiecesJointesCreation fichiers={piecesJointes} onChange={setPiecesJointes} />
                 <div className={styles.pied}>
                   <Button variante="secondaire" onClick={() => navigate(pageParente.chemin)}>
                     Annuler
@@ -572,6 +591,25 @@ export function NouveauTicket() {
                     </dd>
                     <dt>Description</dt>
                     <dd className={styles.recapDescription}>{champs.probleme}</dd>
+                    {/* Fiche 03 : chaque pièce jointe en ligne bordée Sable, rayon 10 */}
+                    {piecesJointes.length > 0 && (
+                      <>
+                        <dt>Pièces jointes</dt>
+                        <dd>
+                          <ul className={styles.recapFichiers}>
+                            {piecesJointes.map((fichier, index) => (
+                              <li key={`${fichier.name}-${fichier.size}-${index}`}>
+                                <Paperclip size={16} strokeWidth={TRAIT_ICONE} aria-hidden="true" />
+                                <span className={styles.recapNomFichier}>{fichier.name}</span>
+                                <span className="text-body-sm texte-secondaire">
+                                  · {formaterTaille(fichier.size)}
+                                </span>
+                              </li>
+                            ))}
+                          </ul>
+                        </dd>
+                      </>
+                    )}
                   </dl>
                   <p className={styles.note}>
                     La priorité n’est pas à choisir : elle est calculée à partir de l’impact et de

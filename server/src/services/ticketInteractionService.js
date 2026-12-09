@@ -1,8 +1,15 @@
 import mongoose from 'mongoose';
 
 import { Ticket, User } from '../models/index.js';
-import { emettre, ROOM_PILOTAGE, ROOM_SUPPORT, roomTicket } from '../socket/index.js';
+import {
+  emettre,
+  ROOM_PILOTAGE,
+  ROOM_SUPPORT,
+  roomsConcernes,
+  roomTicket,
+} from '../socket/index.js';
 import { ErreurHttp } from '../utils/ErreurHttp.js';
+import { minutesOuvreesEntre } from './slaService.js';
 import { STATUTS_CLOS } from './statutService.js';
 import { lireTicket } from './ticketService.js';
 import { filtreTicketsVisibles } from './visibiliteService.js';
@@ -22,8 +29,10 @@ function verifierId(id) {
   }
 }
 
+// Mêmes rooms que ticketService, dont « Mes demandes » des clients concernés (VIGIE-18)
 function signalerModification(ticket) {
-  emettre([roomTicket(ticket._id), ROOM_SUPPORT, ROOM_PILOTAGE], 'ticket:modifie', {
+  const rooms = [roomTicket(ticket._id), ROOM_SUPPORT, ROOM_PILOTAGE, ...roomsConcernes(ticket)];
+  emettre(rooms, 'ticket:modifie', {
     _id: String(ticket._id),
     statut: ticket.statut,
   });
@@ -48,6 +57,8 @@ export function preparerAttribution(actuel, technicienId, utilisateur, maintenan
       statut: 'EN_COURS',
       dateStatut: maintenant,
       datePriseEnCharge: maintenant,
+      // Délai de prise en charge en minutes ouvrées (Pilotage, VIGIE-24)
+      minutesPriseEnCharge: minutesOuvreesEntre(actuel.createdAt, maintenant),
     });
     historique.push({
       auteur: utilisateur.id,
@@ -89,7 +100,7 @@ export async function attribuerTechnicien(id, technicienId, utilisateur, mainten
     throw new ErreurHttp(400, 'Le technicien doit être un gestionnaire actif');
   }
 
-  const actuel = await Ticket.findById(id).select('statut technicien').lean();
+  const actuel = await Ticket.findById(id).select('statut technicien createdAt').lean();
   if (!actuel) {
     throw new ErreurHttp(404, 'Ticket introuvable');
   }
@@ -101,7 +112,7 @@ export async function attribuerTechnicien(id, technicienId, utilisateur, mainten
     maintenant,
   );
   const ticket = await Ticket.findOneAndUpdate(filtre, miseAJour, { returnDocument: 'after' })
-    .select('_id statut')
+    .select('_id statut demandeur suiveurs enCopie')
     .lean();
   if (!ticket) {
     throw new ErreurHttp(409, 'Le ticket a été modifié entre-temps : rechargez-le');
@@ -140,7 +151,7 @@ export async function ajouterCommentaire(id, donnees, utilisateur, maintenant = 
     { $push: { commentaires: { auteur: utilisateur.id, texte, date: maintenant } } },
     { returnDocument: 'after' },
   )
-    .select('_id statut')
+    .select('_id statut demandeur suiveurs enCopie')
     .lean();
   if (!ticket) {
     // Même réponse pour un ticket inexistant ou invisible : on ne révèle pas les tickets des autres

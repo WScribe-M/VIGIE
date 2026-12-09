@@ -29,11 +29,15 @@ tags:
   - name: Tickets
     description: Déclaration et suivi des incidents.
   - name: Utilisateurs
-    description: Annuaire réservé au support, pour choisir le demandeur d'un ticket créé pour un tiers.
+    description: >-
+      Administration des comptes et des rôles (ADMIN seulement) ; annuaire des demandeurs réservé au
+      support, pour choisir le demandeur d'un ticket créé pour un tiers.
   - name: Notifications
     description: >-
       Enregistrées en base puis émises en direct (`notification:nouvelle`, room `user:<id>`) ;
       relues par l'API à la connexion.
+  - name: Pilotage
+    description: Statistiques de l'écran « Pilotage » (GESTIONNAIRE, ADMIN, LECTEUR).
 security:
   - bearerAuth: []
 
@@ -126,7 +130,7 @@ paths:
         '401':
           $ref: '#/components/responses/NonAuthentifie'
 
-  /utilisateurs:
+  /utilisateurs/annuaire:
     get:
       tags: [Utilisateurs]
       summary: Chercher le demandeur d'un ticket (GESTIONNAIRE, ADMIN)
@@ -386,6 +390,143 @@ paths:
         '409':
           $ref: '#/components/responses/NomServiceDejaPris'
 
+  /utilisateurs:
+    get:
+      tags: [Utilisateurs]
+      summary: Lister les utilisateurs (ADMIN)
+      description: >-
+        Tous les comptes, actifs ou non, triés par nom. Le mot de passe n'est jamais renvoyé.
+        `enLigne` : la personne a une connexion en direct ouverte ; `ticketsOuverts` : tickets
+        non clos dont elle est le demandeur. Mise à jour en direct : `utilisateur:modifie`
+        (room `administration`, ADMIN).
+      responses:
+        '200':
+          description: Liste des utilisateurs.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/LigneUtilisateur'
+        '401':
+          $ref: '#/components/responses/NonAuthentifie'
+        '403':
+          $ref: '#/components/responses/Interdit'
+    post:
+      tags: [Utilisateurs]
+      summary: Créer un utilisateur (ADMIN)
+      description: >-
+        L'administrateur donne un mot de passe provisoire (8 à 72 caractères), haché avec bcrypt.
+        Le compte est créé actif.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [prenom, nom, email, role, motDePasse]
+              properties:
+                prenom:
+                  type: string
+                  maxLength: 60
+                nom:
+                  type: string
+                  maxLength: 60
+                email:
+                  type: string
+                  format: email
+                  maxLength: 120
+                role:
+                  $ref: '#/components/schemas/Role'
+                motDePasse:
+                  type: string
+                  format: password
+                  minLength: 8
+                  maxLength: 72
+      responses:
+        '201':
+          description: Utilisateur créé.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LigneUtilisateur'
+        '400':
+          description: Champ manquant ou invalide.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erreur'
+              example:
+                message: E-mail invalide
+        '401':
+          $ref: '#/components/responses/NonAuthentifie'
+        '403':
+          $ref: '#/components/responses/Interdit'
+        '409':
+          $ref: '#/components/responses/EmailDejaPris'
+
+  /utilisateurs/{id}:
+    patch:
+      tags: [Utilisateurs]
+      summary: Modifier ou désactiver un utilisateur (ADMIN)
+      description: >-
+        Seuls les champs envoyés changent. Désactiver (`actif: false`) empêche la connexion ; les
+        tickets de la personne restent visibles. Un administrateur ne peut ni retirer son propre
+        rôle ADMIN, ni désactiver son propre compte. Un rôle changé ou un compte désactivé coupe les
+        connexions en direct de la personne.
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+          description: Identifiant MongoDB de l'utilisateur.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              minProperties: 1
+              properties:
+                prenom:
+                  type: string
+                  maxLength: 60
+                nom:
+                  type: string
+                  maxLength: 60
+                email:
+                  type: string
+                  format: email
+                  maxLength: 120
+                role:
+                  $ref: '#/components/schemas/Role'
+                actif:
+                  type: boolean
+      responses:
+        '200':
+          description: Utilisateur modifié.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LigneUtilisateur'
+        '400':
+          description: Champ invalide, demande vide, ou administrateur qui se retire ses propres droits.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erreur'
+              example:
+                message: Vous ne pouvez pas retirer votre propre rôle Administrateur
+        '401':
+          $ref: '#/components/responses/NonAuthentifie'
+        '403':
+          $ref: '#/components/responses/Interdit'
+        '404':
+          $ref: '#/components/responses/Introuvable'
+        '409':
+          $ref: '#/components/responses/EmailDejaPris'
+
   /tickets:
     post:
       tags: [Tickets]
@@ -406,6 +547,28 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/CreationTicket'
+          multipart/form-data:
+            schema:
+              type: object
+              required: [titre, description, service, impact, urgence]
+              properties:
+                titre:
+                  type: string
+                description:
+                  type: string
+                  description: Chaîne JSON encodant l'objet { probleme, depuis, messageErreur }. Réponse 400 si JSON invalide.
+                service:
+                  type: string
+                impact:
+                  type: string
+                urgence:
+                  type: string
+                piecesJointes:
+                  type: array
+                  maxItems: 5
+                  items:
+                    type: string
+                    format: binary
       responses:
         '201':
           description: Ticket créé.
@@ -416,7 +579,8 @@ paths:
         '400':
           description: >-
             Champ manquant ou invalide, service inconnu ou désactivé, ou champ non autorisé
-            (priorité, délai, statut, demandeur…).
+            (priorité, délai, statut, demandeur…), fichier trop volumineux, trop de fichiers,
+            contenu ne correspondant pas à son format ou multipart mal formé.
           content:
             application/json:
               schema:
@@ -583,6 +747,78 @@ paths:
                 message: Impact invalide
         '401':
           $ref: '#/components/responses/NonAuthentifie'
+
+  /tickets/mes-demandes:
+    get:
+      tags: [Tickets]
+      summary: « Mes demandes », accueil du client (CLIENT)
+      description: >-
+        Cartes de synthèse sur les tickets dont le client est le demandeur : **en cours**
+        (`NOUVEAU` et `EN_COURS`), **attendent ma réponse** (`EN_ATTENTE_DEMANDEUR`, avec
+        l'attente la plus ancienne), **terminés à confirmer** (`TERMINE` encore contestables, 15
+        jours après la clôture, avec la limite la plus proche), et la prise en charge la plus récente
+        pour la phrase d'accueil. Puis deux listes de 50 lignes au plus, les plus récemment modifiées
+        d'abord : **mes tickets récents** et **tickets que je suis** (signalés par d'autres, suivis ou
+        en copie). Les identifiants des suiveurs ne sont jamais renvoyés, seulement leur nombre. La
+        page se recharge sur `ticket:cree`, `ticket:modifie` et `suiveur:ajoute`, émis dans la
+        room `user:<id>` du demandeur, des suiveurs et des personnes en copie.
+      responses:
+        '200':
+          description: Synthèse et listes.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  synthese:
+                    type: object
+                    properties:
+                      enCours:
+                        $ref: '#/components/schemas/CarteSynthese'
+                      enAttente:
+                        allOf:
+                          - $ref: '#/components/schemas/CarteSynthese'
+                          - type: object
+                            properties:
+                              depuis:
+                                type: string
+                                format: date-time
+                                nullable: true
+                                description: Début de l'attente la plus ancienne.
+                      aConfirmer:
+                        allOf:
+                          - $ref: '#/components/schemas/CarteSynthese'
+                          - type: object
+                            properties:
+                              jusquau:
+                                type: string
+                                format: date-time
+                                nullable: true
+                                description: Fin de contestation la plus proche.
+                      priseEnCharge:
+                        type: object
+                        nullable: true
+                        properties:
+                          service:
+                            type: string
+                            example: VPN
+                          technicien:
+                            $ref: '#/components/schemas/Personne'
+                          depuis:
+                            type: string
+                            format: date-time
+                  recents:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/LigneDemande'
+                  suivis:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/LigneDemande'
+        '401':
+          $ref: '#/components/responses/NonAuthentifie'
+        '403':
+          $ref: '#/components/responses/Interdit'
 
   /tickets/ma-file:
     get:
@@ -1266,6 +1502,109 @@ paths:
               example:
                 message: Ticket introuvable
 
+  /pilotage/compteurs:
+    get:
+      tags: [Pilotage]
+      summary: Compteurs en direct du Pilotage (GESTIONNAIRE, ADMIN, LECTEUR)
+      description: >-
+        Tickets par statut, total, ouverts et en retard. Le retard exclut les tickets clos et
+        ceux en attente du demandeur, dont le SLA est suspendu.
+      responses:
+        '200':
+          description: Compteurs de pilotage.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [total, ouverts, enRetard, parStatut, misAJourLe]
+                properties:
+                  total: { type: integer, minimum: 0 }
+                  ouverts: { type: integer, minimum: 0 }
+                  enRetard: { type: integer, minimum: 0 }
+                  parStatut:
+                    type: object
+                    additionalProperties: { type: integer, minimum: 0 }
+                  misAJourLe: { type: string, format: date-time }
+        '401':
+          $ref: '#/components/responses/NonAuthentifie'
+        '403':
+          $ref: '#/components/responses/Interdit'
+
+  /pilotage/delais:
+    get:
+      tags: [Pilotage]
+      summary: Délais moyens de prise en charge et de résolution par domaine (GESTIONNAIRE, ADMIN, LECTEUR)
+      description: >-
+        Calculés par agrégation MongoDB (VIGIE-24, cadrage 9.10), en minutes **ouvrées** arrondies,
+        comme le SLA (SLA_WORK_DAYS, SLA_WORK_START, SLA_WORK_END) : nuits et week-ends ne comptent
+        pas, les attentes du demandeur si. Chaque durée est enregistrée dans le ticket quand elle se
+        termine. Prise en charge : de `createdAt` à `datePriseEnCharge`, pour les tickets déjà pris
+        en charge (un ticket encore `NOUVEAU` est ignoré). Résolution : de `createdAt` au passage à
+        `TERMINE`, pour les seuls tickets `TERMINE` (les `ABANDONNE`, doublons compris, sont
+        exclus ; un ticket rouvert compte jusqu'à sa dernière clôture). Un élément par
+        domaine, toujours dans le même ordre ; sans ticket, `moyenneMinutes` vaut `null` et
+        `nbTickets` vaut `0`.
+      responses:
+        '200':
+          description: Délais moyens par domaine.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DelaisParDomaine'
+              example:
+                minutesParJour: 540
+                domaines:
+                  - domaine: RESEAU
+                    priseEnCharge: { moyenneMinutes: 24, nbTickets: 16 }
+                    resolution: { moyenneMinutes: 400, nbTickets: 12 }
+                  - domaine: INFRASTRUCTURE
+                    priseEnCharge: { moyenneMinutes: 41, nbTickets: 9 }
+                    resolution: { moyenneMinutes: 1260, nbTickets: 7 }
+                  - domaine: APPLICATIF
+                    priseEnCharge: { moyenneMinutes: 18, nbTickets: 11 }
+                    resolution: { moyenneMinutes: 305, nbTickets: 10 }
+                  - domaine: BASE_DE_DONNEES
+                    priseEnCharge: { moyenneMinutes: 65, nbTickets: 3 }
+                    resolution: { moyenneMinutes: null, nbTickets: 0 }
+                  - domaine: A_QUALIFIER
+                    priseEnCharge: { moyenneMinutes: null, nbTickets: 0 }
+                    resolution: { moyenneMinutes: null, nbTickets: 0 }
+        '401':
+          $ref: '#/components/responses/NonAuthentifie'
+        '403':
+          $ref: '#/components/responses/Interdit'
+
+  /tickets/{id}/pieces-jointes/{pieceJointeId}:
+    get:
+      tags: [Tickets]
+      summary: Télécharger une pièce jointe d'un ticket
+      description: >-
+        Accès réservé aux personnes autorisées à voir le ticket.
+        Un ticket invisible répond 404, comme un ticket inexistant.
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+        - in: path
+          name: pieceJointeId
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Fichier téléchargé.
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+        '401':
+          $ref: '#/components/responses/NonAuthentifie'
+        '404':
+          description: Ticket ou pièce jointe inexistants ou non accessibles.
+
 components:
   securitySchemes:
     bearerAuth:
@@ -1318,7 +1657,50 @@ components:
           example:
             message: Un service portant ce nom existe déjà
 
+    EmailDejaPris:
+      description: Un autre compte utilise déjà cet e-mail.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Erreur'
+          example:
+            message: Un compte utilise déjà cet e-mail
+
   schemas:
+    DelaiMoyen:
+      type: object
+      required: [moyenneMinutes, nbTickets]
+      properties:
+        moyenneMinutes:
+          type: integer
+          nullable: true
+          description: Moyenne en minutes ouvrées arrondies ; `null` sans ticket compté.
+        nbTickets:
+          type: integer
+          description: Nombre de tickets pris en compte dans la moyenne.
+
+    DelaisParDomaine:
+      type: object
+      required: [domaines, minutesParJour]
+      properties:
+        minutesParJour:
+          type: integer
+          description: Longueur d'une journée ouvrée, pour afficher « 1 j 3 h ».
+          example: 540
+        domaines:
+          type: array
+          description: Un élément par domaine, dans l'ordre de `Domaine`.
+          items:
+            type: object
+            required: [domaine, priseEnCharge, resolution]
+            properties:
+              domaine:
+                $ref: '#/components/schemas/Domaine'
+              priseEnCharge:
+                $ref: '#/components/schemas/DelaiMoyen'
+              resolution:
+                $ref: '#/components/schemas/DelaiMoyen'
+
     Erreur:
       type: object
       required: [message]
@@ -1368,6 +1750,34 @@ components:
           format: email
         role:
           $ref: '#/components/schemas/Role'
+
+    LigneUtilisateur:
+      type: object
+      description: Ligne de l'écran Utilisateurs ; le mot de passe n'est jamais renvoyé.
+      properties:
+        _id:
+          type: string
+        prenom:
+          type: string
+        nom:
+          type: string
+        email:
+          type: string
+          format: email
+        role:
+          $ref: '#/components/schemas/Role'
+        actif:
+          type: boolean
+        derniereConnexion:
+          type: string
+          format: date-time
+          nullable: true
+          description: Dernière connexion réussie ; null si la personne ne s'est jamais connectée.
+        enLigne:
+          type: boolean
+        ticketsOuverts:
+          type: integer
+          description: Tickets non clos dont la personne est le demandeur.
 
     Connexion:
       type: object
@@ -1459,7 +1869,7 @@ components:
           type: string
           description: >-
             Création pour un tiers (VIGIE-10), `GESTIONNAIRE` et `ADMIN` : obligatoire. Identifiant d'un
-            compte `CLIENT` actif (GET /utilisateurs). Refusé (400) pour un `CLIENT`, dont le demandeur
+            compte `CLIENT` actif (GET /utilisateurs/annuaire). Refusé (400) pour un `CLIENT`, dont le demandeur
             est toujours lui-même, lu dans le jeton.
           example: 665a1f0c2b7e4a0012345600
         canal:
@@ -1578,6 +1988,13 @@ components:
               description: >-
                 Alertes SLA seulement : niveau et temps restant (ou de retard) au moment de la
                 lecture, comme le badge de délai. Null si le ticket est clos ou suspendu depuis.
+            statut:
+              $ref: '#/components/schemas/Statut'
+              description: >-
+                Relances seulement (VIGIE-21) : statut actuel du ticket, pour dire ce qui est
+                attendu (`EN_ATTENTE_DEMANDEUR` : une réponse ; `TERMINE` : confirmer ou contester).
+                Une relance est envoyée au demandeur seul, REMINDER_DELAY_DAYS jours après l'entrée
+                dans l'un de ces statuts, une seule fois par entrée.
         minutesParJour:
           type: integer
           description: >-
@@ -1639,6 +2056,68 @@ components:
           description: Le demandeur et les suiveurs.
         sla:
           $ref: '#/components/schemas/NiveauSla'
+
+    CarteSynthese:
+      type: object
+      properties:
+        nombre:
+          type: integer
+        titres:
+          type: array
+          description: Trois titres au plus, cités dans le détail de la carte.
+          items:
+            type: string
+
+    LigneDemande:
+      type: object
+      properties:
+        _id:
+          type: string
+        reference:
+          type: string
+          example: VIG-0042
+        titre:
+          type: string
+        service:
+          type: object
+          properties:
+            nom:
+              type: string
+        statut:
+          $ref: '#/components/schemas/Statut'
+        dateStatut:
+          type: string
+          format: date-time
+        echeanceSla:
+          type: string
+          format: date-time
+        dateCloture:
+          type: string
+          format: date-time
+          nullable: true
+        datePriseEnCharge:
+          type: string
+          format: date-time
+          nullable: true
+        updatedAt:
+          type: string
+          format: date-time
+        demandeur:
+          $ref: '#/components/schemas/Personne'
+        technicien:
+          $ref: '#/components/schemas/Personne'
+        concernes:
+          type: integer
+          description: Le demandeur et les suiveurs.
+        contestation:
+          type: object
+          description: Ticket `TERMINE` seulement (VIGIE-30).
+          properties:
+            possible:
+              type: boolean
+            jusquau:
+              type: string
+              format: date-time
 
     SuggestionDoublon:
       type: object
@@ -1863,3 +2342,40 @@ components:
                 jusquau:
                   type: string
                   format: date-time
+            piecesJointes:
+              type: array
+              description: >-
+                Pièces jointes (VIGIE-35), visibles de tous ceux qui voient le ticket. Le fichier se
+                télécharge par `GET /tickets/{id}/pieces-jointes/{pieceJointeId}` ; son nom sur le
+                disque n'est jamais renvoyé.
+              items:
+                type: object
+                properties:
+                  _id:
+                    type: string
+                  nomOriginal:
+                    type: string
+                    example: capture-vpn.png
+                  typeMime:
+                    type: string
+                    example: image/png
+                  taille:
+                    type: integer
+                    description: Taille en octets.
+                    example: 421888
+
+            derniereRelance:
+              type: string
+              format: date-time
+              nullable: true
+              description: >-
+                Dernière relance automatique du demandeur (VIGIE-21). Une seule relance par entrée
+                dans le statut : elle compte si elle est postérieure à `dateStatut`.
+            relancePrevueLe:
+              type: string
+              format: date-time
+              nullable: true
+              description: >-
+                Ticket `EN_ATTENTE_DEMANDEUR` seulement (VIGIE-21) : date de la relance du
+                demandeur, `dateStatut` + REMINDER_DELAY_DAYS jours (3 par défaut). Null une fois la
+                relance envoyée. Aucune clôture automatique.

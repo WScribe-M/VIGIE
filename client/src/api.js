@@ -26,8 +26,23 @@ export class ErreurApi extends Error {
   }
 }
 
+// Téléchargement d'un fichier (pièce jointe, VIGIE-35) : même jeton et mêmes erreurs qu'appelerApi,
+// mais la réponse est un fichier (Blob) et non du JSON
+export async function telechargerFichier(chemin) {
+  const jeton = jetonStocke.lire();
+  const reponse = await fetch(`/api${chemin}`, {
+    headers: jeton ? { Authorization: `Bearer ${jeton}` } : {},
+  });
+  if (!reponse.ok) {
+    const donnees = await reponse.json().catch(() => ({}));
+    throw new ErreurApi(reponse.status, donnees.message ?? 'Téléchargement impossible');
+  }
+  return reponse.blob();
+}
+
 export async function appelerApi(chemin, { methode = 'GET', corps } = {}) {
-  const entetes = { 'Content-Type': 'application/json' };
+  const formulaire = corps instanceof FormData;
+  const entetes = formulaire ? {} : { 'Content-Type': 'application/json' };
   const jeton = jetonStocke.lire();
   if (jeton) {
     entetes.Authorization = `Bearer ${jeton}`;
@@ -36,7 +51,7 @@ export async function appelerApi(chemin, { methode = 'GET', corps } = {}) {
   const reponse = await fetch(`/api${chemin}`, {
     method: methode,
     headers: entetes,
-    body: corps === undefined ? undefined : JSON.stringify(corps),
+    body: corps === undefined ? undefined : formulaire ? corps : JSON.stringify(corps),
   });
   const donnees = await reponse.json().catch(() => ({}));
 

@@ -27,6 +27,7 @@ Couleurs : uniquement les tokens de `client/src/styles/tokens.css`.
 | Tabs, PuceFiltre, Pagination                                                | **Fait** | `composants-onglets-souligne.png` (VIGIE-50)      |
 | KpiCard                                                                     | À faire  | `composants-03-chiffres-cles.png`                 |
 | Charts                                                                      | À faire  | `composants-03-graphiques.png`                    |
+| DelaisParDomaine (barres « Délais moyens par domaine », VIGIE-24)           | **Fait** | `composants-03-graphiques.png`                    |
 | Modal (et menu « Changer le statut » : MenuStatut)                          | **Fait** | `composants-03-modales.png`                       |
 | EmptyState, ErrorState, Skeleton                                            | **Fait** | `composants-03-etats-vides-erreur-chargement.png` |
 | PageHeader (retour + avatar ; recherche, cloche : à faire)                  | **Fait** | `composants-03-barre-laterale-et-en-tete.png`     |

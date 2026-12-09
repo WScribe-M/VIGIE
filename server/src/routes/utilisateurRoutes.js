@@ -1,8 +1,17 @@
 import { Router } from 'express';
-import { rechercher } from '../controllers/utilisateurController.js';
+import { creer, lister, modifier, rechercher } from '../controllers/utilisateurController.js';
 import { autoriser } from '../middlewares/auth.js';
 
 export const utilisateurRoutes = Router();
 
-// Annuaire des demandeurs : le support seul (le LECTEUR ne crée pas de ticket)
-utilisateurRoutes.get('/', autoriser('GESTIONNAIRE', 'ADMIN'), rechercher);
+// Annuaire des demandeurs (VIGIE-10) : le support y cherche le Client pour qui il crée un ticket.
+// Déclarée avant le filtre ADMIN ci-dessous, avec ses propres rôles.
+utilisateurRoutes.get('/annuaire', autoriser('GESTIONNAIRE', 'ADMIN'), rechercher);
+
+// Administration des utilisateurs et des rôles (VIGIE-37) : ADMIN seulement, sur les routes suivantes
+utilisateurRoutes.use(autoriser('ADMIN'));
+
+utilisateurRoutes.get('/', lister);
+utilisateurRoutes.post('/', creer);
+// Modifier ou désactiver (actif: false) : pas de suppression, les tickets gardent leurs auteurs
+utilisateurRoutes.patch('/:id', modifier);

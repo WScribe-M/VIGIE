@@ -153,6 +153,43 @@
   color: var(--color-brand-700);
 }
 
+/* Variante moyenne (rôle d'un utilisateur, fiche 12) : grille 2 × 2, écart 8, marges 10 × 12,
+   rayon 10, titre 14/600 et description 12 Taupe, sans rond de sélection */
+.moyenne {
+  gap: 6px;
+}
+
+.moyenne .question {
+  font-size: var(--text-label-size);
+  line-height: var(--text-label-line);
+}
+
+.moyenne .cartes {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+.moyenne .carte {
+  gap: 2px;
+  min-height: 0;
+  padding: 10px var(--space-3);
+  border-radius: var(--radius-md);
+  box-shadow: none;
+}
+
+.moyenne .titre {
+  font-size: 14px;
+}
+
+.moyenne .description {
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.moyenne .choisie {
+  padding: 9px 11px;
+}
+
 /* Mobile : une carte par ligne */
 @media (max-width: 768px) {
   .cartes {

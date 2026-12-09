@@ -65,3 +65,76 @@ export function formaterDepuis(valeur, maintenant = new Date()) {
   }
   return `le ${formaterDateHeure(date)}`;
 }
+
+// « Mes demandes » (VIGIE-18, fiche 02) ------------------------------------------------------------
+
+const JOUR_COURT = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short' });
+const MS_PAR_JOUR = 24 * 60 * 60 * 1000;
+
+// Écart en jours calendaires entre deux dates (0 : même jour, 1 : demain, -1 : hier)
+function ecartJours(date, maintenant) {
+  const minuit = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  return Math.round((minuit(date) - minuit(maintenant)) / MS_PAR_JOUR);
+}
+
+// « 14 nov. » (« résolu le 14 nov. »)
+export function formaterJourCourt(valeur) {
+  return JOUR_COURT.format(new Date(valeur));
+}
+
+// Date proche, dite en mots : « aujourd’hui, 10:24 », « hier, 17:15 », « demain, 12:00 »,
+// sinon « 17 nov., 10:24 » (fiche 02 : « résolution prévue demain, 12:00 »)
+export function formaterJourRelatif(valeur, maintenant = new Date()) {
+  const date = new Date(valeur);
+  const heure = HEURE_MINUTES.format(date);
+  const mots = { [-1]: 'hier', 0: 'aujourd’hui', 1: 'demain' };
+  const jour = mots[ecartJours(date, maintenant)] ?? JOUR_COURT.format(date);
+  return `${jour}, ${heure}`;
+}
+
+// Heure seule le jour même (« 11:02 »), sinon la date en mots (« hier, 11:02 ») : phrase d'accueil
+export function formaterHeureOuJour(valeur, maintenant = new Date()) {
+  const date = new Date(valeur);
+  return ecartJours(date, maintenant) === 0
+    ? HEURE_MINUTES.format(date)
+    : formaterJourRelatif(date, maintenant);
+}
+
+// Ancienneté en jours, pour une carte : « depuis aujourd’hui », « depuis hier », « depuis 4 j »
+export function formaterDepuisJours(valeur, maintenant = new Date()) {
+  const jours = -ecartJours(new Date(valeur), maintenant);
+  if (jours <= 0) return 'depuis aujourd’hui';
+  if (jours === 1) return 'depuis hier';
+  return `depuis ${jours}${ESPACE}j`;
+}
+
+// Dernière connexion (écran Utilisateurs, fiche 12) : « aujourd’hui, 10:20 », « 12 nov., 09:02 »,
+// avec l'année si elle n'est pas l'année en cours ; « jamais » pour un compte jamais utilisé
+export function formaterDerniereConnexion(valeur, maintenant = new Date()) {
+  if (!valeur) return 'jamais';
+  const date = new Date(valeur);
+  const heureMinutes = HEURE_MINUTES.format(date);
+  if (date.toDateString() === maintenant.toDateString()) return `aujourd’hui, ${heureMinutes}`;
+  if (date.getFullYear() === maintenant.getFullYear()) {
+    return `${JOUR_COURT.format(date)}, ${heureMinutes}`;
+  }
+  return formaterDateHeure(date);
+}
+
+// Durée moyenne du Pilotage (VIGIE-24), en minutes arrondies : « 24 min », « 6 h 40 », « 6 h »
+// (format « 1 h 45 » du design system). Une moyenne n'est pas un délai restant : on garde les
+// minutes au lieu d'arrondir à l'heure. Les minutes sont ouvrées (décision du 08/12) : au-delà d'une
+// journée ouvrée (minutesParJour, 9 h par défaut), « 2 j 5 h ».
+export function formaterDureeMoyenne(minutes, minutesParJour) {
+  if (minutes < 60) return `${minutes}${ESPACE}min`;
+  if (minutes < minutesParJour) {
+    const heures = Math.floor(minutes / 60);
+    const reste = minutes % 60;
+    return reste
+      ? `${heures}${ESPACE}h${ESPACE}${String(reste).padStart(2, '0')}`
+      : `${heures}${ESPACE}h`;
+  }
+  const jours = Math.floor(minutes / minutesParJour);
+  const resteHeures = Math.floor((minutes % minutesParJour) / 60);
+  return resteHeures ? `${jours}${ESPACE}j${ESPACE}${resteHeures}${ESPACE}h` : `${jours}${ESPACE}j`;
+}

@@ -10,7 +10,8 @@
     "test": "node --test",
     "seed": "node src/scripts/seedDemo.js",
     "seed:services": "node src/scripts/seedServices.js",
-    "utilisateur": "node src/scripts/creerUtilisateur.js"
+    "utilisateur": "node src/scripts/creerUtilisateur.js",
+    "delais": "node src/scripts/completerDelais.js"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",
@@ -19,6 +20,7 @@
     "express": "^5.3.0",
     "jsonwebtoken": "^9.0.3",
     "mongoose": "^9.12.2",
+    "multer": "^2.5.0",
     "socket.io": "^4.8.4",
     "swagger-ui-express": "^5.0.1",
     "yaml": "^2.9.1"

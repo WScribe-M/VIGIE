@@ -1,4 +1,5 @@
 import { chercherSimilaires, rejoindreTicket } from '../services/doublonService.js';
+import { trouverPieceJointe } from '../services/telechargementPieceJointeService.js';
 import {
   changerStatut,
   chercherPrincipaux,
@@ -8,6 +9,7 @@ import {
   lireTicket,
   listerTickets,
   maFile,
+  mesDemandes,
   marquerDoublon,
   prendreEnCharge,
   requalifierPriorite,
@@ -19,10 +21,38 @@ import {
   listerGestionnaires,
 } from '../services/ticketInteractionService.js';
 
+import { metadonneesPiecesJointes, nettoyerFichiers } from '../services/pieceJointeService.js';
+import { ErreurHttp } from '../utils/ErreurHttp.js';
+
 // L'utilisateur vient toujours du jeton (req.utilisateur), jamais du corps de la requête
 
+// VIGIE-35 : description JSON dans un formulaire multipart.
+export function preparerDonneesCreation(req) {
+  const donnees = { ...req.body };
+  if (typeof donnees.description === 'string') {
+    try {
+      donnees.description = JSON.parse(donnees.description);
+    } catch {
+      throw new ErreurHttp(400, 'Description invalide');
+    }
+  }
+  return donnees;
+}
+
 export async function creer(req, res) {
-  res.status(201).json(await creerTicket(req.body, req.utilisateur));
+  const fichiers = req.files ?? [];
+  try {
+    const donnees = preparerDonneesCreation(req);
+    const piecesJointes = metadonneesPiecesJointes(fichiers);
+    res.status(201).json(await creerTicket(donnees, req.utilisateur, piecesJointes));
+  } catch (erreur) {
+    try {
+      await nettoyerFichiers(fichiers);
+    } catch (erreurNettoyage) {
+      console.error('Nettoyage des pièces jointes impossible', erreurNettoyage);
+    }
+    throw erreur;
+  }
 }
 
 export async function lister(req, res) {
@@ -83,10 +113,35 @@ export async function gestionnaires(req, res) {
   res.json(await listerGestionnaires());
 }
 
+export async function demandes(req, res) {
+  res.json(await mesDemandes(req.utilisateur));
+}
+
 export async function principauxPossibles(req, res) {
   res.json(await chercherPrincipaux(req.params.id, req.query.q));
 }
 
 export async function rattacher(req, res) {
   res.json(await marquerDoublon(req.params.id, req.body, req.utilisateur));
+}
+
+// VIGIE-35 : téléchargement après vérification de visibilité du ticket.
+export async function telechargerPieceJointe(req, res) {
+  const pieceJointe = await trouverPieceJointe(
+    req.params.id,
+    req.params.pieceJointeId,
+    req.utilisateur,
+  );
+  res.download(pieceJointe.chemin, pieceJointe.nomOriginal, (erreur) => {
+    if (!erreur) return;
+    // Le fichier a pu disparaître du disque après la vérification : 404 pour l'utilisateur, le
+    // détail technique reste dans le journal du serveur
+    console.error(
+      `Téléchargement de la pièce jointe ${req.params.pieceJointeId} impossible :`,
+      erreur,
+    );
+    if (!res.headersSent) {
+      res.status(404).json({ message: 'Téléchargement impossible' });
+    }
+  });
 }

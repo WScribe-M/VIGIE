@@ -18,6 +18,14 @@ const TITRES = {
   // VIGIE-30 : contestation par le demandeur, réouverture par un collègue
   TICKET_CONTESTE: 'Ticket contesté',
   CHANGEMENT_STATUT: 'Statut modifié',
+  // VIGIE-21 : relance du demandeur après 3 jours sans réponse ou sans confirmation
+  RELANCE: 'Relance',
+};
+
+// Relance : ce qui est attendu du demandeur, selon le statut actuel du ticket (textes de la fiche 05)
+const DETAILS_RELANCE = {
+  EN_ATTENTE_DEMANDEUR: 'Le support attend votre réponse',
+  TERMINE: 'Le problème est-il résolu ?',
 };
 
 // Titre, icône et détail de la ligne. Une alerte SLA (VIGIE-20) reprend les mots du badge de délai
@@ -28,7 +36,10 @@ function contenuLigne({ type, niveau, ticket, minutesParJour }) {
     return {
       titre: TITRES[type] ?? 'Notification',
       Icone: Ticket,
-      detail: ticket && LIBELLES_PRIORITE[ticket.prioriteFinale],
+      detail:
+        type === 'RELANCE'
+          ? DETAILS_RELANCE[ticket?.statut]
+          : ticket && LIBELLES_PRIORITE[ticket.prioriteFinale],
     };
   }
   const niveauSla = NIVEAU_SLA_PAR_ALERTE[niveau];

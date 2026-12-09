@@ -16,6 +16,7 @@ const PRECEDENT = ['ArrowLeft', 'ArrowUp'];
  * @param valeur   valeur choisie, ou null
  * @param onChange (valeur) => void
  * @param compacte cartes de 44 px, icône à gauche, sans description (choix du service)
+ * @param moyenne  cartes basses en 2 colonnes, titre et description, sans rond (rôle, fiche 12)
  */
 export function ChoiceGroup({
   question,
@@ -25,6 +26,7 @@ export function ChoiceGroup({
   onChange,
   erreur,
   compacte,
+  moyenne,
 }) {
   const idQuestion = useId();
   const cartes = useRef([]);
@@ -50,7 +52,9 @@ export function ChoiceGroup({
   }
 
   return (
-    <div className={`${styles.groupe} ${compacte ? styles.compacte : ''}`}>
+    <div
+      className={`${styles.groupe} ${compacte ? styles.compacte : ''} ${moyenne ? styles.moyenne : ''}`}
+    >
       <p id={idQuestion} className={styles.question}>
         {question}
         {obligatoire && (
@@ -83,7 +87,7 @@ export function ChoiceGroup({
               onClick={() => choisir(index)}
               onKeyDown={(event) => surTouche(event, index)}
             >
-              {!compacte && (
+              {!compacte && !moyenne && (
                 <span className={styles.rond} aria-hidden="true">
                   {choisie && <Check size={12} strokeWidth={3} />}
                 </span>

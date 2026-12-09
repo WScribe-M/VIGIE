@@ -38,6 +38,10 @@ export async function connecter(email, motDePasse) {
     throw new ErreurHttp(401, 'Identifiants incorrects');
   }
 
+  // « Dernière connexion » de l'écran Utilisateurs (VIGIE-37) : une connexion réussie, pas un
+  // renouvellement de jeton
+  await User.updateOne({ _id: utilisateur._id }, { $set: { derniereConnexion: new Date() } });
+
   return { jeton: creerJeton(utilisateur), utilisateur: profilPublic(utilisateur) };
 }
 
