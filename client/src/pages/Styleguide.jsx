@@ -366,6 +366,8 @@ function DemoEchanges() {
           erreur={vide ? 'Le message n’a pas pu être envoyé. Réessayez.' : undefined}
           nouveaux={vue === 'gestionnaire' ? new Set(['c2']) : undefined}
           maintenant={MAINTENANT_ECHANGES}
+          // « en train d'écrire… » (VIGIE-13) : l'autre partie de l'échange
+          ecrivent={vide ? [] : [vue === 'client' ? MAMADOU_GESTIONNAIRE : AWA_CLIENT]}
         />
       </Tabs>
     </div>
