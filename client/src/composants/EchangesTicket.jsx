@@ -7,6 +7,7 @@ import styles from './EchangesTicket.module.css';
 import { HistoriqueTicket } from './HistoriqueTicket.jsx';
 import { elementsHistorique } from './historiqueElements.jsx';
 import { Tabs } from './Tabs.jsx';
+import { TypingIndicator } from './TypingIndicator.jsx';
 
 // Carte à onglets de la fiche ticket (VIGIE-52) : « Échanges · Historique » pour le demandeur
 // (fiche 05), « Commentaires · Historique » pour le support (fiche 06). Le fil reprend les
@@ -36,6 +37,8 @@ function invitationSupport(demandeur, nbSuiveurs) {
  * @param erreur       message d'erreur de l'envoi, affiché sous le champ
  * @param nouveaux     identifiants des commentaires arrivés en direct, mis en surbrillance
  * @param maintenant   date de référence pour l'heure des messages (page /styleguide)
+ * @param ecrivent     personnes en train d'écrire ({ _id, prenom, nom }), VIGIE-13
+ * @param onSaisie     appelé à chaque frappe avec { texte, interne } (signal « en train d'écrire »)
  */
 export function EchangesTicket({
   ticket,
@@ -47,6 +50,8 @@ export function EchangesTicket({
   erreur,
   nouveaux,
   maintenant,
+  ecrivent = [],
+  onSaisie,
 }) {
   const [onglet, setOnglet] = useState('echanges');
   const [texte, setTexte] = useState('');
@@ -82,6 +87,12 @@ export function EchangesTicket({
     if (await onEnvoyer(message, proposerNote && interne)) setTexte('');
   }
 
+  // Signal « en train d'écrire » (VIGIE-13) : la fiche le relaie, ce composant ne connaît pas le socket
+  function saisir(nouveauTexte, nouvelleNote) {
+    setTexte(nouveauTexte);
+    onSaisie?.({ texte: nouveauTexte, interne: proposerNote && nouvelleNote });
+  }
+
   const invitation = support
     ? invitationSupport(ticket.demandeur, ticket.nbSuiveurs)
     : 'Écrire un message au support…';
@@ -112,6 +123,16 @@ export function EchangesTicket({
                 ))}
               </div>
             )}
+            {/* Sous le dernier message (fiches 05 / 06). Le texte est annoncé par une région
+                visuellement cachée : hors du flux, elle n'ajoute pas d'écart vide au fil */}
+            {ecrivent.map((auteur) => (
+              <TypingIndicator key={auteur._id} auteur={auteur} />
+            ))}
+            <p className="visuellement-cache" aria-live="polite">
+              {ecrivent
+                .map((auteur) => `${auteur.prenom} ${auteur.nom} est en train d’écrire…`)
+                .join(' ')}
+            </p>
             {!commentaires.length && !peutRepondre && (
               <p className={styles.aucun}>Aucun commentaire pour le moment.</p>
             )}
@@ -127,7 +148,7 @@ export function EchangesTicket({
                     rows={1}
                     maxLength={COMMENTAIRE_MAX}
                     value={texte}
-                    onChange={(event) => setTexte(event.target.value)}
+                    onChange={(event) => saisir(event.target.value, interne)}
                     placeholder={invitation}
                     aria-invalid={Boolean(erreur)}
                     aria-describedby={erreur ? idErreur : undefined}
@@ -154,7 +175,10 @@ export function EchangesTicket({
                     <input
                       type="checkbox"
                       checked={interne}
-                      onChange={(event) => setInterne(event.target.checked)}
+                      onChange={(event) => {
+                        setInterne(event.target.checked);
+                        saisir(texte, event.target.checked);
+                      }}
                     />
                     Note interne (invisible des demandeurs)
                   </label>

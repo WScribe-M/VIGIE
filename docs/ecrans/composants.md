@@ -22,7 +22,8 @@ Couleurs : uniquement les tokens de `client/src/styles/tokens.css`.
 | ProgressTracker                                                             | **Fait** | `composants-03-suivi-davancement.png`             |
 | TimelineItem                                                                | **Fait** | `composants-03-frise.png`                         |
 | CommentBubble (VIGIE-52 ; variante « Note interne » : VIGIE-47)             | **Fait** | `composants-03-echanges.png`                      |
-| TypingIndicator, PresenceAvatars                                            | À faire  | `composants-03-echanges.png`                      |
+| TypingIndicator (VIGIE-13)                                                  | **Fait** | `composants-03-echanges.png`                      |
+| PresenceAvatars                                                             | À faire  | `composants-03-echanges.png`                      |
 | NotificationBell, NotificationPanel (panneau simple, sans filtres par type) | **Fait** | `composants-03-notifications.png`                 |
 | Toast (variante « nouveau ticket » ; succès et erreur : à faire)            | **Fait** | `composants-03-toasts.png`                        |
 | Tabs, PuceFiltre, Pagination                                                | **Fait** | `composants-onglets-souligne.png` (VIGIE-50)      |
@@ -150,7 +151,8 @@ Envoyée : fond `--color-brand-100`, texte `--color-brand-900`, rayon `14px 4px 
 Note interne (prop `interne`, VIGIE-47) : fond Lin, bordure `1px dashed --color-neutral-400`, étiquette `eye-off` « Note interne »
 en fin d'en-tête ; la case « Note interne (invisible des demandeurs) » sous le champ de `EchangesTicket`, support seulement.
 Marges 10 × 14, 14/20, largeur max. 78–80 %. Codée dans `CommentBubble.jsx` ; la carte à onglets des fiches 05 / 06 (fil, champ de réponse, historique) dans `EchangesTicket.jsx` (VIGIE-52). « en train d’écrire… » : 3 points de 6 px Taupe, opacité
-0,25 → 1 en 1,2 s, décalés de 0,2 s.
+0,25 → 1 en 1,2 s, décalés de 0,2 s. Codé dans `TypingIndicator.jsx` (avatar 32, pastille `--color-neutral-100`, texte 13 Taupe) ;
+les événements `ecriture:debut` / `ecriture:fin` sont gérés par `tempsReel/useEcritureEnDirect.js`.
 
 ## NotificationBell, NotificationPanel
 

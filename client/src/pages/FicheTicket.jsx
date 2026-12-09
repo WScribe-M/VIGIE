@@ -37,6 +37,7 @@ import { StatusBadge } from '../composants/StatusBadge.jsx';
 import { ICONES_CANAL, IconeService, TRAIT_ICONE } from '../styles/icones.js';
 import { LIBELLES_CANAL, LIBELLES_DOMAINE, LIBELLES_PRIORITE } from '../styles/libelles.js';
 import { socket } from '../tempsReel/socket.js';
+import { useEcritureEnDirect } from '../tempsReel/useEcritureEnDirect.js';
 import { formaterDateHeure, formaterEcheance, formaterJourMois } from '../utils/dates.js';
 import styles from './FicheTicket.module.css';
 
@@ -236,6 +237,8 @@ export function FicheTicket() {
   const [technicienChoisi, setTechnicienChoisi] = useState('');
 
   const support = ROLES_SUPPORT.includes(utilisateur.role);
+  // « … est en train d'écrire… » (VIGIE-13) : éphémère, relayé par Socket.io, rien en base
+  const { ecrivent, signalerSaisie, arreterSaisie } = useEcritureEnDirect(id, utilisateur.id);
   // Retour vers la liste d'où l'on vient (« Tous les tickets » avec ses filtres), sinon vers
   // l'accueil du rôle : « Mes demandes » pour un client, « À traiter » pour le support
   const location = useLocation();
@@ -331,6 +334,8 @@ export function FicheTicket() {
   // VIGIE-47 : « interne » vient de la case du support ; le serveur refuse le drapeau à un client.
   function envoyerCommentaire(texte, interne = false) {
     if (enCours) return Promise.resolve(false);
+    // Le message part : on n'est plus « en train d'écrire »
+    arreterSaisie();
     return executer('commentaire', `/tickets/${id}/commentaires`, {
       methode: 'POST',
       corps: { texte, interne },
@@ -707,6 +712,8 @@ export function FicheTicket() {
               envoiEnCours={enCours === 'commentaire'}
               erreur={erreurCommentaire}
               nouveaux={nouveaux}
+              ecrivent={ecrivent}
+              onSaisie={signalerSaisie}
             />
           </div>
         </div>
