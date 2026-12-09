@@ -17,12 +17,13 @@ function textePosition(position) {
   return `Vous êtes ${position}e dans la file du support.`;
 }
 
-// « habituellement entre 1 h et 2 h 30 », en heures ouvrées comme le SLA
+// « Prise en charge estimée : habituellement entre 1 h et 2 h 30 », en heures ouvrées comme le SLA.
+// « estimée » suffit à dire que ce n'est pas un engagement (décision du 09/12 : pas de note en plus)
 function texteEstimation({ minMinutes, maxMinutes }, minutesParJour) {
   const min = formaterDureeMoyenne(minMinutes, minutesParJour);
   const max = formaterDureeMoyenne(maxMinutes, minutesParJour);
-  if (min === max) return `Prise en charge habituellement en ${min} environ.`;
-  return `Prise en charge habituellement entre ${min} et ${max}.`;
+  if (min === max) return `Prise en charge estimée : habituellement en ${min} environ.`;
+  return `Prise en charge estimée : habituellement entre ${min} et ${max}.`;
 }
 
 /**
@@ -57,14 +58,8 @@ export function PositionFile({ suivi, chargement = false, erreur = false }) {
       {suivi.estimation && (
         <p className={styles.ligne}>
           <Clock size={16} strokeWidth={TRAIT_ICONE} aria-hidden="true" />
-          <span>
-            <span className="chiffres">
-              {texteEstimation(suivi.estimation, suivi.minutesParJour)}
-            </span>
-            <span className={styles.note}>
-              Estimation en heures ouvrées, pas un engagement : seule l’échéance de résolution
-              engage le support.
-            </span>
+          <span className="chiffres">
+            {texteEstimation(suivi.estimation, suivi.minutesParJour)}
           </span>
         </p>
       )}

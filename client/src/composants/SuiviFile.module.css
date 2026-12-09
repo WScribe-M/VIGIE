@@ -29,12 +29,6 @@
 }
 
 /* Estimation, pas engagement : rappel sous la fourchette */
-.note {
-  display: block;
-  font-size: 13px;
-  line-height: 18px;
-  color: var(--color-neutral-600);
-}
 
 .erreur {
   margin: 0;
