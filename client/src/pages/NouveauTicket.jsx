@@ -21,6 +21,7 @@ import { DuplicatePanel } from '../composants/DuplicatePanel.jsx';
 import { ErrorState, Skeleton } from '../composants/Etats.jsx';
 import { PageHeader } from '../composants/PageHeader.jsx';
 import { PiecesJointesCreation } from '../composants/PiecesJointesCreation.jsx';
+import { PersonnesEnCopie } from '../composants/PersonnesEnCopie.jsx';
 import {
   ICONES_CANAL,
   ICONES_IMPACT,
@@ -214,6 +215,7 @@ export function NouveauTicket() {
   const [erreurServeur, setErreurServeur] = useState(null);
   const [ticketCree, setTicketCree] = useState(null);
   const [piecesJointes, setPiecesJointes] = useState([]);
+  const [personnesEnCopie, setPersonnesEnCopie] = useState([]);
   // Doublons : dernière réponse de la recherche, tickets rejoints et rattachement en cours
   const [similaires, setSimilaires] = useState(null); // { cle, suggestions } ou { cle, erreur }
   const [essaiRecherche, setEssaiRecherche] = useState(0);
@@ -348,6 +350,9 @@ export function NouveauTicket() {
       corps.append('service', champs.service);
       corps.append('impact', reponses.impact);
       corps.append('urgence', reponses.urgence);
+      if (!support && personnesEnCopie.length) {
+        corps.append('enCopie', JSON.stringify(personnesEnCopie.map((p) => p._id)));
+      }
       // Création pour un tiers (VIGIE-14) : demandeur et canal, acceptés seulement du support
       if (support) {
         corps.append('demandeur', champs.demandeur._id);
@@ -476,6 +481,9 @@ export function NouveauTicket() {
                   />
                 )}
 
+                {!support && (
+                  <PersonnesEnCopie personnes={personnesEnCopie} onChange={setPersonnesEnCopie} />
+                )}
                 <PiecesJointesCreation fichiers={piecesJointes} onChange={setPiecesJointes} />
                 <div className={styles.pied}>
                   <Button variante="secondaire" onClick={() => navigate(pageParente.chemin)}>

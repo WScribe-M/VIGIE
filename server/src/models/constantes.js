@@ -46,6 +46,7 @@ export const TYPES_NOTIFICATION = [
   'NOUVEAU_TICKET',
   // Un gestionnaire a créé un ticket au nom de ce demandeur (VIGIE-14)
   'TICKET_CREE_POUR_VOUS',
+  'TICKET_EN_COPIE',
   // Le ticket d'un demandeur a été rattaché à un autre comme doublon (VIGIE-16)
   'TICKET_RATTACHE',
   'TICKET_MIS_A_JOUR',

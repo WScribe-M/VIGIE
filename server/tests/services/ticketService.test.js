@@ -76,6 +76,27 @@ describe('composerDescription (description guidée, cadrage 9.9)', () => {
   });
 });
 
+describe('VIGIE-28 : personnes en copie a la creation', () => {
+  it('accepte une liste de collegues et les conserve dans le ticket', () => {
+    const collegue = '665a1f0c2b7e4a0000000099';
+    const champs = validerCreation(corpsValide({ enCopie: [collegue] }));
+    assert.deepEqual(champs.enCopie, [collegue]);
+    const ticket = preparerTicket(champs, CLIENT, {
+      numero: 12,
+      domaine: 'RESEAU',
+      maintenant: new Date(),
+    });
+    assert.deepEqual(ticket.enCopie, [collegue]);
+  });
+  it('refuse les identifiants invalides, les doublons et les listes trop longues', () => {
+    refuse(corpsValide({ enCopie: ['invalide'] }), /copie/i);
+    const id = '665a1f0c2b7e4a0000000099';
+    refuse(corpsValide({ enCopie: [id, id] }), /double/i);
+    refuse(corpsValide({ enCopie: 'nom' }), /copie/i);
+    refuse(corpsValide({ enCopie: Array(21).fill(id) }), /copie/i);
+  });
+});
+
 describe('validerCreation', () => {
   it('accepte un ticket complet et nettoie les espaces', () => {
     const champs = validerCreation(corpsValide());

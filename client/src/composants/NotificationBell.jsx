@@ -18,6 +18,7 @@ const TITRES = {
   NOUVEAU_TICKET: 'Nouveau ticket',
   // VIGIE-14 : un technicien a créé un ticket à votre place
   TICKET_CREE_POUR_VOUS: 'Ticket créé pour vous',
+  TICKET_EN_COPIE: 'Vous êtes en copie d’un ticket',
   // VIGIE-16 : votre ticket a été rattaché à un autre, que vous suivez désormais
   TICKET_RATTACHE: 'Ticket rattaché',
   // VIGIE-30 : contestation par le demandeur, réouverture par un collègue

@@ -181,7 +181,12 @@ export async function ajouterCommentaire(id, donnees, utilisateur, maintenant = 
 
   // Le filtre de visibilité dans la mise à jour : un ticket invisible n'est pas modifié
   const ticket = await Ticket.findOneAndUpdate(
-    { _id: id, ...filtreTicketsVisibles(utilisateur) },
+    {
+      _id: id,
+      ...(utilisateur.role === 'CLIENT'
+        ? { $or: [{ demandeur: utilisateur.id }, { suiveurs: utilisateur.id }] }
+        : filtreTicketsVisibles(utilisateur)),
+    },
     { $push: { commentaires: { auteur: utilisateur.id, texte, interne, date: maintenant } } },
     // Une note interne ne change pas updatedAt : le demandeur le voit (« Dernière modification »,
     // ordre de « Mes demandes ») et en déduirait qu'il s'est passé quelque chose sur son ticket

@@ -6,6 +6,20 @@ process.env.JWT_SECRET ??= 'secret-de-test';
 
 const { preparerDonneesCreation } = await import('../../src/controllers/ticketController.js');
 
+describe('VIGIE-28 : decodage enCopie', () => {
+  it('accepte les identifiants en JSON multipart et JSON natif', () => {
+    const ids = ['665a1f0c2b7e4a0000000099'];
+    assert.deepEqual(
+      preparerDonneesCreation({ body: { enCopie: JSON.stringify(ids) } }).enCopie,
+      ids,
+    );
+    assert.deepEqual(preparerDonneesCreation({ body: { enCopie: ids } }).enCopie, ids);
+  });
+  it('refuse une chaine JSON invalide', () => {
+    assert.throws(() => preparerDonneesCreation({ body: { enCopie: '[oups' } }), { status: 400 });
+  });
+});
+
 describe('VIGIE-35 : création JSON et multipart', () => {
   it('préserve la description objet envoyée en JSON', () => {
     const description = { probleme: 'VPN coupé', depuis: 'Ce matin' };

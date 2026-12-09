@@ -36,6 +36,13 @@ export function preparerDonneesCreation(req) {
       throw new ErreurHttp(400, 'Description invalide');
     }
   }
+  if (typeof donnees.enCopie === 'string') {
+    try {
+      donnees.enCopie = JSON.parse(donnees.enCopie);
+    } catch {
+      throw new ErreurHttp(400, 'Personnes en copie invalides');
+    }
+  }
   return donnees;
 }
 

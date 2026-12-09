@@ -155,6 +155,28 @@ export async function notifierCreationPourTiers(
   diffuser(roomUtilisateur(demandeurId), 'notification:nouvelle', versClient(notification, ticket));
 }
 
+// VIGIE-28 : notification durable a chaque collegue mis en copie des la creation.
+export async function notifierPersonnesEnCopie(
+  ticketId,
+  ids,
+  { modeles = { Ticket, Notification }, diffuser = emettre } = {},
+) {
+  if (!ids.length) return;
+  const [notifications, ticket] = await Promise.all([
+    modeles.Notification.insertMany(
+      ids.map((destinataire) => ({ destinataire, type: 'TICKET_EN_COPIE', ticket: ticketId })),
+    ),
+    modeles.Ticket.findById(ticketId).select(CHAMPS_TICKET).populate('service', 'nom').lean(),
+  ]);
+  for (const notification of notifications) {
+    diffuser(
+      roomUtilisateur(notification.destinataire),
+      'notification:nouvelle',
+      versClient(notification, ticket),
+    );
+  }
+}
+
 // Doublon marqué par le support (VIGIE-16) : le demandeur et les suiveurs du doublon apprennent
 // qu'ils suivent désormais le ticket principal, vers lequel pointe la notification
 export async function notifierRattachement(principalId, destinataires) {

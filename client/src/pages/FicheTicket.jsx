@@ -692,7 +692,7 @@ export function FicheTicket() {
               ticket={ticket}
               utilisateurId={utilisateur.id}
               support={support}
-              peutRepondre={utilisateur.role !== 'LECTEUR'}
+              peutRepondre={ticket.peutRepondre ?? utilisateur.role !== 'LECTEUR'}
               onEnvoyer={envoyerCommentaire}
               envoiEnCours={enCours === 'commentaire'}
               erreur={erreurCommentaire}
