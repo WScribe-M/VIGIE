@@ -107,6 +107,8 @@ const ticketSchema = new mongoose.Schema(
 
     resolution: { type: resolutionSchema, default: null },
     satisfaction: { type: Number, min: 1, max: 5 },
+    // Heure de la première note (VIGIE-25) : la note reste modifiable 10 minutes après
+    dateSatisfaction: { type: Date },
     piecesJointes: [pieceJointeSchema],
     commentaires: [commentaireSchema],
     historique: [historiqueSchema],

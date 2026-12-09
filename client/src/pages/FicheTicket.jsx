@@ -424,6 +424,14 @@ export function FicheTicket() {
     return reussi;
   }
 
+  // VIGIE-25 : note de satisfaction du demandeur ; le serveur vérifie qui note et le statut
+  function noter(satisfaction) {
+    return executer('satisfaction', `/tickets/${id}/satisfaction`, {
+      methode: 'PUT',
+      corps: { satisfaction },
+    });
+  }
+
   async function confirmerReouverture() {
     if (saisie.motif.trim().length < MOTIF_MIN) {
       setErreursSaisie({ motif: `Indiquez un motif (${MOTIF_MIN} caractères minimum).` });
@@ -571,6 +579,8 @@ export function FicheTicket() {
             ticket={ticket}
             onRouvrir={contester}
             enCours={enCours === 'reouverture'}
+            onNoter={noter}
+            notation={enCours === 'satisfaction'}
             erreur={erreurAction}
           />
         )}

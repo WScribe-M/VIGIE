@@ -58,7 +58,7 @@ Carte blanche, marges 20, écart 16 :
 - « Votre satisfaction » 13/600 : 5 étoiles en boutons 40 × 40, rayon 10, icône `star` 20 ; étoile pleine
   `--color-rating-fg` sur `--color-rating-bg`, bordure `--color-rating-border` ; vide `--color-neutral-400`
   sur blanc, bordure Sable ; puis « 4/5 » 14/600 ;
-- Primaire « Confirmer la résolution » + Secondaire « Contester » ;
+- Primaire « Confirmer la résolution » + Secondaire « Contester » (⚠ VIGIE garde « Contester » seul, voir plus bas) ;
 - sous un filet : « Motif de la contestation * (si vous contestez) », zone de texte 64 px.
 
 ## Textes exacts
@@ -93,5 +93,12 @@ Carte blanche, marges 20, écart 16 :
 - Suivi (décision 9.11) : **4 jalons** « Reçu → Vu par le support → Pris en charge → Terminé », et non les
   3 étapes de la maquette ; codé avec la fiche ticket (**VIGIE-7**), champ `vuParSupportLe`.
 - « 4/5 · Satisfaite » → « 4/5 » : formulation neutre, sans accord (décision 9.11).
+- « Confirmer la résolution » + « Contester » → **« Contester » seul** (décision du 09/12, cadrage 9.11) :
+  un ticket clos par le technicien est résolu par défaut, le demandeur ne fait rien s'il est d'accord.
+- Satisfaction (VIGIE-25, décision du 09/12, cadrage 3.4) : un clic sur une étoile enregistre la note ; tant que le
+  demandeur reste sur la fiche, un autre clic la **corrige** (10 minutes au plus côté serveur). En revenant sur la
+  fiche, les étoiles sont **figées** (plus cliquables) et affichent la note avec « 4/5 ». Les
+  étoiles ne sont proposées que pendant les **7 jours** qui suivent la clôture ; passé ce délai, sans note, le
+  bloc « Votre satisfaction » n'apparaît pas. Une réouverture efface la note.
 - « Notifications activées » (suivre ou non le ticket) : sans story.
 - Notes internes : jamais affichées ici (filtrées par l'API, jamais émises vers un Client).
