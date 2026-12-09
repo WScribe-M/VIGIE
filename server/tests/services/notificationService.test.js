@@ -4,7 +4,8 @@ import { describe, it } from 'node:test';
 process.env.MONGODB_URI ??= 'mongodb://localhost:27017/vigie-test';
 process.env.JWT_SECRET ??= 'secret-de-test';
 
-const { notifierAlerteSla } = await import('../../src/services/notificationService.js');
+const { notifierAlerteSla, notifierCreationPourTiers } =
+  await import('../../src/services/notificationService.js');
 
 // Faux modèles : ils reproduisent la règle de MongoDB (le filtre role + actif) sur quelques comptes
 const COMPTES = [
@@ -102,5 +103,47 @@ describe('notifierAlerteSla : destinataires d’une alerte SLA (VIGIE-20)', () =
     // Temps restant à l'envoi, pour « Échéance proche · reste 30 min »
     assert.equal(envoyee.ticket.sla.niveau, 'ECHEANCE_PROCHE');
     assert.ok(envoyee.minutesParJour > 0);
+  });
+});
+
+describe('notifierCreationPourTiers : le tiers est prévenu (VIGIE-10)', () => {
+  it('enregistre une notification TICKET_CREE_POUR_VOUS pour le demandeur et l’émet dans sa room', async () => {
+    const creees = [];
+    const diffusions = [];
+    const modeles = {
+      Notification: {
+        create: async (document) => {
+          creees.push(document);
+          return { _id: 'n1', ...document };
+        },
+      },
+      Ticket: {
+        findById: () => ({
+          select: () => ({
+            populate: () => ({
+              lean: async () => ({
+                _id: 't1',
+                numero: 42,
+                titre: 'VPN coupé',
+                prioriteFinale: 'HAUTE',
+                service: { nom: 'VPN' },
+              }),
+            }),
+          }),
+        }),
+      },
+    };
+    await notifierCreationPourTiers('t1', 'demandeur-1', {
+      modeles,
+      diffuser: (room, evenement, donnees) => diffusions.push({ room, evenement, donnees }),
+    });
+    assert.deepEqual(creees, [
+      { destinataire: 'demandeur-1', type: 'TICKET_CREE_POUR_VOUS', ticket: 't1' },
+    ]);
+    assert.equal(diffusions.length, 1);
+    assert.equal(diffusions[0].room, 'user:demandeur-1');
+    assert.equal(diffusions[0].evenement, 'notification:nouvelle');
+    assert.equal(diffusions[0].donnees.type, 'TICKET_CREE_POUR_VOUS');
+    assert.equal(diffusions[0].donnees.ticket.reference, 'VIG-0042');
   });
 });

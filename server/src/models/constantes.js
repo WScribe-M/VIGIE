@@ -44,6 +44,8 @@ export const CHAMPS_HISTORIQUE = [
 
 export const TYPES_NOTIFICATION = [
   'NOUVEAU_TICKET',
+  // Un gestionnaire a créé un ticket au nom de ce demandeur (VIGIE-10)
+  'TICKET_CREE_POUR_VOUS',
   // Le ticket d'un demandeur a été rattaché à un autre comme doublon (VIGIE-16)
   'TICKET_RATTACHE',
   'TICKET_MIS_A_JOUR',

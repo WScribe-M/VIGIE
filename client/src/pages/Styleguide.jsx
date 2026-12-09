@@ -18,6 +18,7 @@ import { useState } from 'react';
 import { Avatar } from '../composants/Avatar.jsx';
 import { Button, IconButton } from '../composants/Button.jsx';
 import { Select, TextArea, TextField } from '../composants/Champs.jsx';
+import { ChampDemandeur } from '../composants/ChampDemandeur.jsx';
 import { ChoiceGroup } from '../composants/ChoiceCard.jsx';
 import { CarteContestation, EncartRouvert } from '../composants/Contestation.jsx';
 import { DelayEstimate } from '../composants/DelayEstimate.jsx';
@@ -362,11 +363,26 @@ function DemoStatut() {
   );
 }
 
+const PERSONNES_DEMO = [
+  { _id: 'demo-1', prenom: 'Awa', nom: 'Diallo', ticketsOuverts: 2 },
+  { _id: 'demo-2', prenom: 'Léa', nom: 'Martin', ticketsOuverts: 0 },
+];
+const rechercherDemo = async (q) =>
+  PERSONNES_DEMO.filter((p) => `${p.prenom} ${p.nom}`.toLowerCase().includes(q.toLowerCase()));
+
 function DemoChoix() {
+  const [demandeur, setDemandeur] = useState(null);
   const [impact, setImpact] = useState('MOYEN');
   const [service, setService] = useState(null);
   return (
     <div className={styles.colonneDemo}>
+      <ChampDemandeur
+        obligatoire
+        aide="Gestionnaire : ticket créé pour un tiers."
+        valeur={demandeur}
+        onChoisir={setDemandeur}
+        rechercher={rechercherDemo}
+      />
       <ChoiceGroup
         question="Qui est touché ?"
         obligatoire

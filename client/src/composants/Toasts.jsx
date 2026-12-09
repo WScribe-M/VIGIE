@@ -41,7 +41,9 @@ function ToastNouveauTicket({ notification }) {
           En direct · à l’instant
         </span>
         <button type="button" className={styles.titre}>
-          Nouveau ticket · {LIBELLES_PRIORITE[ticket.prioriteFinale]} · {ticket.service?.nom}
+          {notification.type === 'TICKET_CREE_POUR_VOUS'
+            ? 'Ticket créé pour vous'
+            : `Nouveau ticket · ${LIBELLES_PRIORITE[ticket.prioriteFinale]} · ${ticket.service?.nom}`}
         </button>
         <span className={`${styles.texte} chiffres`}>
           {ticket.reference} · {ticket.titre}

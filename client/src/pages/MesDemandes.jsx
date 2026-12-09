@@ -9,6 +9,7 @@ import { PageHeader } from '../composants/PageHeader.jsx';
 import { StatusBadge } from '../composants/StatusBadge.jsx';
 import { IconeService, TRAIT_ICONE } from '../styles/icones.js';
 import { formaterEcheance } from '../utils/dates.js';
+import { socket } from '../tempsReel/socket.js';
 import styles from './MesDemandes.module.css';
 
 // « Mes demandes », version minimale de VIGIE-3 : le ticket créé apparaît dans la liste
@@ -54,6 +55,15 @@ export function MesDemandes() {
   }, []);
   useEffect(() => {
     charger();
+  }, [charger]);
+
+  // Ticket créé pour moi par le support (VIGIE-10) : la liste se relit sans recharger la page
+  useEffect(() => {
+    const surNotification = (notification) => {
+      if (notification.type === 'TICKET_CREE_POUR_VOUS') charger();
+    };
+    socket.on('notification:nouvelle', surNotification);
+    return () => socket.off('notification:nouvelle', surNotification);
   }, [charger]);
 
   function reessayer() {

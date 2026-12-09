@@ -52,6 +52,13 @@ Couleurs : uniquement les tokens de `client/src/styles/tokens.css`.
 - Textes : « Résumez le problème en quelques mots. » · « 32 / 120 caractères » · « Le titre est obligatoire. » ·
   « Modifiable uniquement par le support. » · « Recherche dans l’annuaire… »
 
+## ChampDemandeur (VIGIE-10)
+
+Champ de recherche dans l'annuaire des Clients (fiche 04) : combobox ARIA, recherche 300 ms après la frappe
+(2 caractères minimum), résultats « Prénom Nom · Client · N tickets ouverts », états « Recherche dans
+l'annuaire… », aucun résultat, erreur. Une fois choisie, la personne s'affiche avec « Changer ». Visible sur
+`/styleguide`.
+
 ## ServiceSelect
 
 ![](captures/composants-03-liste-de-choix.png)

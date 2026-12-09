@@ -245,3 +245,10 @@
   flex-direction: column;
   gap: var(--space-5);
 }
+
+.titreLigne {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+}

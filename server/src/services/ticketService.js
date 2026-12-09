@@ -1,6 +1,7 @@
 import mongoose from 'mongoose';
 import { config } from '../config/env.js';
 import {
+  CANAUX,
   DOMAINES,
   IMPACTS,
   PRIORITES,
@@ -8,14 +9,16 @@ import {
   STATUTS,
   URGENCES,
 } from '../models/constantes.js';
-import { Service, Ticket } from '../models/index.js';
+import { Service, Ticket, User } from '../models/index.js';
 import { emettre, ROOM_PILOTAGE, ROOM_SUPPORT, roomTicket } from '../socket/index.js';
 import { ErreurHttp } from '../utils/ErreurHttp.js';
+import { motifRecherche } from '../utils/recherche.js';
 import { masquerConcernes, preparerHistorique } from './historiqueService.js';
 import { formaterNumero, lireNumero, prochainNumeroTicket } from './numeroService.js';
 import { calculerPriorite, verifierRequalification } from './prioriteService.js';
 import { deduireDomaine } from './serviceService.js';
 import {
+  notifierCreationPourTiers,
   notifierNouveauTicket,
   notifierRattachement,
   notifierTechnicien,
@@ -46,12 +49,18 @@ export const RUBRIQUES_DESCRIPTION = [
 ];
 
 const CHAMPS_CREATION = ['titre', 'description', 'service', 'impact', 'urgence'];
+// Le support crée pour un tiers (VIGIE-10) : il choisit en plus le demandeur et le canal d'origine.
+// C'est la seule exception à « l'identité vient du jeton » : réservée à ces rôles, et le créateur
+// reste toujours lu dans le jeton.
+const CHAMPS_CREATION_SUPPORT = [...CHAMPS_CREATION, 'demandeur', 'canal'];
+// APPLICATION est le canal d'un ticket créé par le demandeur lui-même : le support ne le choisit pas
+const CANAUX_SUPPORT = CANAUX.filter((canal) => canal !== 'APPLICATION');
 
 // Lecture d'un ticket et liste : uniquement les champs affichés (CONTRIBUTING, Requêtes MongoDB).
 // Ni commentaires ni pièces jointes : chaque story les ajoutera avec ses droits. L'historique
 // (VIGIE-9) n'est lu que par lireTicket, jamais dans une liste.
 const CHAMPS_FICHE =
-  'numero titre description service domaine impact urgence prioriteCalculee prioriteFinale statut dateStatut echeanceSla demandeur technicien createdAt updatedAt dateCloture datePriseEnCharge vuParSupportLe resolution nbReouvertures doublonDe';
+  'numero titre description service domaine impact urgence prioriteCalculee prioriteFinale statut dateStatut echeanceSla demandeur technicien createdAt updatedAt dateCloture datePriseEnCharge vuParSupportLe resolution nbReouvertures doublonDe canal createur';
 // Rôles du support : ils font avancer les tickets (une seule équipe, cadrage 3.1)
 const ROLES_SUPPORT = ['GESTIONNAIRE', 'ADMIN'];
 const CHAMPS_LISTE = 'numero titre service statut prioriteFinale echeanceSla createdAt';
@@ -98,11 +107,13 @@ export function composerDescription(reponses) {
 
 // Vérifie le corps de POST /api/tickets. Un champ inconnu est refusé : le demandeur ne choisit
 // ni la priorité, ni le délai, ni le statut, ni le demandeur (lu dans le jeton).
-export function validerCreation(donnees) {
+export function validerCreation(donnees, role = 'CLIENT') {
   if (!donnees || typeof donnees !== 'object' || Array.isArray(donnees)) {
     throw new ErreurHttp(400, 'Données invalides');
   }
-  const inconnus = Object.keys(donnees).filter((champ) => !CHAMPS_CREATION.includes(champ));
+  const pourTiers = ROLES_SUPPORT.includes(role);
+  const autorises = pourTiers ? CHAMPS_CREATION_SUPPORT : CHAMPS_CREATION;
+  const inconnus = Object.keys(donnees).filter((champ) => !autorises.includes(champ));
   if (inconnus.length) {
     throw new ErreurHttp(400, `Champ non autorisé : ${inconnus.join(', ')}`);
   }
@@ -115,13 +126,24 @@ export function validerCreation(donnees) {
   if (!mongoose.isObjectIdOrHexString(donnees.service)) {
     throw new ErreurHttp(400, 'Service invalide');
   }
-  return {
+  const champs = {
     titre: texte(donnees.titre, { libelle: 'Titre', max: TITRE_MAX }),
     description: composerDescription(donnees.description),
     service: donnees.service,
     impact: donnees.impact,
     urgence: donnees.urgence,
   };
+  if (pourTiers) {
+    if (!mongoose.isObjectIdOrHexString(donnees.demandeur)) {
+      throw new ErreurHttp(400, 'Demandeur invalide');
+    }
+    if (!CANAUX_SUPPORT.includes(donnees.canal)) {
+      throw new ErreurHttp(400, 'Canal d’origine invalide');
+    }
+    champs.demandeur = donnees.demandeur;
+    champs.canal = donnees.canal;
+  }
+  return champs;
 }
 
 // Construit le document du nouveau ticket. Pure (numéro, domaine et date fournis) pour être
@@ -138,9 +160,11 @@ export function preparerTicket(champs, utilisateur, { numero, domaine, maintenan
     statut: 'NOUVEAU',
     dateStatut: maintenant,
     echeanceSla: calculerEcheance(maintenant, priorite),
-    demandeur: utilisateur.id,
+    // Créé pour un tiers : le tiers est le demandeur (il le voit dans « Mes demandes »), le support
+    // reste le créateur. Sinon, le demandeur crée lui-même, par l'application (cadrage 3.1).
+    demandeur: champs.demandeur ?? utilisateur.id,
     createur: utilisateur.id,
-    canal: 'APPLICATION',
+    canal: champs.canal ?? 'APPLICATION',
     // Première entrée de l'historique : la création, base du jalon « Reçu » (cadrage 9.8)
     historique: [
       { auteur: utilisateur.id, champ: 'statut', ancienneValeur: null, nouvelleValeur: 'NOUVEAU' },
@@ -168,7 +192,15 @@ function avecReference(ticket) {
 
 export async function creerTicket(donnees, utilisateur) {
   // Tout est vérifié avant de prendre un numéro : une requête invalide ne consomme pas de numéro
-  const champs = validerCreation(donnees);
+  const champs = validerCreation(donnees, utilisateur.role);
+  if (champs.demandeur) {
+    // Le demandeur vient du corps de la requête : on vérifie qu'il existe, est actif et déclare des
+    // incidents (CLIENT). Le message ne distingue pas ces cas : il n'annonce rien sur les comptes.
+    const demandeur = await User.exists({ _id: champs.demandeur, role: 'CLIENT', actif: true });
+    if (!demandeur) {
+      throw new ErreurHttp(400, 'Demandeur inconnu');
+    }
+  }
   let domaine;
   try {
     domaine = await deduireDomaine(champs.service);
@@ -185,6 +217,10 @@ export async function creerTicket(donnees, utilisateur) {
   // (le demandeur recevrait une erreur pour un ticket bien créé). On la journalise.
   try {
     await notifierNouveauTicket(ticket._id, utilisateur.id);
+    // Le tiers est prévenu qu'un ticket a été ouvert à son nom
+    if (champs.demandeur) {
+      await notifierCreationPourTiers(ticket._id, champs.demandeur);
+    }
   } catch (err) {
     console.error('Notification du nouveau ticket impossible :', err);
   }
@@ -228,6 +264,7 @@ export async function lireTicket(id, utilisateur) {
     .populate('service', 'nom')
     .populate('commentaires.auteur', 'nom prenom')
     .populate('demandeur', 'nom prenom')
+    .populate('createur', 'nom prenom')
     .populate('technicien', 'nom prenom')
     .populate('resolution.auteur', 'nom prenom')
     .populate('historique.auteur', 'nom prenom')
@@ -285,6 +322,12 @@ export async function lireTicket(id, utilisateur) {
   // suiveurs et enCopie ne servent qu'au contrôle de visibilité : on ne les renvoie pas
   delete ticket.suiveurs;
   delete ticket.enCopie;
+  // Canal d'origine et créateur (VIGIE-10) : une information du support. Un CLIENT, y compris celui
+  // pour qui le ticket a été créé, ne voit pas qui l'a saisi ni par quel canal.
+  if (!ROLES_SUPPORT.includes(utilisateur.role) && utilisateur.role !== 'LECTEUR') {
+    delete ticket.canal;
+    delete ticket.createur;
+  }
   return avecReference(ticket);
 }
 
@@ -418,11 +461,6 @@ function valeursAutorisees(valeur, nom, autorisees) {
     throw new ErreurHttp(400, `${nom} invalide`);
   }
   return valeurs;
-}
-
-// Le texte cherché est littéral : « C++ » ou « (VPN » ne doivent pas être lus comme une expression
-function motifRecherche(q) {
-  return new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
 }
 
 function entierPositif(valeur, nom, defaut, max = Infinity) {
