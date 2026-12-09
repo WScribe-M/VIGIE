@@ -922,12 +922,18 @@ export function Styleguide() {
 
       <Bloc
         titre="Contestation"
-        note="Demandeur seul · 15 jours après la clôture · motif de 10 caractères minimum"
+        note="Demandeur seul · 15 jours après la clôture · motif de 10 caractères minimum · satisfaction de 1 à 5, facultative"
       >
-        <CarteContestation ticket={CONTESTATION_DEMO} onRouvrir={async () => false} />
+        {/* VIGIE-25 : note de satisfaction, déjà donnée (4/5) puis pas encore donnée */}
+        <CarteContestation
+          ticket={{ ...CONTESTATION_DEMO, satisfaction: 4 }}
+          onRouvrir={async () => false}
+          onNoter={async () => false}
+        />
         <CarteContestation
           ticket={{ ...CONTESTATION_DEMO, contestation: { possible: false } }}
           onRouvrir={async () => false}
+          onNoter={async () => false}
         />
         <EncartRouvert technicien={{ prenom: 'Karim', nom: 'Benali' }} />
       </Bloc>

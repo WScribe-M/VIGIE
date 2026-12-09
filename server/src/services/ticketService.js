@@ -74,7 +74,7 @@ const CANAUX_SUPPORT = CANAUX.filter((canal) => canal !== 'APPLICATION');
 // Ni commentaires ni pièces jointes : chaque story les ajoutera avec ses droits. L'historique
 // (VIGIE-9) n'est lu que par lireTicket, jamais dans une liste.
 const CHAMPS_FICHE =
-  'numero titre description service domaine impact urgence prioriteCalculee prioriteFinale statut dateStatut echeanceSla demandeur technicien createdAt updatedAt dateCloture datePriseEnCharge vuParSupportLe resolution nbReouvertures doublonDe derniereRelance canal createur';
+  'numero titre description service domaine impact urgence prioriteCalculee prioriteFinale statut dateStatut echeanceSla demandeur technicien createdAt updatedAt dateCloture datePriseEnCharge vuParSupportLe resolution nbReouvertures doublonDe derniereRelance canal createur satisfaction';
 // Rôles du support : ils font avancer les tickets (une seule équipe, cadrage 3.1)
 const ROLES_SUPPORT = ['GESTIONNAIRE', 'ADMIN'];
 const CHAMPS_LISTE = 'numero titre service statut prioriteFinale echeanceSla createdAt';

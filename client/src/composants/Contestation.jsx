@@ -1,5 +1,5 @@
-import { RotateCcw } from 'lucide-react';
-import { useState } from 'react';
+import { CircleAlert, RotateCcw, Star } from 'lucide-react';
+import { useId, useState } from 'react';
 import { TRAIT_ICONE } from '../styles/icones.js';
 import { formaterJourMois } from '../utils/dates.js';
 import { Button } from './Button.jsx';
@@ -7,7 +7,7 @@ import { TextArea } from './Champs.jsx';
 import styles from './Contestation.module.css';
 
 // Contestation d'un ticket terminé par son demandeur (VIGIE-30) : fiche 05, variante « Terminé », et
-// parcours 3. « Confirmer la résolution » et la satisfaction arriveront avec VIGIE-25.
+// parcours 3. Note de satisfaction de 1 à 5, facultative (VIGIE-25), entre le message et les boutons.
 
 // Mêmes règles que le serveur (statutService), vérifiées ici pour répondre tout de suite ; le
 // serveur reste celui qui décide
@@ -17,17 +17,82 @@ const ICONE = { strokeWidth: TRAIT_ICONE, 'aria-hidden': true };
 
 const nomComplet = (personne) => (personne ? `${personne.prenom} ${personne.nom}` : '');
 
+const NOTES = [1, 2, 3, 4, 5];
+
+/**
+ * « Votre satisfaction » (VIGIE-25) : 5 étoiles en boutons. Un clic enregistre la note tout de
+ * suite ; un autre clic la remplace (le serveur l'accepte tant que le ticket est terminé).
+ * Des boutons plutôt que des boutons radio : avec des radios, chaque flèche du clavier
+ * enregistrerait une note. Ici, Tab passe d'une étoile à l'autre et Entrée ou Espace valide.
+ * @param note    note enregistrée (1 à 5), absente si le demandeur n'a pas encore noté
+ * @param onNoter (note) => Promise<boolean> : appelle l'API
+ * @param enCours vrai pendant l'appel : les étoiles sont désactivées
+ * @param erreur  message d'erreur renvoyé par l'API
+ */
+function NoteSatisfaction({ note, onNoter, enCours, erreur }) {
+  // Identifiant unique : le styleguide affiche plusieurs cartes sur la même page
+  const idTitre = useId();
+  return (
+    <div className={styles.satisfaction}>
+      <p id={idTitre} className={styles.libelleSatisfaction}>
+        Votre satisfaction
+      </p>
+      <div className={styles.rangeeEtoiles}>
+        <div role="group" aria-labelledby={idTitre} aria-busy={enCours || undefined}>
+          {NOTES.map((valeur) => (
+            <button
+              key={valeur}
+              type="button"
+              // Pleine jusqu'à la note choisie ; la note est aussi écrite (« 4/5 ») et annoncée,
+              // pour ne pas porter l'information par la seule couleur
+              className={`${styles.etoile} ${note >= valeur ? styles.etoilePleine : ''}`}
+              aria-label={`${valeur} sur 5`}
+              aria-pressed={note === valeur}
+              disabled={enCours}
+              onClick={() => onNoter(valeur)}
+            >
+              <Star size={20} {...ICONE} />
+            </button>
+          ))}
+        </div>
+        {/* ⚠ « 4/5 · Satisfaite » de la maquette → « 4/5 » : formulation neutre (décision 9.11) */}
+        {note && (
+          <p className={styles.note} role="status">
+            <span aria-hidden="true">{note}/5</span>
+            <span className={styles.lecteurEcran}>Votre note : {note} sur 5</span>
+          </p>
+        )}
+      </div>
+      {erreur && (
+        <p className={styles.erreur} role="alert">
+          <CircleAlert size={14} {...ICONE} />
+          {erreur}
+        </p>
+      )}
+    </div>
+  );
+}
+
 /**
  * Carte « Le problème est-il résolu ? » d'un ticket terminé, vue par son demandeur.
- * @param ticket    fiche renvoyée par GET /api/tickets/:id (contestation, resolution, technicien)
+ * @param ticket    fiche renvoyée par GET /api/tickets/:id (contestation, resolution, satisfaction)
  * @param onRouvrir (motif) => Promise<boolean> : appelle l'API, vrai si le ticket a été rouvert
- * @param enCours   vrai pendant l'appel
+ * @param enCours   vrai pendant la réouverture
+ * @param onNoter   (note) => Promise<boolean> : enregistre la note de satisfaction (VIGIE-25)
+ * @param notation  vrai pendant l'enregistrement de la note
  * @param erreur    message d'erreur renvoyé par l'API
  */
-export function CarteContestation({ ticket, onRouvrir, enCours, erreur }) {
+export function CarteContestation({ ticket, onRouvrir, enCours, onNoter, notation, erreur }) {
   const [ouverte, setOuverte] = useState(false);
   const [motif, setMotif] = useState('');
   const [erreurMotif, setErreurMotif] = useState(null);
+  // La fiche n'a qu'un message d'erreur : on l'affiche sous l'action qui vient d'échouer
+  const [derniereAction, setDerniereAction] = useState(null); // 'note' | 'contestation'
+
+  function noter(valeur) {
+    setDerniereAction('note');
+    return onNoter(valeur);
+  }
 
   const { possible, jusquau } = ticket.contestation ?? {};
   const auteur = nomComplet(ticket.resolution?.auteur) || 'Le support';
@@ -43,6 +108,7 @@ export function CarteContestation({ ticket, onRouvrir, enCours, erreur }) {
       );
     }
     setErreurMotif(null);
+    setDerniereAction('contestation');
     await onRouvrir(propre);
   }
 
@@ -66,6 +132,17 @@ export function CarteContestation({ ticket, onRouvrir, enCours, erreur }) {
             'Le délai de contestation est dépassé : si le problème revient, créez un nouveau ticket.'}
       </p>
 
+      {/* Facultative (cadrage 3.4) : proposée au demandeur tant que le ticket est terminé, même
+          après le délai de contestation */}
+      {onNoter && (
+        <NoteSatisfaction
+          note={ticket.satisfaction}
+          onNoter={noter}
+          enCours={notation}
+          erreur={derniereAction === 'note' ? erreur : null}
+        />
+      )}
+
       {possible && !ouverte && (
         <div className={styles.actions}>
           <Button variante="secondaire" onClick={() => setOuverte(true)}>
@@ -86,7 +163,7 @@ export function CarteContestation({ ticket, onRouvrir, enCours, erreur }) {
               setMotif(event.target.value);
               setErreurMotif(null);
             }}
-            erreur={erreurMotif ?? erreur}
+            erreur={erreurMotif ?? (derniereAction === 'contestation' ? erreur : null)}
             autoFocus
           />
           <div className={styles.actions}>

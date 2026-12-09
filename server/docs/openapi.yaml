@@ -1335,6 +1335,66 @@ paths:
                 $ref: '#/components/schemas/Erreur'
               example:
                 message: Seul un ticket terminé peut être rouvert
+  /tickets/{id}/satisfaction:
+    put:
+      tags: [Tickets]
+      summary: Noter la résolution d'un ticket terminé (CLIENT demandeur)
+      description: >-
+        Note de satisfaction facultative, de 1 à 5 (VIGIE-25, cadrage 3.4), enregistrée dans le champ
+        `satisfaction` du ticket. Réservée au **demandeur** (un suiveur ne note pas), sur un ticket
+        `TERMINE`. La note reste modifiable tant que le ticket est terminé : un nouvel appel la
+        remplace. Pas d'entrée d'historique (ce n'est pas un changement de statut). Émet
+        `ticket:modifie`.
+      parameters:
+        - $ref: '#/components/parameters/IdTicket'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [satisfaction]
+              properties:
+                satisfaction:
+                  type: integer
+                  minimum: 1
+                  maximum: 5
+                  example: 4
+      responses:
+        '200':
+          description: Note enregistrée ; renvoie la fiche du ticket.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Ticket'
+        '400':
+          description: Note absente, non entière ou hors de 1 à 5.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erreur'
+              example:
+                message: La note doit être un nombre entier de 1 à 5
+        '401':
+          $ref: '#/components/responses/NonAuthentifie'
+        '403':
+          description: Support, LECTEUR, ou client qui n'est pas le demandeur (suiveur).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erreur'
+              example:
+                message: Seul le demandeur peut noter ce ticket
+        '404':
+          $ref: '#/components/responses/Introuvable'
+        '409':
+          description: Ticket pas terminé, ou rouvert entre la lecture et l'écriture.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erreur'
+              example:
+                message: Seul un ticket terminé peut être noté
   /tickets/{id}/priorite:
     patch:
       tags: [Tickets]
@@ -2319,6 +2379,12 @@ components:
                 date:
                   type: string
                   format: date-time
+            satisfaction:
+              type: integer
+              minimum: 1
+              maximum: 5
+              nullable: true
+              description: Note de satisfaction du demandeur (VIGIE-25), absente tant qu'il n'a pas noté.
             motifAbandon:
               type: string
               nullable: true

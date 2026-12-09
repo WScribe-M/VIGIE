@@ -8,8 +8,10 @@ const {
   COMMENTAIRE_MAX,
   ajouterCommentaire,
   attribuerTechnicien,
+  noterSatisfaction,
   preparerAttribution,
   verifierCommentaire,
+  verifierSatisfaction,
 } = await import('../../src/services/ticketInteractionService.js');
 const { Ticket, User } = await import('../../src/models/index.js');
 
@@ -226,5 +228,124 @@ describe('ajouterCommentaire', () => {
       $push: { commentaires: { auteur: CLIENT.id, texte: 'Merci', date: MAINTENANT } },
     });
     assert.equal(ticket.reference, 'VIG-0027');
+  });
+});
+
+// Note de satisfaction (VIGIE-25)
+const SUIVEUR = { id: '665a1f0c2b7e4a0000000002', role: 'CLIENT' };
+const TERMINE = { statut: 'TERMINE', demandeur: CLIENT.id, suiveurs: [SUIVEUR.id], enCopie: [] };
+
+describe('verifierSatisfaction', () => {
+  it('accepte les entiers de 1 à 5', () => {
+    for (const note of [1, 2, 3, 4, 5]) {
+      assert.equal(verifierSatisfaction(TERMINE, { satisfaction: note }, CLIENT), note);
+    }
+  });
+
+  it('refuse 0, 6, une décimale, du texte ou une note absente : 400', () => {
+    for (const satisfaction of [0, 6, -1, 4.5, '4', null, undefined, NaN, true]) {
+      assert.throws(() => verifierSatisfaction(TERMINE, { satisfaction }, CLIENT), {
+        status: 400,
+      });
+    }
+    assert.throws(() => verifierSatisfaction(TERMINE, undefined, CLIENT), { status: 400 });
+  });
+
+  it('le demandeur seul : 403 pour un suiveur, le support et le lecteur', () => {
+    const autres = [
+      SUIVEUR,
+      GESTIONNAIRE,
+      { id: 'x', role: 'ADMIN' },
+      { id: 'x', role: 'LECTEUR' },
+      // Un gestionnaire qui serait lui-même demandeur ne note pas le support dont il fait partie
+      { id: CLIENT.id, role: 'GESTIONNAIRE' },
+    ];
+    for (const utilisateur of autres) {
+      assert.throws(() => verifierSatisfaction(TERMINE, { satisfaction: 4 }, utilisateur), {
+        status: 403,
+      });
+    }
+  });
+
+  it('ticket terminé seulement : 409 sinon, abandonné compris', () => {
+    for (const statut of ['NOUVEAU', 'EN_COURS', 'EN_ATTENTE_DEMANDEUR', 'ABANDONNE']) {
+      assert.throws(
+        () => verifierSatisfaction({ ...TERMINE, statut }, { satisfaction: 4 }, CLIENT),
+        { status: 409 },
+      );
+    }
+  });
+
+  it('accepte un demandeur peuplé ({ _id, nom, prenom })', () => {
+    const peuple = { ...TERMINE, demandeur: { _id: CLIENT.id, nom: 'Diallo' } };
+    assert.equal(verifierSatisfaction(peuple, { satisfaction: 2 }, CLIENT), 2);
+  });
+});
+
+describe('noterSatisfaction', () => {
+  it('enregistre la note avec l’état attendu dans le filtre, sans historique', async () => {
+    mock.method(Ticket, 'findById', () =>
+      requete(ticketLu({ statut: 'TERMINE', satisfaction: 4 })),
+    );
+    const ecriture = mock.method(Ticket, 'findOneAndUpdate', () =>
+      requete({ _id: TICKET_ID, statut: 'TERMINE', demandeur: CLIENT.id }),
+    );
+    const ticket = await noterSatisfaction(TICKET_ID, { satisfaction: 4 }, CLIENT);
+    const [filtre, miseAJour] = ecriture.mock.calls[0].arguments;
+    assert.deepEqual(filtre, { _id: TICKET_ID, demandeur: CLIENT.id, statut: 'TERMINE' });
+    // Ni historique ni autre champ : la note n'est pas un changement de statut
+    assert.deepEqual(miseAJour, { $set: { satisfaction: 4 } });
+    assert.equal(ticket.satisfaction, 4);
+  });
+
+  it('déjà noté : la nouvelle note remplace l’ancienne', async () => {
+    mock.method(Ticket, 'findById', () =>
+      requete(ticketLu({ statut: 'TERMINE', satisfaction: 2 })),
+    );
+    const ecriture = mock.method(Ticket, 'findOneAndUpdate', () =>
+      requete({ _id: TICKET_ID, statut: 'TERMINE', demandeur: CLIENT.id }),
+    );
+    await noterSatisfaction(TICKET_ID, { satisfaction: 5 }, CLIENT);
+    assert.deepEqual(ecriture.mock.calls[0].arguments[1], { $set: { satisfaction: 5 } });
+  });
+
+  it('ticket inexistant ou invisible pour un autre client : 404, rien n’est écrit', async () => {
+    const ecriture = mock.method(Ticket, 'findOneAndUpdate', () => requete(null));
+    mock.method(Ticket, 'findById', () => requete(null));
+    await assert.rejects(noterSatisfaction(TICKET_ID, { satisfaction: 4 }, CLIENT), {
+      status: 404,
+    });
+    mock.method(Ticket, 'findById', () => requete(ticketLu({ statut: 'TERMINE' })));
+    const autreClient = { id: '665a1f0c2b7e4a0000000099', role: 'CLIENT' };
+    await assert.rejects(noterSatisfaction(TICKET_ID, { satisfaction: 4 }, autreClient), {
+      status: 404,
+    });
+    await assert.rejects(noterSatisfaction('pas-un-id', { satisfaction: 4 }, CLIENT), {
+      status: 404,
+    });
+    assert.equal(ecriture.mock.callCount(), 0);
+  });
+
+  it('suiveur, support ou lecteur : 403 ; ticket pas terminé : 409', async () => {
+    mock.method(Ticket, 'findById', () =>
+      requete(ticketLu({ statut: 'TERMINE', suiveurs: [SUIVEUR.id] })),
+    );
+    for (const utilisateur of [SUIVEUR, GESTIONNAIRE, { id: 'x', role: 'LECTEUR' }]) {
+      await assert.rejects(noterSatisfaction(TICKET_ID, { satisfaction: 4 }, utilisateur), {
+        status: 403,
+      });
+    }
+    mock.method(Ticket, 'findById', () => requete(ticketLu({ statut: 'EN_COURS' })));
+    await assert.rejects(noterSatisfaction(TICKET_ID, { satisfaction: 4 }, CLIENT), {
+      status: 409,
+    });
+  });
+
+  it('ticket rouvert entre la lecture et l’écriture : 409', async () => {
+    mock.method(Ticket, 'findById', () => requete(ticketLu({ statut: 'TERMINE' })));
+    mock.method(Ticket, 'findOneAndUpdate', () => requete(null));
+    await assert.rejects(noterSatisfaction(TICKET_ID, { satisfaction: 4 }, CLIENT), {
+      status: 409,
+    });
   });
 });
