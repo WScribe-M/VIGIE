@@ -130,7 +130,10 @@ function suiviDuTicket(ticket) {
   let message;
   if (termine) message = `Résolu le ${heure(ticket.dateCloture)}.`;
   else if (enAttente) {
-    message = 'Le support attend votre réponse. Le délai reprendra dès que vous aurez répondu.';
+    // Le ticket ne repart pas tout seul quand le demandeur répond : c'est le technicien qui le
+    // reprend, et le délai avec lui (décision du 09/12/2026, cadrage 3.1)
+    message =
+      'Le support attend votre réponse. Le délai reprendra quand le support reprendra votre demande.';
     // Relance (VIGIE-21) : jamais de clôture automatique, seulement une relance annoncée
     if (ticket.relancePrevueLe)
       message += ` Sans réponse de votre part, nous vous relancerons le ${formaterJourMois(ticket.relancePrevueLe)}.`;

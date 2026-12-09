@@ -28,6 +28,7 @@ import {
   notifierNouveauTicket,
   notifierRattachement,
   notifierTechnicien,
+  prevenirChangementStatut,
 } from './notificationService.js';
 import { preparerDoublon } from './doublonService.js';
 import {
@@ -455,6 +456,8 @@ export async function changerStatut(id, donnees, utilisateur) {
   }
   const { filtre, miseAJour } = preparerChangementStatut(actuel, donnees, utilisateur, new Date());
   await appliquerTransition(id, filtre, miseAJour);
+  // Notification et e-mail aux personnes concernées (VIGIE-22)
+  await prevenirChangementStatut(id, donnees.statut, utilisateur.id);
   return lireTicket(id, utilisateur);
 }
 
@@ -491,6 +494,8 @@ export async function prendreEnCharge(id, utilisateur) {
       },
     },
   );
+  // Le ticket passe En cours : notification et e-mail aux personnes concernées (VIGIE-22)
+  await prevenirChangementStatut(id, 'EN_COURS', utilisateur.id);
   return lireTicket(id, utilisateur);
 }
 
@@ -911,6 +916,11 @@ export async function rouvrirTicket(id, donnees, utilisateur) {
     new Date(),
   );
   await appliquerTransition(id, filtre, miseAJour);
+  // Retour En cours : notification et e-mail aux personnes concernées, sauf l'auteur (le demandeur
+  // qui conteste). Le technicien a sa propre notification ci-dessous : il n'en reçoit pas deux.
+  await prevenirChangementStatut(id, 'EN_COURS', utilisateur.id, {
+    exclus: actuel.technicien ? [actuel.technicien] : [],
+  });
   if (actuel.technicien && String(actuel.technicien) !== String(utilisateur.id)) {
     await notifierTechnicien(
       id,
@@ -1078,6 +1088,10 @@ export async function marquerDoublon(id, donnees, utilisateur) {
         personne !== String(utilisateur.id) && liste.indexOf(personne) === index,
     );
   await notifierRattachement(principal._id, prevenus);
+  // Le doublon passe Abandonné (VIGIE-22). Dans la cloche, ceux qui viennent de recevoir « Ticket
+  // rattaché » n'ont pas de seconde notification : seules les personnes en copie en reçoivent une.
+  // L'e-mail part à tous, et précise le ticket principal qu'ils suivent désormais.
+  await prevenirChangementStatut(id, 'ABANDONNE', utilisateur.id, { exclus: prevenus });
   return lireTicket(id, utilisateur);
 }
 
