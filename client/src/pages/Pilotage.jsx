@@ -4,6 +4,7 @@ import { appelerApi } from '../api.js';
 import { DelaisParDomaine } from '../composants/DelaisParDomaine.jsx';
 import { EmptyState, ErrorState, Skeleton } from '../composants/Etats.jsx';
 import { IndicateursQualite } from '../composants/IndicateursQualite.jsx';
+import { EvolutionHebdomadaire, VolumetrieCharge } from '../composants/VolumetrieCharge.jsx';
 import { StatusBadge } from '../composants/StatusBadge.jsx';
 import { PageHeader } from '../composants/PageHeader.jsx';
 import { TRAIT_ICONE } from '../styles/icones.js';
@@ -24,10 +25,11 @@ export function Pilotage() {
       appelerApi('/pilotage/compteurs'),
       appelerApi('/pilotage/delais'),
       appelerApi('/pilotage/qualite'),
+      appelerApi('/pilotage/volumetrie'),
     ])
-      .then(([compteurs, delais, qualite]) => {
+      .then(([compteurs, delais, qualite, volumetrie]) => {
         if (numero !== derniereRequete.current) return;
-        setDonnees({ compteurs, delais, qualite });
+        setDonnees({ compteurs, delais, qualite, volumetrie });
         setErreur(false);
       })
       .catch(() => {
@@ -43,6 +45,8 @@ export function Pilotage() {
     socket.on('ticket:modifie', actualiser);
     // « Je suis aussi concerné » : un doublon de plus est évité (VIGIE-34)
     socket.on('suiveur:ajoute', actualiser);
+    // Un gestionnaire activé ou désactivé change la liste de la charge (VIGIE-33)
+    socket.on('utilisateur:modifie', actualiser);
     socket.on('connect', actualiser);
     // Une échéance peut passer sans modification du ticket : recalcul toutes les minutes.
     const minuteur = setInterval(actualiser, 60_000);
@@ -53,6 +57,7 @@ export function Pilotage() {
       socket.off('ticket:cree', actualiser);
       socket.off('ticket:modifie', actualiser);
       socket.off('suiveur:ajoute', actualiser);
+      socket.off('utilisateur:modifie', actualiser);
       socket.off('connect', actualiser);
     };
   }, [actualiser]);
@@ -96,6 +101,12 @@ export function Pilotage() {
                 <Skeleton largeur="45%" hauteur={28} />
               </div>
             ))}
+            {/* Cartes de graphiques vides de 160 px (fiche 09, état Chargement) */}
+            {[1, 2].map((n) => (
+              <div className={styles.carteVide} key={`graphique-${n}`}>
+                <Skeleton largeur="100%" hauteur={160} />
+              </div>
+            ))}
           </div>
         ) : compteurs.total === 0 ? (
           <EmptyState icone={ChartColumn} titre="Aucun ticket sur cette période" />
@@ -119,26 +130,33 @@ export function Pilotage() {
                 </div>
               ))}
             </div>
-            <section className={styles.detail} aria-labelledby="statuts-titre">
-              <h2 id="statuts-titre" className="text-heading-lg">
-                Tickets ouverts par statut
-              </h2>
-              <ul className={styles.statuts}>
-                {STATUTS.map(([cle]) => (
-                  <li className={styles.statut} key={cle}>
-                    <StatusBadge statut={cle} />
-                    <strong className="chiffres">{compteurs.parStatut[cle] ?? 0}</strong>
-                  </li>
-                ))}
-              </ul>
-              <p className={styles.total}>
-                Total des tickets : <strong className="chiffres">{compteurs.total}</strong>
-              </p>
-            </section>
+            {/* Fiche 09 : « Tickets ouverts par statut » (4fr) à côté de « Évolution hebdomadaire » (8fr) */}
+            <div className={styles.grilleStatuts}>
+              <section className={styles.detail} aria-labelledby="statuts-titre">
+                <h2 id="statuts-titre" className="text-heading-lg">
+                  Tickets ouverts par statut
+                </h2>
+                <ul className={styles.statuts}>
+                  {STATUTS.map(([cle]) => (
+                    <li className={styles.statut} key={cle}>
+                      <StatusBadge statut={cle} />
+                      <strong className="chiffres">{compteurs.parStatut[cle] ?? 0}</strong>
+                    </li>
+                  ))}
+                </ul>
+                <p className={styles.total}>
+                  Total des tickets : <strong className="chiffres">{compteurs.total}</strong>
+                </p>
+              </section>
+              <EvolutionHebdomadaire semaines={donnees.volumetrie.semaines} />
+            </div>
           </>
         )}
         {donnees && !erreur && compteurs.total > 0 && (
-          <IndicateursQualite qualite={donnees.qualite} />
+          <>
+            <VolumetrieCharge volumetrie={donnees.volumetrie} />
+            <IndicateursQualite qualite={donnees.qualite} />
+          </>
         )}
         {donnees && !erreur && <DelaisParDomaine {...donnees.delais} />}
       </section>
