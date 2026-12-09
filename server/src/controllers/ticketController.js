@@ -20,6 +20,7 @@ import {
   ajouterCommentaire,
   attribuerTechnicien,
   listerGestionnaires,
+  noterSatisfaction,
 } from '../services/ticketInteractionService.js';
 
 import { metadonneesPiecesJointes, nettoyerFichiers } from '../services/pieceJointeService.js';
@@ -108,6 +109,11 @@ export async function attribuer(req, res) {
 
 export async function commenter(req, res) {
   res.json(await ajouterCommentaire(req.params.id, req.body, req.utilisateur));
+}
+
+// Note de satisfaction (VIGIE-25) : le service vérifie que l'utilisateur du jeton est le demandeur
+export async function noter(req, res) {
+  res.json(await noterSatisfaction(req.params.id, req.body, req.utilisateur));
 }
 
 export async function gestionnaires(req, res) {

@@ -397,6 +397,15 @@ describe('preparerReouverture (VIGIE-30)', () => {
   it('écrit seulement si le ticket est encore terminé depuis la même clôture', () => {
     assert.deepEqual(preparer().filtre, { statut: 'TERMINE', dateCloture: cloture });
   });
+
+  it('efface la note de satisfaction, par le demandeur comme par le support (VIGIE-25)', () => {
+    for (const utilisateur of [DEMANDEUR, GESTIONNAIRE]) {
+      assert.deepEqual(preparer(utilisateur).miseAJour.$unset, {
+        satisfaction: 1,
+        dateSatisfaction: 1,
+      });
+    }
+  });
 });
 
 describe('Mes demandes (VIGIE-18)', () => {

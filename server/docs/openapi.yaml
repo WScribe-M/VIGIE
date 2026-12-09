@@ -1345,7 +1345,7 @@ paths:
         après la dernière clôture (`dateCloture`), ou réouverture par le support à tout moment. Le
         ticket repasse `EN_COURS` chez le même technicien, qui est notifié (`TICKET_CONTESTE` pour
         une contestation, `CHANGEMENT_STATUT` pour une réouverture par un collègue). `dateCloture`
-        revient à `null`, `nbReouvertures` augmente de 1, l'échéance SLA repart de la réouverture
+        revient à `null`, la note `satisfaction` est effacée (VIGIE-25), `nbReouvertures` augmente de 1, l'échéance SLA repart de la réouverture
         avec le délai complet de la priorité et l'alerte SLA repart de zéro. Motif obligatoire, de 10
         à 500 caractères, tracé dans l'historique (Terminé → En cours) ; le motif d'une contestation
         est aussi ajouté aux commentaires. Émet `ticket:modifie`. Impossible sur un ticket
@@ -1403,6 +1403,78 @@ paths:
                 $ref: '#/components/schemas/Erreur'
               example:
                 message: Seul un ticket terminé peut être rouvert
+  /tickets/{id}/satisfaction:
+    put:
+      tags: [Tickets]
+      summary: Noter la résolution d'un ticket terminé (CLIENT demandeur)
+      description: >-
+        Note de satisfaction facultative, de 1 à 5 (VIGIE-25, cadrage 3.4), enregistrée dans le champ
+        `satisfaction` du ticket. Réservée au **demandeur** (un suiveur ne note pas), sur un ticket
+        `TERMINE`, dans les **7 jours** qui suivent la dernière clôture (`dateCloture`). La note se
+        **corrige pendant 10 minutes** après la première (l'heure de la première note ne change pas),
+        puis elle est **définitive** : une note plus tardive est refusée. Une réouverture du ticket l'efface ; après la
+        clôture suivante, le demandeur peut noter de nouveau. Pas d'entrée d'historique (ce n'est pas
+        un changement de statut). Émet `ticket:modifie`.
+      parameters:
+        - $ref: '#/components/parameters/IdTicket'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [satisfaction]
+              properties:
+                satisfaction:
+                  type: integer
+                  minimum: 1
+                  maximum: 5
+                  example: 4
+      responses:
+        '200':
+          description: Note enregistrée ; renvoie la fiche du ticket.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Ticket'
+        '400':
+          description: Note absente, non entière ou hors de 1 à 5.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erreur'
+              example:
+                message: La note doit être un nombre entier de 1 à 5
+        '401':
+          $ref: '#/components/responses/NonAuthentifie'
+        '403':
+          description: Support, LECTEUR, ou client qui n'est pas le demandeur (suiveur).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erreur'
+              example:
+                message: Seul le demandeur peut noter ce ticket
+        '404':
+          $ref: '#/components/responses/Introuvable'
+        '409':
+          description: >-
+            Ticket pas terminé, déjà noté depuis plus de 10 minutes, délai de 7 jours après la clôture dépassé, ou ticket
+            noté ou rouvert entre la lecture et l'écriture.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erreur'
+              examples:
+                pasTermine:
+                  value:
+                    message: Seul un ticket terminé peut être noté
+                dejaNote:
+                  value:
+                    message: 'Vous avez déjà noté ce ticket : la note ne se modifie que 10 minutes après l’avoir donnée'
+                delaiDepasse:
+                  value:
+                    message: Le délai de 7 jours pour noter ce ticket est dépassé
   /tickets/{id}/priorite:
     patch:
       tags: [Tickets]
@@ -2517,6 +2589,14 @@ components:
                 date:
                   type: string
                   format: date-time
+            satisfaction:
+              type: integer
+              minimum: 1
+              maximum: 5
+              nullable: true
+              description: >-
+                Note de satisfaction du demandeur (VIGIE-25), corrigeable 10 minutes puis définitive ; absente tant qu'il n'a pas
+                noté, effacée à la réouverture.
             motifAbandon:
               type: string
               nullable: true
@@ -2554,6 +2634,11 @@ components:
                 jusquau:
                   type: string
                   format: date-time
+            notationPossible:
+              type: boolean
+              description: >-
+                Ticket `TERMINE` seulement (VIGIE-25) : les étoiles de satisfaction sont proposées
+                (demandeur, pas encore noté, dans les 7 jours après la clôture).
             piecesJointes:
               type: array
               description: >-

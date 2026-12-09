@@ -84,6 +84,51 @@ export function dateLimiteContestation(dateCloture) {
   return new Date(new Date(dateCloture).getTime() + DELAI_CONTESTATION_JOURS * MS_PAR_JOUR);
 }
 
+// Note de satisfaction (VIGIE-25, décision du 09/12) : le demandeur note pendant une semaine,
+// comptée comme la contestation depuis la dernière clôture. Une réouverture efface la note : la
+// clôture suivante ouvre une nouvelle semaine.
+export const DELAI_SATISFACTION_JOURS = 7;
+
+// Dernier instant où le demandeur peut encore noter (jours calendaires, pas ouvrés)
+export function dateLimiteSatisfaction(dateCloture) {
+  if (!dateCloture) return null;
+  return new Date(new Date(dateCloture).getTime() + DELAI_SATISFACTION_JOURS * MS_PAR_JOUR);
+}
+
+// La note se corrige tant que le demandeur reste sur la fiche (décision du 09/12) : le serveur, qui
+// ne voit pas la page, l'accepte pendant 10 minutes après la première note. La fenêtre part de la
+// première note : une modification ne la prolonge pas, sinon la note ne serait jamais définitive.
+export const DELAI_MODIFICATION_SATISFACTION_MINUTES = 10;
+const MS_PAR_MINUTE = 60 * 1000;
+
+// Première note la plus ancienne encore modifiable à cet instant (condition du filtre de mise à jour)
+export function premiereNoteMinPourModifier(maintenant) {
+  return new Date(maintenant.getTime() - DELAI_MODIFICATION_SATISFACTION_MINUTES * MS_PAR_MINUTE);
+}
+
+// La note déjà donnée peut-elle encore être remplacée ?
+export function peutModifierNote(ticket, maintenant = new Date()) {
+  if (ticket.satisfaction == null || !ticket.dateSatisfaction) return false;
+  return new Date(ticket.dateSatisfaction) >= premiereNoteMinPourModifier(maintenant);
+}
+
+// Plus ancienne clôture encore notable à cet instant : sert de condition dans le filtre de la mise
+// à jour (dateCloture >= limite), pour que la base refuse elle aussi une note hors délai
+export function clotureMinPourNoter(maintenant) {
+  return new Date(maintenant.getTime() - DELAI_SATISFACTION_JOURS * MS_PAR_JOUR);
+}
+
+// Les étoiles sont-elles proposées à cet utilisateur ? Le demandeur seul (CLIENT), sur un ticket
+// terminé pas encore noté (la note est définitive), dans la semaine qui suit la clôture.
+export function peutNoter(ticket, utilisateur, maintenant = new Date()) {
+  if (utilisateur.role !== 'CLIENT' || ticket.statut !== 'TERMINE') return false;
+  const demandeur = ticket.demandeur?._id ?? ticket.demandeur;
+  if (String(demandeur) !== String(utilisateur.id)) return false;
+  if (ticket.satisfaction != null) return false;
+  const limite = dateLimiteSatisfaction(ticket.dateCloture);
+  return Boolean(limite) && maintenant <= limite;
+}
+
 // Le bouton « Contester » est-il proposé à cet utilisateur ? Le demandeur seul (pas un suiveur),
 // sur un ticket terminé, dans le délai. Calculé par le serveur, qui seul fait foi.
 export function peutContester(ticket, utilisateur, maintenant = new Date()) {
