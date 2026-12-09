@@ -54,6 +54,18 @@
   font-weight: 600;
 }
 
+.valeurs {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+
+/* Valeur secondaire de la carte (fiche 09 : 15/600) */
+.taux {
+  font-size: 15px;
+  font-weight: 600;
+}
+
 .alerte {
   border-left-color: var(--color-sla-retard-fg);
   color: var(--color-sla-retard-fg);
