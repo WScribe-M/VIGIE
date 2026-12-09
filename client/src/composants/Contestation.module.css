@@ -44,9 +44,16 @@
   gap: var(--space-3);
 }
 
-.rangeeEtoiles > [role='group'] {
+.rangeeEtoiles > [role='group'],
+.etoiles {
   display: flex;
   gap: var(--space-2);
+}
+
+/* Note déjà donnée : mêmes cases, sans curseur ni survol */
+.etoileFigee {
+  box-sizing: border-box;
+  cursor: default;
 }
 
 /* Étoile vide : neutral-400 sur blanc, bordure Sable */
@@ -67,7 +74,7 @@
     border-color var(--duration-fast) var(--ease-out);
 }
 
-.etoile:hover:not(:disabled) {
+button.etoile:hover:not(:disabled) {
   border-color: var(--color-rating-border);
 }
 

@@ -20,43 +20,54 @@ const nomComplet = (personne) => (personne ? `${personne.prenom} ${personne.nom}
 const NOTES = [1, 2, 3, 4, 5];
 
 /**
- * « Votre satisfaction » (VIGIE-25) : 5 étoiles en boutons. Un clic enregistre la note tout de
- * suite ; un autre clic la remplace (le serveur l'accepte tant que le ticket est terminé).
+ * « Votre satisfaction » (VIGIE-25) : 5 étoiles en boutons. Un clic enregistre la note, qui est
+ * définitive (décision du 09/12) : ensuite, les étoiles sont figées et affichent la note.
  * Des boutons plutôt que des boutons radio : avec des radios, chaque flèche du clavier
  * enregistrerait une note. Ici, Tab passe d'une étoile à l'autre et Entrée ou Espace valide.
  * @param note    note enregistrée (1 à 5), absente si le demandeur n'a pas encore noté
- * @param onNoter (note) => Promise<boolean> : appelle l'API
+ * @param onNoter (note) => Promise<boolean> : appelle l'API ; absent quand on ne peut plus noter
  * @param enCours vrai pendant l'appel : les étoiles sont désactivées
  * @param erreur  message d'erreur renvoyé par l'API
  */
 function NoteSatisfaction({ note, onNoter, enCours, erreur }) {
   // Identifiant unique : le styleguide affiche plusieurs cartes sur la même page
   const idTitre = useId();
+  // Pleine jusqu'à la note ; la note est aussi écrite (« 4/5 ») et annoncée, pour ne pas porter
+  // l'information par la seule couleur
+  const classe = (valeur) => `${styles.etoile} ${note >= valeur ? styles.etoilePleine : ''}`;
   return (
     <div className={styles.satisfaction}>
       <p id={idTitre} className={styles.libelleSatisfaction}>
         Votre satisfaction
       </p>
       <div className={styles.rangeeEtoiles}>
-        <div role="group" aria-labelledby={idTitre} aria-busy={enCours || undefined}>
-          {NOTES.map((valeur) => (
-            <button
-              key={valeur}
-              type="button"
-              // Pleine jusqu'à la note choisie ; la note est aussi écrite (« 4/5 ») et annoncée,
-              // pour ne pas porter l'information par la seule couleur
-              className={`${styles.etoile} ${note >= valeur ? styles.etoilePleine : ''}`}
-              aria-label={`${valeur} sur 5`}
-              aria-pressed={note === valeur}
-              disabled={enCours}
-              onClick={() => onNoter(valeur)}
-            >
-              <Star size={20} {...ICONE} />
-            </button>
-          ))}
-        </div>
+        {onNoter ? (
+          <div role="group" aria-labelledby={idTitre} aria-busy={enCours || undefined}>
+            {NOTES.map((valeur) => (
+              <button
+                key={valeur}
+                type="button"
+                className={classe(valeur)}
+                aria-label={`${valeur} sur 5`}
+                disabled={enCours}
+                onClick={() => onNoter(valeur)}
+              >
+                <Star size={20} {...ICONE} />
+              </button>
+            ))}
+          </div>
+        ) : (
+          // Note déjà donnée : simple affichage, lu par le texte « Votre note : 4 sur 5 »
+          <div className={styles.etoiles} aria-hidden="true">
+            {NOTES.map((valeur) => (
+              <span key={valeur} className={`${classe(valeur)} ${styles.etoileFigee}`}>
+                <Star size={20} {...ICONE} />
+              </span>
+            ))}
+          </div>
+        )}
         {/* ⚠ « 4/5 · Satisfaite » de la maquette → « 4/5 » : formulation neutre (décision 9.11) */}
-        {note && (
+        {note != null && (
           <p className={styles.note} role="status">
             <span aria-hidden="true">{note}/5</span>
             <span className={styles.lecteurEcran}>Votre note : {note} sur 5</span>
@@ -132,12 +143,13 @@ export function CarteContestation({ ticket, onRouvrir, enCours, onNoter, notatio
             'Le délai de contestation est dépassé : si le problème revient, créez un nouveau ticket.'}
       </p>
 
-      {/* Facultative (cadrage 3.4) : proposée au demandeur tant que le ticket est terminé, même
-          après le délai de contestation */}
-      {onNoter && (
+      {/* Facultative (cadrage 3.4) : étoiles proposées tant que le serveur l'autorise
+          (notationPossible : pas encore noté, semaine qui suit la clôture) ; une note déjà
+          donnée reste affichée, figée */}
+      {onNoter && (ticket.notationPossible || ticket.satisfaction != null) && (
         <NoteSatisfaction
           note={ticket.satisfaction}
-          onNoter={noter}
+          onNoter={ticket.notationPossible ? noter : null}
           enCours={notation}
           erreur={derniereAction === 'note' ? erreur : null}
         />

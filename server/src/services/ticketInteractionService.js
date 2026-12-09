@@ -10,7 +10,12 @@ import {
 } from '../socket/index.js';
 import { ErreurHttp } from '../utils/ErreurHttp.js';
 import { minutesOuvreesEntre } from './slaService.js';
-import { STATUTS_CLOS } from './statutService.js';
+import {
+  clotureMinPourNoter,
+  DELAI_SATISFACTION_JOURS,
+  dateLimiteSatisfaction,
+  STATUTS_CLOS,
+} from './statutService.js';
 import { lireTicket } from './ticketService.js';
 import { filtreTicketsVisibles, peutVoirTicket } from './visibiliteService.js';
 
@@ -173,15 +178,25 @@ export const SATISFACTION_MAX = 5;
 //   une seule note par ticket garde la moyenne juste ;
 // - sur un ticket TERMINE seulement : avant, il n'y a rien à juger ; un ticket abandonné n'a pas
 //   été résolu ;
-// - la note reste modifiable tant que le ticket est terminé : un clic sur une autre étoile corrige
-//   une erreur de clic, sans écran de confirmation.
-export function verifierSatisfaction(actuel, donnees, utilisateur) {
+// - la note est définitive (décision du 09/12) : une seconde note est refusée ;
+// - pendant une semaine après la dernière clôture (DELAI_SATISFACTION_JOURS, statutService).
+export function verifierSatisfaction(actuel, donnees, utilisateur, maintenant = new Date()) {
   const demandeur = actuel.demandeur?._id ?? actuel.demandeur;
   if (utilisateur.role !== 'CLIENT' || String(demandeur) !== String(utilisateur.id)) {
     throw new ErreurHttp(403, 'Seul le demandeur peut noter ce ticket');
   }
   if (actuel.statut !== 'TERMINE') {
     throw new ErreurHttp(409, 'Seul un ticket terminé peut être noté');
+  }
+  if (actuel.satisfaction != null) {
+    throw new ErreurHttp(409, 'Vous avez déjà noté ce ticket');
+  }
+  const limite = dateLimiteSatisfaction(actuel.dateCloture);
+  if (!limite || maintenant > limite) {
+    throw new ErreurHttp(
+      409,
+      `Le délai de ${DELAI_SATISFACTION_JOURS} jours pour noter ce ticket est dépassé`,
+    );
   }
   // Number.isInteger refuse aussi le texte (« 4 »), 4,5 et null
   const note = donnees?.satisfaction;
@@ -196,19 +211,28 @@ export function verifierSatisfaction(actuel, donnees, utilisateur) {
 
 // Enregistre la note sur le ticket. Ce n'est ni un statut, ni une assignation, ni une priorité :
 // pas d'entrée dans l'historique (AGENTS.md).
-export async function noterSatisfaction(id, donnees, utilisateur) {
+export async function noterSatisfaction(id, donnees, utilisateur, maintenant = new Date()) {
   verifierId(id);
-  const actuel = await Ticket.findById(id).select('statut demandeur suiveurs enCopie').lean();
+  const actuel = await Ticket.findById(id)
+    .select('statut demandeur suiveurs enCopie dateCloture satisfaction')
+    .lean();
   // Un ticket invisible répond comme un ticket inexistant
   if (!actuel || !peutVoirTicket(utilisateur, actuel)) {
     throw new ErreurHttp(404, 'Ticket introuvable');
   }
-  const satisfaction = verifierSatisfaction(actuel, donnees, utilisateur);
+  const satisfaction = verifierSatisfaction(actuel, donnees, utilisateur, maintenant);
 
-  // État attendu dans le filtre (CONTRIBUTING, requêtes MongoDB) : si le ticket a été rouvert
-  // entre la lecture et l'écriture, rien n'est écrit (409)
+  // État attendu dans le filtre (CONTRIBUTING, requêtes MongoDB) : pas encore noté
+  // (satisfaction: null vaut aussi pour un champ absent), toujours terminé, clôture de moins
+  // d'une semaine. Deux clics simultanés ou une réouverture entre-temps : rien n'est écrit (409)
   const ticket = await Ticket.findOneAndUpdate(
-    { _id: id, demandeur: utilisateur.id, statut: 'TERMINE' },
+    {
+      _id: id,
+      demandeur: utilisateur.id,
+      statut: 'TERMINE',
+      satisfaction: null,
+      dateCloture: { $gte: clotureMinPourNoter(maintenant) },
+    },
     { $set: { satisfaction } },
     { returnDocument: 'after' },
   )

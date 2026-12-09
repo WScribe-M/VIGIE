@@ -84,6 +84,34 @@ export function dateLimiteContestation(dateCloture) {
   return new Date(new Date(dateCloture).getTime() + DELAI_CONTESTATION_JOURS * MS_PAR_JOUR);
 }
 
+// Note de satisfaction (VIGIE-25, décision du 09/12) : le demandeur note pendant une semaine,
+// comptée comme la contestation depuis la dernière clôture. Une réouverture efface la note : la
+// clôture suivante ouvre une nouvelle semaine.
+export const DELAI_SATISFACTION_JOURS = 7;
+
+// Dernier instant où le demandeur peut encore noter (jours calendaires, pas ouvrés)
+export function dateLimiteSatisfaction(dateCloture) {
+  if (!dateCloture) return null;
+  return new Date(new Date(dateCloture).getTime() + DELAI_SATISFACTION_JOURS * MS_PAR_JOUR);
+}
+
+// Plus ancienne clôture encore notable à cet instant : sert de condition dans le filtre de la mise
+// à jour (dateCloture >= limite), pour que la base refuse elle aussi une note hors délai
+export function clotureMinPourNoter(maintenant) {
+  return new Date(maintenant.getTime() - DELAI_SATISFACTION_JOURS * MS_PAR_JOUR);
+}
+
+// Les étoiles sont-elles proposées à cet utilisateur ? Le demandeur seul (CLIENT), sur un ticket
+// terminé pas encore noté (la note est définitive), dans la semaine qui suit la clôture.
+export function peutNoter(ticket, utilisateur, maintenant = new Date()) {
+  if (utilisateur.role !== 'CLIENT' || ticket.statut !== 'TERMINE') return false;
+  const demandeur = ticket.demandeur?._id ?? ticket.demandeur;
+  if (String(demandeur) !== String(utilisateur.id)) return false;
+  if (ticket.satisfaction != null) return false;
+  const limite = dateLimiteSatisfaction(ticket.dateCloture);
+  return Boolean(limite) && maintenant <= limite;
+}
+
 // Le bouton « Contester » est-il proposé à cet utilisateur ? Le demandeur seul (pas un suiveur),
 // sur un ticket terminé, dans le délai. Calculé par le serveur, qui seul fait foi.
 export function peutContester(ticket, utilisateur, maintenant = new Date()) {

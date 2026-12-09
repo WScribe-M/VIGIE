@@ -40,6 +40,7 @@ import {
   dateLimiteContestation,
   DELAI_CONTESTATION_JOURS,
   peutContester,
+  peutNoter,
   STATUTS_CLOS,
   transitionsDuMenu,
   verifierChangement,
@@ -344,6 +345,9 @@ export async function lireTicket(id, utilisateur, { marquerVu = true } = {}) {
       possible: peutContester(ticket, utilisateur),
       jusquau: dateLimiteContestation(ticket.dateCloture),
     };
+    // Satisfaction (VIGIE-25) : de même, le serveur dit si les étoiles sont encore proposées
+    // (pas encore noté, semaine qui suit la clôture)
+    ticket.notationPossible = peutNoter(ticket, utilisateur);
   }
 
   // Relance (VIGIE-21) : « Sans réponse de votre part, nous vous relancerons le JJ/MM. » La date vient
@@ -859,6 +863,7 @@ export async function requalifierPriorite(id, donnees, utilisateur) {
 //   requalification (cadrage 9.2) ; l'alerte SLA déjà envoyée ne vaut plus ;
 // - la résolution reste enregistrée (elle n'est affichée qu'à un ticket terminé) : la clôture
 //   suivante la redemande et la remplace (cadrage 9.9) ;
+// - la note de satisfaction est effacée (VIGIE-25) ;
 // - le motif de la contestation est aussi ajouté aux échanges (parcours 3 : « Votre motif a été
 //   ajouté aux échanges »), pour que le technicien le lise avec la conversation.
 export function preparerReouverture(actuel, donnees, utilisateur, maintenant) {
@@ -885,6 +890,9 @@ export function preparerReouverture(actuel, donnees, utilisateur, maintenant) {
         echeanceSla: calculerEcheance(maintenant, actuel.prioriteFinale),
         niveauAlerteSla: 'AUCUNE',
       },
+      // La note de satisfaction jugeait une résolution qui n'a pas tenu : elle est effacée, et le
+      // demandeur pourra noter de nouveau après la prochaine clôture (VIGIE-25, décision du 09/12)
+      $unset: { satisfaction: 1 },
       $inc: { nbReouvertures: 1 },
       $push,
     },

@@ -922,9 +922,15 @@ export function Styleguide() {
 
       <Bloc
         titre="Contestation"
-        note="Demandeur seul · 15 jours après la clôture · motif de 10 caractères minimum · satisfaction de 1 à 5, facultative"
+        note="Demandeur seul · 15 jours après la clôture · motif de 10 caractères minimum · satisfaction de 1 à 5, facultative, définitive, 7 jours"
       >
-        {/* VIGIE-25 : note de satisfaction, déjà donnée (4/5) puis pas encore donnée */}
+        {/* VIGIE-25 : étoiles proposées (pas encore noté), puis note donnée, figée ; la dernière
+            carte est hors délai pour contester et pour noter */}
+        <CarteContestation
+          ticket={{ ...CONTESTATION_DEMO, notationPossible: true }}
+          onRouvrir={async () => false}
+          onNoter={async () => false}
+        />
         <CarteContestation
           ticket={{ ...CONTESTATION_DEMO, satisfaction: 4 }}
           onRouvrir={async () => false}

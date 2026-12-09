@@ -2,8 +2,12 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { STATUTS } from '../../src/models/constantes.js';
 import {
+  clotureMinPourNoter,
   dateLimiteContestation,
+  dateLimiteSatisfaction,
+  DELAI_SATISFACTION_JOURS,
   peutContester,
+  peutNoter,
   TRANSITIONS,
   transitionsDuMenu,
   verifierChangement,
@@ -199,5 +203,39 @@ describe('Contestation et réouverture (VIGIE-30)', () => {
     for (const statut of ['NOUVEAU', 'EN_COURS', 'ABANDONNE']) {
       refuseReouverture({ ...termine, statut }, { motif: MOTIF }, GESTIONNAIRE, apres(1), 409);
     }
+  });
+});
+
+describe('Satisfaction : une semaine pour noter (VIGIE-25)', () => {
+  const JOUR = 24 * 60 * 60 * 1000;
+  const cloture = new Date('2026-11-14T09:30:00Z');
+  const awa = { id: 'awa', role: 'CLIENT' };
+  const ticket = { statut: 'TERMINE', demandeur: 'awa', dateCloture: cloture };
+
+  it('limite = dernière clôture + 7 jours calendaires', () => {
+    assert.equal(DELAI_SATISFACTION_JOURS, 7);
+    assert.deepEqual(dateLimiteSatisfaction(cloture), new Date('2026-11-21T09:30:00Z'));
+    assert.equal(dateLimiteSatisfaction(null), null);
+    // Condition du filtre : une clôture plus récente que maintenant − 7 jours
+    const maintenant = new Date('2026-11-20T00:00:00Z');
+    assert.deepEqual(clotureMinPourNoter(maintenant), new Date(maintenant.getTime() - 7 * JOUR));
+  });
+
+  it('proposée au demandeur, sur un ticket terminé pas encore noté, dans la semaine', () => {
+    const limite = new Date(cloture.getTime() + 7 * JOUR);
+    assert.equal(peutNoter(ticket, awa, limite), true);
+    assert.equal(peutNoter(ticket, awa, new Date(limite.getTime() + 1)), false);
+    assert.equal(peutNoter({ ...ticket, satisfaction: 4 }, awa, limite), false);
+    assert.equal(peutNoter({ ...ticket, statut: 'EN_COURS' }, awa, limite), false);
+    assert.equal(peutNoter({ ...ticket, dateCloture: null }, awa, limite), false);
+    assert.equal(peutNoter(ticket, { id: 'lea', role: 'CLIENT' }, limite), false);
+    assert.equal(peutNoter(ticket, { id: 'awa', role: 'GESTIONNAIRE' }, limite), false);
+  });
+
+  it('après une réouverture puis une nouvelle clôture : nouvelle semaine', () => {
+    // La réouverture efface la note (preparerReouverture) ; la clôture suivante repose dateCloture
+    const nouvelleCloture = new Date(cloture.getTime() + 20 * JOUR);
+    const reclos = { ...ticket, dateCloture: nouvelleCloture };
+    assert.equal(peutNoter(reclos, awa, new Date(nouvelleCloture.getTime() + 3 * JOUR)), true);
   });
 });

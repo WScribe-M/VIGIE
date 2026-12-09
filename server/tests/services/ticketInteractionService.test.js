@@ -231,24 +231,35 @@ describe('ajouterCommentaire', () => {
   });
 });
 
-// Note de satisfaction (VIGIE-25)
+/// Note de satisfaction (VIGIE-25) : demandeur seul, ticket terminé, définitive, une semaine après
+// la clôture (décisions du 09/12)
 const SUIVEUR = { id: '665a1f0c2b7e4a0000000002', role: 'CLIENT' };
-const TERMINE = { statut: 'TERMINE', demandeur: CLIENT.id, suiveurs: [SUIVEUR.id], enCopie: [] };
+// Clos 2 jours avant MAINTENANT : encore dans la semaine
+const CLOTURE = new Date('2026-11-18T10:00:00Z');
+const TERMINE = {
+  statut: 'TERMINE',
+  demandeur: CLIENT.id,
+  suiveurs: [SUIVEUR.id],
+  enCopie: [],
+  dateCloture: CLOTURE,
+};
+const JOUR = 24 * 60 * 60 * 1000;
 
 describe('verifierSatisfaction', () => {
+  const verifier = (donnees, utilisateur = CLIENT, actuel = TERMINE, maintenant = MAINTENANT) =>
+    verifierSatisfaction(actuel, donnees, utilisateur, maintenant);
+
   it('accepte les entiers de 1 à 5', () => {
     for (const note of [1, 2, 3, 4, 5]) {
-      assert.equal(verifierSatisfaction(TERMINE, { satisfaction: note }, CLIENT), note);
+      assert.equal(verifier({ satisfaction: note }), note);
     }
   });
 
   it('refuse 0, 6, une décimale, du texte ou une note absente : 400', () => {
     for (const satisfaction of [0, 6, -1, 4.5, '4', null, undefined, NaN, true]) {
-      assert.throws(() => verifierSatisfaction(TERMINE, { satisfaction }, CLIENT), {
-        status: 400,
-      });
+      assert.throws(() => verifier({ satisfaction }), { status: 400 });
     }
-    assert.throws(() => verifierSatisfaction(TERMINE, undefined, CLIENT), { status: 400 });
+    assert.throws(() => verifier(undefined), { status: 400 });
   });
 
   it('le demandeur seul : 403 pour un suiveur, le support et le lecteur', () => {
@@ -261,52 +272,68 @@ describe('verifierSatisfaction', () => {
       { id: CLIENT.id, role: 'GESTIONNAIRE' },
     ];
     for (const utilisateur of autres) {
-      assert.throws(() => verifierSatisfaction(TERMINE, { satisfaction: 4 }, utilisateur), {
-        status: 403,
-      });
+      assert.throws(() => verifier({ satisfaction: 4 }, utilisateur), { status: 403 });
     }
   });
 
   it('ticket terminé seulement : 409 sinon, abandonné compris', () => {
     for (const statut of ['NOUVEAU', 'EN_COURS', 'EN_ATTENTE_DEMANDEUR', 'ABANDONNE']) {
-      assert.throws(
-        () => verifierSatisfaction({ ...TERMINE, statut }, { satisfaction: 4 }, CLIENT),
-        { status: 409 },
-      );
+      assert.throws(() => verifier({ satisfaction: 4 }, CLIENT, { ...TERMINE, statut }), {
+        status: 409,
+        message: 'Seul un ticket terminé peut être noté',
+      });
     }
+  });
+
+  it('déjà noté : la note est définitive, 409', () => {
+    assert.throws(() => verifier({ satisfaction: 5 }, CLIENT, { ...TERMINE, satisfaction: 2 }), {
+      status: 409,
+      message: 'Vous avez déjà noté ce ticket',
+    });
+  });
+
+  it('une semaine pour noter, depuis la dernière clôture : 409 au-delà', () => {
+    const limite = new Date(CLOTURE.getTime() + 7 * JOUR);
+    assert.equal(verifier({ satisfaction: 3 }, CLIENT, TERMINE, limite), 3);
+    assert.throws(
+      () => verifier({ satisfaction: 3 }, CLIENT, TERMINE, new Date(limite.getTime() + 1)),
+      { status: 409, message: 'Le délai de 7 jours pour noter ce ticket est dépassé' },
+    );
   });
 
   it('accepte un demandeur peuplé ({ _id, nom, prenom })', () => {
     const peuple = { ...TERMINE, demandeur: { _id: CLIENT.id, nom: 'Diallo' } };
-    assert.equal(verifierSatisfaction(peuple, { satisfaction: 2 }, CLIENT), 2);
+    assert.equal(verifier({ satisfaction: 2 }, CLIENT, peuple), 2);
   });
 });
 
 describe('noterSatisfaction', () => {
   it('enregistre la note avec l’état attendu dans le filtre, sans historique', async () => {
-    mock.method(Ticket, 'findById', () =>
-      requete(ticketLu({ statut: 'TERMINE', satisfaction: 4 })),
-    );
+    mock.method(Ticket, 'findById', () => requete(ticketLu(TERMINE)));
     const ecriture = mock.method(Ticket, 'findOneAndUpdate', () =>
       requete({ _id: TICKET_ID, statut: 'TERMINE', demandeur: CLIENT.id }),
     );
-    const ticket = await noterSatisfaction(TICKET_ID, { satisfaction: 4 }, CLIENT);
+    await noterSatisfaction(TICKET_ID, { satisfaction: 4 }, CLIENT, MAINTENANT);
     const [filtre, miseAJour] = ecriture.mock.calls[0].arguments;
-    assert.deepEqual(filtre, { _id: TICKET_ID, demandeur: CLIENT.id, statut: 'TERMINE' });
+    // Pas encore noté, toujours terminé, clos depuis moins d'une semaine
+    assert.deepEqual(filtre, {
+      _id: TICKET_ID,
+      demandeur: CLIENT.id,
+      statut: 'TERMINE',
+      satisfaction: null,
+      dateCloture: { $gte: new Date(MAINTENANT.getTime() - 7 * JOUR) },
+    });
     // Ni historique ni autre champ : la note n'est pas un changement de statut
     assert.deepEqual(miseAJour, { $set: { satisfaction: 4 } });
-    assert.equal(ticket.satisfaction, 4);
   });
 
-  it('déjà noté : la nouvelle note remplace l’ancienne', async () => {
-    mock.method(Ticket, 'findById', () =>
-      requete(ticketLu({ statut: 'TERMINE', satisfaction: 2 })),
-    );
-    const ecriture = mock.method(Ticket, 'findOneAndUpdate', () =>
-      requete({ _id: TICKET_ID, statut: 'TERMINE', demandeur: CLIENT.id }),
-    );
-    await noterSatisfaction(TICKET_ID, { satisfaction: 5 }, CLIENT);
-    assert.deepEqual(ecriture.mock.calls[0].arguments[1], { $set: { satisfaction: 5 } });
+  it('déjà noté : 409, rien n’est écrit', async () => {
+    mock.method(Ticket, 'findById', () => requete(ticketLu({ ...TERMINE, satisfaction: 2 })));
+    const ecriture = mock.method(Ticket, 'findOneAndUpdate', () => requete(null));
+    await assert.rejects(noterSatisfaction(TICKET_ID, { satisfaction: 5 }, CLIENT, MAINTENANT), {
+      status: 409,
+    });
+    assert.equal(ecriture.mock.callCount(), 0);
   });
 
   it('ticket inexistant ou invisible pour un autre client : 404, rien n’est écrit', async () => {
@@ -315,7 +342,7 @@ describe('noterSatisfaction', () => {
     await assert.rejects(noterSatisfaction(TICKET_ID, { satisfaction: 4 }, CLIENT), {
       status: 404,
     });
-    mock.method(Ticket, 'findById', () => requete(ticketLu({ statut: 'TERMINE' })));
+    mock.method(Ticket, 'findById', () => requete(ticketLu(TERMINE)));
     const autreClient = { id: '665a1f0c2b7e4a0000000099', role: 'CLIENT' };
     await assert.rejects(noterSatisfaction(TICKET_ID, { satisfaction: 4 }, autreClient), {
       status: 404,
@@ -327,24 +354,23 @@ describe('noterSatisfaction', () => {
   });
 
   it('suiveur, support ou lecteur : 403 ; ticket pas terminé : 409', async () => {
-    mock.method(Ticket, 'findById', () =>
-      requete(ticketLu({ statut: 'TERMINE', suiveurs: [SUIVEUR.id] })),
-    );
+    mock.method(Ticket, 'findById', () => requete(ticketLu(TERMINE)));
     for (const utilisateur of [SUIVEUR, GESTIONNAIRE, { id: 'x', role: 'LECTEUR' }]) {
-      await assert.rejects(noterSatisfaction(TICKET_ID, { satisfaction: 4 }, utilisateur), {
-        status: 403,
-      });
+      await assert.rejects(
+        noterSatisfaction(TICKET_ID, { satisfaction: 4 }, utilisateur, MAINTENANT),
+        { status: 403 },
+      );
     }
-    mock.method(Ticket, 'findById', () => requete(ticketLu({ statut: 'EN_COURS' })));
-    await assert.rejects(noterSatisfaction(TICKET_ID, { satisfaction: 4 }, CLIENT), {
+    mock.method(Ticket, 'findById', () => requete(ticketLu({ ...TERMINE, statut: 'EN_COURS' })));
+    await assert.rejects(noterSatisfaction(TICKET_ID, { satisfaction: 4 }, CLIENT, MAINTENANT), {
       status: 409,
     });
   });
 
-  it('ticket rouvert entre la lecture et l’écriture : 409', async () => {
-    mock.method(Ticket, 'findById', () => requete(ticketLu({ statut: 'TERMINE' })));
+  it('noté ou rouvert entre la lecture et l’écriture : 409', async () => {
+    mock.method(Ticket, 'findById', () => requete(ticketLu(TERMINE)));
     mock.method(Ticket, 'findOneAndUpdate', () => requete(null));
-    await assert.rejects(noterSatisfaction(TICKET_ID, { satisfaction: 4 }, CLIENT), {
+    await assert.rejects(noterSatisfaction(TICKET_ID, { satisfaction: 4 }, CLIENT, MAINTENANT), {
       status: 409,
     });
   });
