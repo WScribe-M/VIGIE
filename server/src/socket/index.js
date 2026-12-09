@@ -9,6 +9,7 @@ export {
   ROOM_SUPPORT,
   roomsConcernes,
   roomTicket,
+  roomTicketInterne,
   roomUtilisateur,
 } from './rooms.js';
 

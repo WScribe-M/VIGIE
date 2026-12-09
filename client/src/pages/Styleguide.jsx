@@ -283,6 +283,7 @@ const HISTORIQUE_DEMO = [
 const MAINTENANT_ECHANGES = new Date('2026-11-17T16:00:00');
 const AWA_CLIENT = { ...AWA, role: 'CLIENT' };
 const MAMADOU_GESTIONNAIRE = { ...MAMADOU, role: 'GESTIONNAIRE' };
+const KARIM_GESTIONNAIRE = { _id: 'karim', prenom: 'Karim', nom: 'Benali', role: 'GESTIONNAIRE' };
 const COMMENTAIRES_DEMO = [
   {
     _id: 'c1',
@@ -295,6 +296,15 @@ const COMMENTAIRES_DEMO = [
     auteur: AWA_CLIENT,
     texte: 'Merci ! D’autres collègues de l’agence ont le même problème depuis ce matin.',
     date: '2026-11-17T11:20:00',
+  },
+  // Note interne de la capture 06 (VIGIE-47) : absente de la vue Client, comme dans l'API
+  {
+    _id: 'n1',
+    auteur: KARIM_GESTIONNAIRE,
+    texte:
+      'Même cause que l’incident du 3 nov. : certificat expiré. Prévoir une alerte à 30 jours.',
+    interne: true,
+    date: '2026-11-17T11:31:00',
   },
   {
     _id: 'c3',
@@ -318,15 +328,18 @@ function DemoEchanges() {
   const moi = vue === 'client' ? AWA_CLIENT : MAMADOU_GESTIONNAIRE;
   const vide = vue === 'vide';
 
-  async function envoyer(texte) {
+  async function envoyer(texte, interne) {
     if (vide) return false;
     const date = new Date(MAINTENANT_ECHANGES).toISOString();
     setCommentaires([
       ...commentaires,
-      { _id: `demo-${commentaires.length}`, auteur: moi, texte, date },
+      { _id: `demo-${commentaires.length}`, auteur: moi, texte, interne, date },
     ]);
     return true;
   }
+  // Le serveur retire les notes internes pour un client (VIGIE-47) : la démo fait de même
+  const visibles =
+    vue === 'client' ? commentaires.filter((commentaire) => !commentaire.interne) : commentaires;
 
   return (
     <div className={styles.colonneDemo}>
@@ -345,7 +358,7 @@ function DemoEchanges() {
           ticket={{
             ...TICKET_ECHANGES,
             nbSuiveurs: vide ? 0 : TICKET_ECHANGES.nbSuiveurs,
-            commentaires: vide ? [] : commentaires,
+            commentaires: vide ? [] : visibles,
           }}
           utilisateurId={moi._id}
           support={vue !== 'client'}
@@ -943,7 +956,7 @@ export function Styleguide() {
 
       <Bloc
         titre="Bulles d’échange"
-        note="CommentBubble · reçue à gauche, envoyée à droite (« Vous ») · avatar 32 · largeur max. 80 %"
+        note="CommentBubble · reçue à gauche, envoyée à droite (« Vous »), note interne (fond Lin, tirets, VIGIE-47) · avatar 32 · largeur max. 80 %"
       >
         <div className={styles.carteDemo}>
           <div className={styles.colonneDemo}>
@@ -960,13 +973,20 @@ export function Styleguide() {
               envoye
               maintenant={MAINTENANT_ECHANGES}
             />
+            <CommentBubble
+              auteur={KARIM_GESTIONNAIRE}
+              date="2026-11-17T11:31:00"
+              texte="Même cause que l’incident du 3 nov. : certificat expiré. Prévoir une alerte à 30 jours."
+              interne
+              maintenant={MAINTENANT_ECHANGES}
+            />
           </div>
         </div>
       </Bloc>
 
       <Bloc
         titre="Échanges et historique"
-        note="Fiches 05 et 06 · onglets Tabs avec compteurs · champ de réponse 48 px · temps réel : bulle en surbrillance (Gestionnaire)"
+        note="Fiches 05 et 06 · onglets Tabs avec compteurs · champ de réponse 48 px · case « Note interne » (Gestionnaire, VIGIE-47 ; notes absentes de la vue Client) · temps réel : bulle en surbrillance (Gestionnaire)"
       >
         <DemoEchanges />
       </Bloc>

@@ -324,12 +324,13 @@ export function FicheTicket() {
   }
 
   // VIGIE-29 : commentaire visible du demandeur, des suiveurs et du support. Renvoie true si
-  // l'API l'a enregistré : le champ de réponse se vide alors (EchangesTicket)
-  function envoyerCommentaire(texte) {
+  // l'API l'a enregistré : le champ de réponse se vide alors (EchangesTicket).
+  // VIGIE-47 : « interne » vient de la case du support ; le serveur refuse le drapeau à un client.
+  function envoyerCommentaire(texte, interne = false) {
     if (enCours) return Promise.resolve(false);
     return executer('commentaire', `/tickets/${id}/commentaires`, {
       methode: 'POST',
-      corps: { texte },
+      corps: { texte, interne },
     });
   }
 

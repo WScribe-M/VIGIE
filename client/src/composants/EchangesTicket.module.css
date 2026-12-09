@@ -114,6 +114,28 @@
   height: 16px;
 }
 
+/* Case « Note interne (invisible des demandeurs) » (VIGIE-47) : 12 Taupe, case 14 px */
+.noteInterne {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  align-self: flex-start;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--color-neutral-600);
+  cursor: pointer;
+}
+
+/* Case native (accessible au clavier) : le rayon 4 de la maquette dépend du navigateur */
+.noteInterne input {
+  width: 14px;
+  height: 14px;
+  margin: 0;
+  border-radius: var(--radius-xs);
+  accent-color: var(--color-brand-600);
+  cursor: pointer;
+}
+
 /* Erreur d'envoi, sous le champ : 12/16 rouge avec circle-alert 14 */
 .erreur {
   display: flex;
