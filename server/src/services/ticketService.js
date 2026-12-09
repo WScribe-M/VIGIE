@@ -30,6 +30,7 @@ import {
   notifierTechnicien,
 } from './notificationService.js';
 import { preparerDoublon } from './doublonService.js';
+import { envoyerEmailsStatut } from './emailService.js';
 import {
   calculerEcheance,
   echeanceApresAttente,
@@ -455,6 +456,8 @@ export async function changerStatut(id, donnees, utilisateur) {
   }
   const { filtre, miseAJour } = preparerChangementStatut(actuel, donnees, utilisateur, new Date());
   await appliquerTransition(id, filtre, miseAJour);
+  // E-mail aux personnes concernées (VIGIE-22), sans l'attendre : il ne lève jamais d'erreur
+  envoyerEmailsStatut(id, utilisateur.id);
   return lireTicket(id, utilisateur);
 }
 
@@ -491,6 +494,8 @@ export async function prendreEnCharge(id, utilisateur) {
       },
     },
   );
+  // Le ticket passe En cours : e-mail aux personnes concernées (VIGIE-22)
+  envoyerEmailsStatut(id, utilisateur.id);
   return lireTicket(id, utilisateur);
 }
 
@@ -911,6 +916,8 @@ export async function rouvrirTicket(id, donnees, utilisateur) {
     new Date(),
   );
   await appliquerTransition(id, filtre, miseAJour);
+  // Retour En cours : e-mail aux personnes concernées, sauf l'auteur (le demandeur qui conteste)
+  envoyerEmailsStatut(id, utilisateur.id);
   if (actuel.technicien && String(actuel.technicien) !== String(utilisateur.id)) {
     await notifierTechnicien(
       id,
@@ -1060,6 +1067,9 @@ export async function marquerDoublon(id, donnees, utilisateur) {
   // appliquerTransition ajoute lui-même l'_id au filtre
   const { statut, doublonDe } = ecritures.doublon.filtre;
   await appliquerTransition(id, { statut, doublonDe }, ecritures.doublon.miseAJour);
+  // Le doublon passe Abandonné : e-mail à son demandeur et à ses suiveurs (VIGIE-22), qui précise
+  // le ticket principal qu'ils suivent désormais
+  envoyerEmailsStatut(id, utilisateur.id);
 
   const principalModifie = await Ticket.findOneAndUpdate(
     ecritures.principal.filtre,
