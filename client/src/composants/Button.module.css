@@ -1,6 +1,8 @@
 /* Boutons (docs/ecrans/composants.md, capture composants-03-boutons) : 40 px (md) et 32 px (sm), rayon 10, Figtree 14/600 */
 
 .bouton {
+  /* Variante lien (href) : pas de soulignement, comme un bouton */
+  text-decoration: none;
   display: inline-flex;
   align-items: center;
   justify-content: center;

@@ -30,7 +30,7 @@ Contenu, colonne, écart 24 :
    - « Changer le statut » (Primaire + `chevron-down`) ; ouvert : fond `--color-brand-800`, chevron retourné ;
    - « Requalifier la priorité » (Secondaire, `flag`) ; « Marquer comme doublon » (Secondaire, `git-merge`) ;
    - « Créer une issue Jira » (Secondaire, `send`, proposé, VIGIE-54) : ticket ouvert sans issue, et seulement
-     si Jira est configuré dans le `.env` ; pendant l'appel « Création… » ; ensuite le bouton disparaît ;
+     si Jira est configuré dans le `.env` ; pendant l'appel « Création… » ; ensuite il laisse place au lien « Voir l’issue Jira VIGIE-99 » (Secondaire, `square-arrow-out-up-right`, nouvel onglet) ;
    - à droite, IconButton `ellipsis` (« Plus d’actions »).
 3. **Deux colonnes** : grille `minmax(0, 7fr) minmax(0, 5fr)`, écart 24, alignées en haut.
    - **Commentaires / Historique** : carte blanche ; onglets 48 px avec compteurs (actif Pétrole, inactif

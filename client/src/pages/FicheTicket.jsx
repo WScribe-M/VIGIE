@@ -226,6 +226,12 @@ function ActionsSupport({ ticket, utilisateur, onAction, enCours }) {
           Créer une issue Jira
         </Button>
       )}
+      {/* Une fois créée, l'action laisse place au lien vers l'issue (critère de VIGIE-54) */}
+      {ticket.jiraIssue && (
+        <Button variante="secondaire" icone={SquareArrowOutUpRight} href={ticket.jiraIssue.url}>
+          Voir l’issue Jira {ticket.jiraIssue.cle}
+        </Button>
+      )}
     </div>
   );
 }
