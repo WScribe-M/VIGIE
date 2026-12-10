@@ -1,5 +1,11 @@
 import { Router } from 'express';
-import { compteurs, delais, qualite, volumetrie } from '../controllers/pilotageController.js';
+import {
+  compteurs,
+  delais,
+  qualite,
+  requalifications,
+  volumetrie,
+} from '../controllers/pilotageController.js';
 import { autoriser } from '../middlewares/auth.js';
 
 export const pilotageRoutes = Router();
@@ -19,3 +25,6 @@ pilotageRoutes.get('/qualite', autoriser(...ROLES_PILOTAGE), qualite);
 
 // VIGIE-33 : volumétrie et charge, mêmes droits.
 pilotageRoutes.get('/volumetrie', autoriser(...ROLES_PILOTAGE), volumetrie);
+
+// VIGIE-26 : requalifications par demandeur, mêmes droits.
+pilotageRoutes.get('/requalifications', autoriser(...ROLES_PILOTAGE), requalifications);

@@ -3,6 +3,7 @@
 // Les icônes de navigation sont dans PAGES (client/src/auth/roles.js), avec chaque page.
 import {
   Building2,
+  CircleAlert,
   CircleCheck,
   CircleDot,
   CirclePause,
@@ -50,6 +51,9 @@ export const ICONES_SLA = {
 export const ICONES_IMPACT = { FAIBLE: User, MOYEN: Users, FORT: Building2 };
 
 export const ICONES_URGENCE = { FAIBLE: Coffee, MOYENNE: Gauge, HAUTE: OctagonX };
+
+// État d'un service (fiche 02) : toujours avec son libellé, jamais la couleur seule
+export const ICONES_ETAT_SERVICE = { OPERATIONNEL: CircleCheck, PERTURBE: CircleAlert };
 
 export const ICONES_CANAL = { TELEPHONE: Phone, EMAIL: Mail, DIRECT: MapPin };
 

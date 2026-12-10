@@ -22,7 +22,7 @@ import { motifRecherche } from '../utils/recherche.js';
 import { masquerConcernes, preparerHistorique } from './historiqueService.js';
 import { formaterNumero, lireNumero, prochainNumeroTicket } from './numeroService.js';
 import { calculerPriorite, verifierRequalification } from './prioriteService.js';
-import { deduireDomaine } from './serviceService.js';
+import { deduireDomaine, responsableDuService } from './serviceService.js';
 import {
   notifierCreationPourTiers,
   notifierNouveauTicket,
@@ -54,6 +54,8 @@ import {
 } from './visibiliteService.js';
 // Position dans la file (VIGIE-41) : même ordre qu'« À traiter », prévenue de chaque changement
 import { signalerFileModifiee, TRI_FILE } from './suiviService.js';
+// Panne collective (VIGIE-42) : détection relancée à chaque création
+import { alerterSiRafale } from './panneService.js';
 // Relances (VIGIE-21), importé à part : la ligne du slaService est aussi modifiée par VIGIE-24
 import { dateRelance } from './relanceService.js';
 
@@ -82,7 +84,7 @@ const CANAUX_SUPPORT = CANAUX.filter((canal) => canal !== 'APPLICATION');
 // Ni commentaires ni pièces jointes : chaque story les ajoutera avec ses droits. L'historique
 // (VIGIE-9) n'est lu que par lireTicket, jamais dans une liste.
 const CHAMPS_FICHE =
-  'numero titre description service domaine impact urgence prioriteCalculee prioriteFinale statut dateStatut echeanceSla demandeur technicien createdAt updatedAt dateCloture datePriseEnCharge vuParSupportLe resolution nbReouvertures doublonDe derniereRelance canal createur satisfaction';
+  'numero titre description service domaine impact urgence prioriteCalculee prioriteFinale statut dateStatut echeanceSla demandeur technicien createdAt updatedAt dateCloture datePriseEnCharge vuParSupportLe resolution nbReouvertures doublonDe derniereRelance canal createur satisfaction jiraIssue';
 // Rôles du support : ils font avancer les tickets (une seule équipe, cadrage 3.1)
 const ROLES_SUPPORT = ['GESTIONNAIRE', 'ADMIN'];
 const CHAMPS_LISTE = 'numero titre service statut prioriteFinale echeanceSla createdAt';
@@ -170,8 +172,18 @@ export function validerCreation(donnees, role = 'CLIENT') {
 
 // Construit le document du nouveau ticket. Pure (numéro, domaine et date fournis) pour être
 // testée sans base de données.
-export function preparerTicket(champs, utilisateur, { numero, domaine, maintenant }) {
+// Motif technique de l'entrée d'historique d'une attribution automatique (décision du 10/12/2026)
+export const ATTRIBUTION_AUTOMATIQUE = 'ATTRIBUTION_AUTOMATIQUE';
+
+export function preparerTicket(
+  champs,
+  utilisateur,
+  { numero, domaine, maintenant, responsable = null },
+) {
   const priorite = calculerPriorite(champs.impact, champs.urgence);
+  // Le demandeur « signale l'incident », même saisi par le support : la frise ne montre pas le
+  // créateur à un CLIENT (lireTicket le lui cache)
+  const auteur = champs.demandeur ?? utilisateur.id;
   return {
     ...champs,
     numero,
@@ -187,16 +199,30 @@ export function preparerTicket(champs, utilisateur, { numero, domaine, maintenan
     demandeur: champs.demandeur ?? utilisateur.id,
     createur: utilisateur.id,
     canal: champs.canal ?? 'APPLICATION',
-    // Première entrée de l'historique : la création, base du jalon « Reçu » (cadrage 9.8)
+    // Technicien responsable du service, attribué automatiquement (décision du 10/12/2026). Le
+    // ticket reste NOUVEAU : il est désigné, pas encore pris en charge (jalon et délai inchangés).
+    technicien: responsable,
     historique: [
+      // Première entrée : la création, base du jalon « Reçu » (cadrage 9.8)
       {
-        // Le demandeur « signale l'incident », même saisi par le support : la frise ne montre pas
-        // le créateur à un CLIENT (lireTicket le lui cache)
-        auteur: champs.demandeur ?? utilisateur.id,
+        auteur,
         champ: 'statut',
         ancienneValeur: null,
         nouvelleValeur: 'NOUVEAU',
       },
+      // Le motif ATTRIBUTION_AUTOMATIQUE distingue cette attribution d'une attribution par le support
+      // (historiqueElements l'affiche « Attribué automatiquement à … », sans auteur)
+      ...(responsable
+        ? [
+            {
+              auteur,
+              champ: 'technicien',
+              ancienneValeur: null,
+              nouvelleValeur: responsable,
+              motif: ATTRIBUTION_AUTOMATIQUE,
+            },
+          ]
+        : []),
     ],
   };
 }
@@ -238,9 +264,15 @@ export async function creerTicket(donnees, utilisateur, piecesJointes = []) {
     // adresse introuvable (404)
     throw err.status === 404 ? new ErreurHttp(400, 'Service inconnu') : err;
   }
+  const responsable = await responsableDuService(champs.service);
   const numero = await prochainNumeroTicket();
   const ticket = await Ticket.create({
-    ...preparerTicket(champs, utilisateur, { numero, domaine, maintenant: new Date() }),
+    ...preparerTicket(champs, utilisateur, {
+      numero,
+      domaine,
+      maintenant: new Date(),
+      responsable,
+    }),
     piecesJointes,
   });
   // Le ticket est enregistré : une panne de notification ne doit pas faire échouer la création
@@ -263,6 +295,13 @@ export async function creerTicket(donnees, utilisateur, piecesJointes = []) {
   emettre(roomsConcernes(ticket), 'ticket:cree', { _id: String(ticket._id) });
   // Un ticket de plus dans la file : les tickets moins prioritaires reculent (VIGIE-41)
   await signalerFileModifiee();
+  // Rafale de tickets sur ce service : le support est alerté (VIGIE-42). Une panne de la détection
+  // ne doit pas faire échouer une création déjà enregistrée.
+  try {
+    await alerterSiRafale(ticket.service);
+  } catch (err) {
+    console.error('Détection de panne impossible :', err);
+  }
   // Relecture sans jalon : créer un ticket n'est pas l'avoir « vu » (cadrage 9.8), y compris pour
   // un GESTIONNAIRE qui le crée pour un tiers
   return lireTicket(ticket._id, utilisateur, { marquerVu: false });
@@ -271,7 +310,7 @@ export async function creerTicket(donnees, utilisateur, piecesJointes = []) {
 // Rooms prévenues d'une modification : la fiche ouverte, le support, le pilotage, et « Mes
 // demandes » du demandeur, des suiveurs et des personnes en copie (VIGIE-18). L'événement ne
 // contient que l'identifiant et le statut : chacun recharge par l'API, qui applique ses droits.
-function signalerModification(
+export function signalerModification(
   ticket,
   rooms = [roomTicket(ticket._id), ROOM_SUPPORT, ROOM_PILOTAGE, ...roomsConcernes(ticket)],
 ) {
@@ -396,6 +435,8 @@ export async function lireTicket(id, utilisateur, { marquerVu = true } = {}) {
   if (!ROLES_SUPPORT.includes(utilisateur.role) && utilisateur.role !== 'LECTEUR') {
     delete ticket.canal;
     delete ticket.createur;
+    // L'issue Jira (VIGIE-54) est un outil de l'équipe de développement, pas une information du client
+    delete ticket.jiraIssue;
   }
   return avecReference(ticket);
 }
@@ -487,11 +528,14 @@ export async function prendreEnCharge(id, utilisateur) {
   }
   const maintenant = new Date();
   // createdAt ne change jamais : le lire avant l'écriture conditionnelle ne crée pas de course
-  const actuel = await Ticket.findById(id).select('createdAt').lean();
+  // technicien : celui désigné automatiquement par le service, ou null (décision du 10/12/2026)
+  const actuel = await Ticket.findById(id).select('createdAt technicien').lean();
   if (!actuel) throw new ErreurHttp(404, 'Ticket introuvable');
+  // Un ticket NOUVEAU désigné à un collègue reste prenable par tout le support (une seule équipe).
+  // État attendu : toujours NOUVEAU et même technicien désigné, sinon 409.
   await appliquerTransition(
     id,
-    { statut: 'NOUVEAU', technicien: null },
+    { statut: 'NOUVEAU', technicien: actuel.technicien ?? null },
     {
       $set: {
         statut: 'EN_COURS',
@@ -505,7 +549,13 @@ export async function prendreEnCharge(id, utilisateur) {
         historique: {
           $each: [
             entreeHistorique(utilisateur, 'statut', 'NOUVEAU', 'EN_COURS', maintenant),
-            entreeHistorique(utilisateur, 'technicien', null, utilisateur.id, maintenant),
+            entreeHistorique(
+              utilisateur,
+              'technicien',
+              actuel.technicien ?? null,
+              utilisateur.id,
+              maintenant,
+            ),
           ],
         },
       },
@@ -711,8 +761,9 @@ export async function listerTickets(utilisateur, parametres = {}, maintenant = n
 // « À traiter » (VIGIE-31, fiche 07) : ce que le technicien doit traiter maintenant.
 // Chaque section s'appuie sur un index du schéma (cadrage 9.10) ; 50 lignes au plus par section,
 // les compteurs portent sur tous les tickets.
+// createdAt : l'étiquette « Panne probable » ne marque que les tickets de la rafale (VIGIE-42)
 const CHAMPS_FILE =
-  'numero titre service domaine statut prioriteFinale echeanceSla dateStatut demandeur suiveurs';
+  'numero titre service domaine statut prioriteFinale echeanceSla dateStatut demandeur suiveurs createdAt';
 const FILE_MAX = 50;
 
 // Une ligne de tableau : champs affichés, niveau SLA et nombre de personnes concernées

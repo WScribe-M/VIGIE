@@ -8,6 +8,7 @@ const {
   notifierAlerteSla,
   notifierChangementStatut,
   notifierCreationPourTiers,
+  notifierEtatService,
   notifierRelance,
   prevenirChangementStatut,
 } = await import('../../src/services/notificationService.js');
@@ -333,5 +334,71 @@ describe('prevenirChangementStatut : panne de notification (VIGIE-22)', () => {
     });
     assert.equal(journal.mock.callCount(), 1);
     assert.deepEqual(emails, [['t1', 'g1']]);
+  });
+});
+
+describe('notifierEtatService : perturbation et rétablissement d’un service (VIGIE-42)', () => {
+  const COMPTES_ETAT = [
+    { _id: 'c1', role: 'CLIENT', actif: true },
+    { _id: 'c2', role: 'CLIENT', actif: true },
+    { _id: 'c3', role: 'CLIENT', actif: false },
+    { _id: 'g1', role: 'GESTIONNAIRE', actif: true },
+  ];
+  function modelesEtat() {
+    const enregistrees = [];
+    return {
+      enregistrees,
+      modeles: {
+        User: {
+          find: (filtre) => ({
+            select: () => ({
+              lean: async () =>
+                COMPTES_ETAT.filter((c) => c.role === filtre.role && c.actif === filtre.actif),
+            }),
+          }),
+        },
+        Notification: {
+          insertMany: async (docs) => {
+            const avecId = docs.map((doc, i) => ({ _id: `n${i}`, lu: false, date: 'd', ...doc }));
+            enregistrees.push(...avecId);
+            return avecId;
+          },
+        },
+      },
+    };
+  }
+  const SERVICE = { _id: 's1', nom: 'Messagerie', etat: 'PERTURBE', message: 'Envoi bloqué' };
+
+  it('prévient tous les clients actifs, jamais le support', async () => {
+    const { enregistrees, modeles } = modelesEtat();
+    const emis = [];
+    await notifierEtatService(SERVICE, { modeles, diffuser: (...args) => emis.push(args) });
+    assert.deepEqual(
+      enregistrees.map((n) => n.destinataire),
+      ['c1', 'c2'],
+    );
+    assert.equal(enregistrees[0].type, 'SERVICE_PERTURBE');
+    assert.equal(enregistrees[0].message, 'Envoi bloqué');
+    assert.deepEqual(
+      emis.map(([room, evenement]) => [room, evenement]),
+      [
+        ['user:c1', 'notification:nouvelle'],
+        ['user:c2', 'notification:nouvelle'],
+      ],
+    );
+    // Forme envoyée au client : le service et le message, sans ticket
+    const [, , envoyee] = emis[0];
+    assert.equal(envoyee.ticket, null);
+    assert.deepEqual(envoyee.service, { _id: 's1', nom: 'Messagerie' });
+    assert.equal(envoyee.message, 'Envoi bloqué');
+  });
+
+  it('rétablissement : type SERVICE_RETABLI', async () => {
+    const { enregistrees, modeles } = modelesEtat();
+    await notifierEtatService(
+      { ...SERVICE, etat: 'OPERATIONNEL' },
+      { modeles, diffuser: () => {} },
+    );
+    assert.equal(enregistrees[0].type, 'SERVICE_RETABLI');
   });
 });

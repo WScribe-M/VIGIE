@@ -31,7 +31,7 @@ Besoins :
 
 Libellés affichés dans l'interface : **Client** (`CLIENT`), **Gestionnaire** (`GESTIONNAIRE`), **Administrateur** (`ADMIN`), **Lecteur** (`LECTEUR`).
 
-**Visibilité** : un `CLIENT` ne voit que les tickets qu'il a créés et ceux où il est suiveur ou en copie. Être suiveur ou en copie est une relation propre à un ticket, pas un rôle : lecture de ce ticket et notifications. Le `GESTIONNAIRE` voit tous les tickets ; le `LECTEUR` les voit tous sans pouvoir les modifier.
+**Visibilité** : un `CLIENT` ne voit que les tickets qu'il a créés et ceux où il est suiveur ou en copie. Être suiveur ou en copie est une relation propre à un ticket, pas un rôle : lecture de ce ticket, commentaires dans ses échanges et notifications (décision du 09/12 : une personne en copie commente comme un suiveur). La contestation et la note de satisfaction restent réservées au demandeur, et les notes internes ne leur sont jamais visibles. Le `GESTIONNAIRE` voit tous les tickets ; le `LECTEUR` les voit tous sans pouvoir les modifier.
 
 ## 3. Fonctionnalités
 
@@ -63,7 +63,7 @@ Libellés affichés dans l'interface : **Client** (`CLIENT`), **Gestionnaire** (
 Aucun retour vers `NOUVEAU`. Chaque transition ajoute une entrée dans l'historique.
 
 - **Catalogue de services** : le client choisit un service dans son vocabulaire (VPN, Messagerie, ERP, Imprimante, Poste de travail, « Autre / je ne sais pas »). Chaque service est lié par l'admin à un domaine technique (réseau, infrastructure, applicatif, base de données) : le domaine est déduit. Le technicien peut le corriger (tracé). « Autre » déclenche une qualification manuelle. Une seule équipe support.
-- **Priorité calculée** : déduite de l'impact et de l'urgence (matrice, section 9.1). Le gestionnaire peut la requalifier, avec un **motif de 10 caractères minimum** (VIGIE-5) ; c'est tracé. Libellés affichés : Basse, Moyenne, Haute, Critique.
+- **Priorité calculée** : déduite de l'impact et de l'urgence (matrice, section 9.1). Le gestionnaire peut la requalifier, avec un **motif facultatif** (VIGIE-5, décision du 10/12/2026) ; c'est tracé. Libellés affichés : Basse, Moyenne, Haute, Critique.
 - **Un seul technicien par ticket** : il s'assigne depuis la fiche du ticket, après l'avoir ouvert depuis « À traiter » (décision du 20/11), ou le responsable DSI le lui attribue. La prise en charge est **atomique**.
 - **Doublons** : à la saisie du titre, suggestions de tickets ouverts similaires et bouton « Je suis aussi concerné » (rattache comme suiveur). Le gestionnaire peut marquer un ticket comme doublon d'un autre : il passe `ABANDONNE` avec un lien, et son demandeur devient suiveur du ticket principal.
 - **Réouverture** : après `TERMINE`, le demandeur peut contester pendant **15 jours**. Motif obligatoire, retour `EN_COURS` chez le même technicien, notifié, tracé, SLA recalculé, compteur de réouvertures incrémenté. Passé ce délai, le bouton « Contester » n'est plus proposé et le client crée un nouveau ticket ; le ticket n'est pas verrouillé et le technicien peut toujours le rouvrir, avec un motif.
@@ -109,7 +109,7 @@ Authentification JWT pour le MVP, quatre rôles globaux : `ADMIN`, `GESTIONNAIRE
 ## 4. Architecture
 
 - **Full Stack JavaScript** : React.js → API REST Node.js/Express → MongoDB via Mongoose.
-- **Collections** : `users`, `services` (nom, domaine), `tickets` (service, domaine, impact, urgence, priorité calculée et finale, échéance SLA, suiveurs, copie, `doublonDe`, pièces jointes, commentaires, historique, index textuel sur titre et description), `notifications` (destinataire, type, ticket, lu, date).
+- **Collections** : `users`, `services` (nom, domaine, actif, état et message public, VIGIE-42), `tickets` (service, domaine, impact, urgence, priorité calculée et finale, échéance SLA, suiveurs, copie, `doublonDe`, pièces jointes, commentaires, historique, index textuel sur titre et description), `notifications` (destinataire, type, ticket ou service, lu, date).
 - **SLA** : tâche planifiée côté serveur qui calcule le niveau d'alerte et le diffuse via Socket.io.
 - **Concurrence** : prise en charge par `findOneAndUpdate` conditionnel (« pas encore assigné ») ; le second technicien reçoit `409` « Déjà pris par… ». Les autres écritures utilisent le contrôle de version de Mongoose. La présence est une aide visuelle, pas un verrou.
 - **Données de démonstration** : `npm run seed` génère environ 300 tickets sur 6 mois, un historique cohérent et un compte par rôle.
@@ -141,7 +141,8 @@ Authentification JWT pour le MVP, quatre rôles globaux : `ADMIN`, `GESTIONNAIRE
 | `ecriture:debut` / `ecriture:fin`      | client   | `ticket:<id>`, ou `ticket:<id>:interne` pendant une note interne (`ticketId`, `interne` ; auteur ajouté par le serveur) | « … est en train d'écrire… » (éphémère)                                 |
 | `ticket:rejoindre` / `ticket:quitter`  | client   | `ticket:<id>` (`ticketId`, accusé de réception)                                                                         | Entrer dans la room du ticket ou en sortir (droits vérifiés, VIGIE-12)  |
 | `presence:arrivee` / `presence:depart` | serveur  | `ticket:<id>`                                                                                                           | Avatars « consultent aussi ce ticket » (éphémère)                       |
-| `service:etat`                         | serveur  | tous les connectés                                                                                                      | État des services (VIGIE-42, section 9.8)                               |
+| `service:etat`                         | serveur  | tous les connectés (`{ _id, etat }`)                                                                                    | État des services relu par l'API (VIGIE-42, section 9.8)                |
+| `panne:detectee`                       | serveur  | `support` (service, nombre de tickets, fenêtre ; aucun ticket)                                                          | Bandeau « Panne probable » dans « À traiter » et toast (VIGIE-42)       |
 | `notification:nouvelle`                | serveur  | `user:<id>`                                                                                                             | Compteur de la cloche, panneau de notifications                         |
 
 Les événements émis par le client sont **éphémères** ; toute modification passe par l'API REST, puis le serveur émet.
@@ -158,7 +159,7 @@ Les événements émis par le client sont **éphémères** ; toute modification 
 
 ## 7. Hors périmètre (Won't)
 
-OIDC / IAM externe, SLA avancés, multi-équipes, assignation automatique par compétence, jours fériés dans le calcul SLA, scan antivirus des pièces jointes, assistant IA de résolution (RAG, section 9.9).
+OIDC / IAM externe, SLA avancés, multi-équipes, assignation automatique par compétence (seule l'attribution au technicien responsable du service est faite, décision du 10/12/2026), jours fériés dans le calcul SLA, scan antivirus des pièces jointes, assistant IA de résolution (RAG, section 9.9).
 
 ## 8. Ordre d'abandon en cas de manque de temps
 
@@ -187,7 +188,7 @@ Décision du 09/12 : « Moi seul » + « Je suis bloqué » passe de Moyenne (3 
 - Comptés en **heures ouvrées** : du lundi au vendredi, de 9 h à 18 h. Jours fériés hors périmètre.
 - Alerte **orange à 75 %** du délai écoulé, **rouge à 100 %** (Critique : orange à 3 h).
 - Suspendu en `EN_ATTENTE_DEMANDEUR`.
-- **Requalification de la priorité** (décision du 20/11, VIGIE-5) : nouveau délai complet de la nouvelle priorité, compté **à partir de la requalification**, en heures ouvrées. Un ticket passé en Critique a donc 4 h ouvrées pour être résolu, même s’il est ouvert depuis deux jours. Le risque de « remettre le compteur à zéro » est encadré par le motif obligatoire (10 caractères), la trace dans l’historique et l’indicateur de requalifications (VIGIE-26).
+- **Requalification de la priorité** (décision du 20/11, VIGIE-5) : nouveau délai complet de la nouvelle priorité, compté **à partir de la requalification**, en heures ouvrées. Un ticket passé en Critique a donc 4 h ouvrées pour être résolu, même s’il est ouvert depuis deux jours. Le risque de « remettre le compteur à zéro » est encadré par la trace dans l’historique (auteur, date, ancienne et nouvelle priorité ; motif facultatif depuis le 10/12/2026) et l’indicateur de requalifications (VIGIE-26).
 - **Suspension** (VIGIE-20) : à la sortie d'`EN_ATTENTE_DEMANDEUR`, l'échéance est repoussée du temps passé en attente, compté en **minutes ouvrées** comme le délai (une attente du vendredi 17 h au lundi 10 h coûte 2 h, pas 65 h), et le niveau d'alerte déjà envoyé est conservé s'il vaut encore pour la nouvelle échéance (le plus faible des deux) : une alerte n'est jamais renvoyée pour un même niveau. Une requalification pendant l'attente calcule le délai complet de la nouvelle priorité depuis l'entrée en attente (`dateStatut` ne change pas : « Suspendu depuis… » et l'ordre de l'onglet « En attente » restent justes) ; la reprise ajoute ensuite toute l'attente.
 - **Alertes** (VIGIE-20) : une tâche planifiée (toutes les `SLA_CHECK_INTERVAL_SECONDS`, 60 par défaut) alerte au passage à ORANGE puis à ROUGE, jamais deux fois pour un même niveau (`niveauAlerteSla`). Destinataire : le technicien du ticket s'il est un gestionnaire actif ; sinon (ticket `NOUVEAU`, technicien ADMIN ou désactivé), tous les gestionnaires actifs ; jamais l'ADMIN. Chaque alerte est une notification `ALERTE_SLA` enregistrée en base (donc retrouvée hors ligne), plus un `ticket:modifie` vers `support` et `pilotage` pour mettre les badges à jour. Un ticket en attente du demandeur ou clos n'alerte pas.
 - Horaires et seuil paramétrables (`SLA_WORK_DAYS`, `SLA_WORK_START`, `SLA_WORK_END`, `SLA_WARNING_RATIO`).
@@ -226,6 +227,8 @@ Plan B si les titres sont jugés trop sensibles : service, statut, date et nombr
 
 ### 9.8 Suivi de la prise en charge et panne collective (VIGIE-41, VIGIE-42)
 
+**Technicien responsable du service (décision du 10/12/2026)** : chaque service peut avoir un technicien responsable (un GESTIONNAIRE actif, choisi par l'administrateur). Un nouveau ticket de ce service lui est attribué automatiquement mais **reste Nouveau** : il est désigné, pas pris en charge. Le jalon « Pris en charge », le délai de prise en charge (pilotage) et la position dans la file ne changent pas. Tout le support peut encore prendre le ticket (« Me l’assigner ») ; le technicien désigné lit « Prendre en charge ». Un service sans responsable, ou dont le responsable est désactivé : ticket non assigné, comme avant.
+
 Deux fonctionnalités `Could` (lot 4), ajoutées pour répondre plus finement à deux besoins de la section 1.
 
 **Suivi de la prise en charge (VIGIE-41)** : « chacun suit l'avancement d'une demande ». Un statut `NOUVEAU` qui dure ne dit rien au client, qui relance alors par téléphone ou par e-mail : exactement ce que VIGIE doit remplacer.
@@ -237,10 +240,14 @@ Deux fonctionnalités `Could` (lot 4), ajoutées pour répondre plus finement à
 
 **Panne collective (VIGIE-42)** : « une même panne signalée par plusieurs personnes ne génère pas autant de tickets ». Complète VIGIE-15 (doublons par titre) par une détection par service et par volume, avant même la saisie du titre.
 
-- Panne probable : au moins **5 tickets** ouverts sur un même service en **30 minutes** (`PANNE_SEUIL_TICKETS`, `PANNE_FENETRE_MINUTES`). Le service « Autre / je ne sais pas » est exclu.
-- Bandeau dans le formulaire de création avec « Je suis aussi concerné » (suiveur du ticket le plus ancien de la rafale). Il n'affiche que le **service, l'heure de début et le nombre de personnes concernées** et ne bloque pas la création d'un ticket.
-- Alerte en direct des gestionnaires (room `support`) ; les rattachements comptent dans les doublons évités.
-- **État des services** (intégré à VIGIE-42 le 19/11) : un gestionnaire confirme la panne détectée et écrit un **message public** obligatoire ; le service passe « Perturbé » (bandeau et écran « État des services »), puis « Opérationnel » quand il est déclaré rétabli. Diffusé à tous par `service:status`.
+- **Détection** : au moins **5 tickets** créés sur un même service en **30 minutes** (fenêtre glissante) et ni `TERMINE` ni `ABANDONNE` (`PANNE_SEUIL_TICKETS`, `PANNE_FENETRE_MINUTES` dans `.env`). Le service « Autre / je ne sais pas » et les services désactivés sont exclus. Aggregation Pipeline (`panneService.detecterPannes()`, index `{ service, createdAt }`), relancée à chaque création de ticket.
+- **La détection alerte, un humain confirme** (décision du 19/11) : la rafale n'alerte que les gestionnaires (room `support`, `panne:detectee`, bandeau « Panne probable : Messagerie, 7 tickets en 30 min » dans « À traiter »), **une fois par fenêtre et par service** (`alertePanneLe`, écriture conditionnelle), et plus du tout une fois le service déclaré perturbé. Les clients ne voient rien tant que ce n'est pas confirmé.
+- **État des services** : un `GESTIONNAIRE` ou un `ADMIN` signale une perturbation (après une rafale ou sans) avec un **message public obligatoire** ; le service passe `PERTURBE`. « Déclarer rétabli » le remet `OPERATIONNEL`, avec un message public obligatoire lui aussi. Écriture atomique (état attendu dans le filtre, `409` sinon). Champs `etat`, `etatMessage`, `etatDepuis`, `etatPar` sur `Service`. Diffusé à tous par `service:etat` ; chacun relit l'API.
+- **Service perturbé** : écran « État des services » visible de tous, carte de « Mes demandes », et bandeau non bloquant dans le formulaire de création (message public et nombre de personnes concernées, décision du 10/12 ; sans titre, description ni nom). « Je suis aussi concerné » réutilise la route de VIGIE-15 sur le **plus ancien ticket ouvert du service créé depuis le début de la perturbation moins une fenêtre** (la rafale qui l'a fait déclarer) ; sans ticket, pas de bouton. Les rattachements comptent dans les doublons évités (entrée d'historique `concerne`).
+- **Visibilité** : la colonne « Incidents en cours » ne montre que les tickets que la personne peut voir (`filtreTicketsVisibles`) : un client ne voit que les siens.
+- Pas de rattachement automatique d'un ticket créé malgré le bandeau (le support peut le marquer comme doublon, VIGIE-16), pas d'estimation de rétablissement.
+- **Notification « Services »** (décision du 10/12) : quand un service est déclaré perturbé puis rétabli, **tous les `CLIENT` actifs** reçoivent une notification dans la cloche (`SERVICE_PERTURBE`, `SERVICE_RETABLI`, avec le message public), sans e-mail ; le support, qui fait le changement, n'en reçoit pas. VIGIE sert **une seule entreprise** (la DSI et ses utilisateurs) : une panne les concerne tous. Si l'application servait plusieurs entreprises, il faudrait une `organisation` sur les utilisateurs et les services, et ne prévenir que les clients de la même organisation.
+- **Toast « Panne probable »** (décision du 10/12) : à la détection, chaque gestionnaire connecté reçoit aussi un toast sur toute page (« Panne probable · Messagerie », « 7 tickets en 30 min »), qui ouvre « À traiter ». Il n'est pas enregistré dans la cloche.
 
 Les seuils (5 tickets en 30 min, 90 jours, 10 tickets minimum) sont des valeurs de départ, à ajuster avec les données du seed.
 
@@ -282,7 +289,7 @@ Le handoff de design du 17 nov. 2026 a été transféré dans le code (`client/s
 - **Une seule équipe support** : le toast « nouveau ticket » va à tous les gestionnaires, pas aux « gestionnaires du domaine » ; « À traiter » n'est pas filtrée par domaine.
 - **Suivi de la demande** : **4 jalons** — Reçu → Vu par le support → Pris en charge → Terminé (« Pris en charge » et « En cours » arrivent au même instant). La frise est codée **avec la fiche ticket (VIGIE-7)**, même sans VIGIE-41 (champ `vuParSupportLe`). En attente du demandeur : frise sur « Pris en charge » + « En attente de votre réponse ». Abandonné : pas de frise, un message avec le motif.
 - **Délai à la création** : pas de « Prise en charge sous 30 min » (promesse sans fondement : un ticket Critique a 4 h de SLA). On affiche l'**échéance SLA** : « Résolution prévue avant le 20/11 à 11 h ».
-- **Requalification de la priorité** : motif obligatoire de **10 caractères minimum** (VIGIE-5).
+- **Requalification de la priorité** : motif **facultatif** (VIGIE-5 ; obligatoire jusqu'à la décision du 10/12/2026).
 - **Menus par rôle** : ceux de `client/src/auth/roles.js`, complétés story par story ; pas de lien vers une page qui n'existe pas.
 - **Textes** : **formulations neutres**, sans accord (« Connexion réussie » plutôt que « Vous êtes connectée »).
 - **État des services** : fusionné dans **VIGIE-42** (section 9.8) ; un gestionnaire confirme la panne détectée et écrit le message public, le service passe « Perturbé » (bandeau et écran 10).

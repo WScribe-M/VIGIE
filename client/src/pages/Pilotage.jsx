@@ -4,6 +4,7 @@ import { appelerApi } from '../api.js';
 import { DelaisParDomaine } from '../composants/DelaisParDomaine.jsx';
 import { EmptyState, ErrorState, Skeleton } from '../composants/Etats.jsx';
 import { IndicateursQualite } from '../composants/IndicateursQualite.jsx';
+import { RequalificationsDemandeurs } from '../composants/RequalificationsDemandeurs.jsx';
 import { EvolutionHebdomadaire, VolumetrieCharge } from '../composants/VolumetrieCharge.jsx';
 import { StatusBadge } from '../composants/StatusBadge.jsx';
 import { PageHeader } from '../composants/PageHeader.jsx';
@@ -26,10 +27,11 @@ export function Pilotage() {
       appelerApi('/pilotage/delais'),
       appelerApi('/pilotage/qualite'),
       appelerApi('/pilotage/volumetrie'),
+      appelerApi('/pilotage/requalifications'),
     ])
-      .then(([compteurs, delais, qualite, volumetrie]) => {
+      .then(([compteurs, delais, qualite, volumetrie, requalifications]) => {
         if (numero !== derniereRequete.current) return;
-        setDonnees({ compteurs, delais, qualite, volumetrie });
+        setDonnees({ compteurs, delais, qualite, volumetrie, requalifications });
         setErreur(false);
       })
       .catch(() => {
@@ -156,6 +158,7 @@ export function Pilotage() {
           <>
             <VolumetrieCharge volumetrie={donnees.volumetrie} />
             <IndicateursQualite qualite={donnees.qualite} />
+            <RequalificationsDemandeurs demandeurs={donnees.requalifications.demandeurs} />
           </>
         )}
         {donnees && !erreur && <DelaisParDomaine {...donnees.delais} />}

@@ -1,11 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { IMPACTS, PRIORITES, URGENCES } from '../../src/models/constantes.js';
-import {
-  calculerPriorite,
-  MOTIF_MIN,
-  verifierRequalification,
-} from '../../src/services/prioriteService.js';
+import { calculerPriorite, verifierRequalification } from '../../src/services/prioriteService.js';
 
 describe('calculerPriorite (matrice impact × urgence, cadrage 9.1)', () => {
   // Recopie du tableau du cadrage : une erreur dans la matrice du code fait échouer le test
@@ -85,13 +81,17 @@ describe('verifierRequalification (VIGIE-5)', () => {
     refuse('HAUTE', { priorite: 'HAUTE', motif: MOTIF }, /déjà cette priorité/);
   });
 
-  it(`exige un motif d’au moins ${MOTIF_MIN} caractères, espaces non comptés`, () => {
-    const message = /Indiquez un motif \(10 caractères minimum\)\./;
-    refuse('MOYENNE', { priorite: 'HAUTE' }, message);
-    refuse('MOYENNE', { priorite: 'HAUTE', motif: '' }, message);
-    refuse('MOYENNE', { priorite: 'HAUTE', motif: 'x'.repeat(9) }, message);
-    refuse('MOYENNE', { priorite: 'HAUTE', motif: `   ${'x'.repeat(9)}      ` }, message);
-    assert.ok(verifierRequalification('MOYENNE', { priorite: 'HAUTE', motif: 'x'.repeat(10) }));
+  it('motif facultatif (décision du 10/12) : absent, vide ou blanc, rien n’est enregistré', () => {
+    for (const motif of [undefined, null, '', '    ']) {
+      assert.deepEqual(verifierRequalification('MOYENNE', { priorite: 'HAUTE', motif }), {
+        priorite: 'HAUTE',
+        motif: undefined,
+      });
+    }
+    assert.equal(
+      verifierRequalification('MOYENNE', { priorite: 'HAUTE', motif: 'court' }).motif,
+      'court',
+    );
   });
 
   it('limite le motif à 500 caractères', () => {

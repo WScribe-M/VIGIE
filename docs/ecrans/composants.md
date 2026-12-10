@@ -1,4 +1,4 @@
-# Composants
+﻿# Composants
 
 Catalogue des composants du design system. **Fait** = codé dans `client/src/composants/` et visible sur
 `/styleguide` (en développement) : c'est alors le code qui fait foi. **À faire** = à construire d'après cette
@@ -7,32 +7,34 @@ fiche et sa capture, puis à ajouter à `/styleguide`.
 États génériques : par défaut · survol · focus clavier · actif · désactivé · erreur · chargement.
 Couleurs : uniquement les tokens de `client/src/styles/tokens.css`.
 
-| Composant                                                                   | État     | Capture                                           |
-| --------------------------------------------------------------------------- | -------- | ------------------------------------------------- |
-| Button, IconButton, CopierLienTicket (VIGIE-51)                             | **Fait** | `composants-03-boutons.png`, `/styleguide`        |
-| StatusBadge, PriorityBadge, SlaBadge                                        | **Fait** | voir `/styleguide`                                |
-| Avatar                                                                      | **Fait** | `composants-03-echanges.png`                      |
-| Sidebar (barre haute sous 768 px)                                           | **Fait** | `composants-03-barre-laterale-et-en-tete.png`     |
-| TextField, TextArea (SearchField, FileDrop : à faire)                       | **Fait** | `composants-03-champs.png`                        |
-| ServiceSelect                                                               | À faire  | `composants-03-liste-de-choix.png`                |
-| ChoiceCard (ChoiceGroup), DelayEstimate                                     | **Fait** | `composants-03-cartes-impact-et-urgence.png`      |
-| DuplicatePanel                                                              | **Fait** | `composants-03-suggestion-de-doublon.png`         |
-| TicketRow                                                                   | À faire  | `composants-03-ligne-de-ticket.png`               |
-| TicketCard                                                                  | À faire  | `composants-03-carte-de-ticket.png`               |
-| ProgressTracker                                                             | **Fait** | `composants-03-suivi-davancement.png`             |
-| TimelineItem                                                                | **Fait** | `composants-03-frise.png`                         |
-| CommentBubble (VIGIE-52 ; variante « Note interne » : VIGIE-47)             | **Fait** | `composants-03-echanges.png`                      |
-| TypingIndicator (VIGIE-13)                                                  | **Fait** | `composants-03-echanges.png`                      |
-| PresenceAvatars (VIGIE-17)                                                  | **Fait** | `composants-03-echanges.png`                      |
-| NotificationBell, NotificationPanel (panneau simple, sans filtres par type) | **Fait** | `composants-03-notifications.png`                 |
-| Toast (variante « nouveau ticket » ; succès et erreur : à faire)            | **Fait** | `composants-03-toasts.png`                        |
-| Tabs, PuceFiltre, Pagination                                                | **Fait** | `composants-onglets-souligne.png` (VIGIE-50)      |
-| KpiCard                                                                     | À faire  | `composants-03-chiffres-cles.png`                 |
-| Charts                                                                      | À faire  | `composants-03-graphiques.png`                    |
-| DelaisParDomaine (barres « Délais moyens par domaine », VIGIE-24)           | **Fait** | `composants-03-graphiques.png`                    |
-| Modal (et menu « Changer le statut » : MenuStatut)                          | **Fait** | `composants-03-modales.png`                       |
-| EmptyState, ErrorState, Skeleton                                            | **Fait** | `composants-03-etats-vides-erreur-chargement.png` |
-| PageHeader (retour + avatar ; recherche, cloche : à faire)                  | **Fait** | `composants-03-barre-laterale-et-en-tete.png`     |
+| Composant                                                                     | État     | Capture                                                   |
+| ----------------------------------------------------------------------------- | -------- | --------------------------------------------------------- |
+| Button, IconButton, CopierLienTicket (VIGIE-51)                               | **Fait** | `composants-03-boutons.png`                               |
+| StatusBadge, PriorityBadge, SlaBadge                                          | **Fait** | voir `/styleguide`                                        |
+| Avatar                                                                        | **Fait** | `composants-03-echanges.png`                              |
+| Sidebar (barre haute sous 768 px)                                             | **Fait** | `composants-03-barre-laterale-et-en-tete.png`             |
+| TextField, TextArea (SearchField, FileDrop : à faire)                         | **Fait** | `composants-03-champs.png`                                |
+| ServiceSelect                                                                 | À faire  | `composants-03-liste-de-choix.png`                        |
+| ChoiceCard (ChoiceGroup), DelayEstimate                                       | **Fait** | `composants-03-cartes-impact-et-urgence.png`              |
+| DuplicatePanel                                                                | **Fait** | `composants-03-suggestion-de-doublon.png`                 |
+| EtatServiceBadge, BandeauPerturbation, FenetreEtatService (VIGIE-42)          | **Fait** | `10-etat-des-services.png`, `02-mes-demandes-desktop.png` |
+| CarteEtatServices, AlertesPanne (VIGIE-42, liés à l'API : hors `/styleguide`) | **Fait** | `02-mes-demandes-desktop.png`                             |
+| TicketRow                                                                     | À faire  | `composants-03-ligne-de-ticket.png`                       |
+| TicketCard                                                                    | À faire  | `composants-03-carte-de-ticket.png`                       |
+| ProgressTracker                                                               | **Fait** | `composants-03-suivi-davancement.png`                     |
+| TimelineItem                                                                  | **Fait** | `composants-03-frise.png`                                 |
+| CommentBubble (VIGIE-52 ; variante « Note interne » : VIGIE-47)               | **Fait** | `composants-03-echanges.png`                              |
+| TypingIndicator (VIGIE-13)                                                    | **Fait** | `composants-03-echanges.png`                              |
+| PresenceAvatars (VIGIE-17)                                                    | **Fait** | `composants-03-echanges.png`                              |
+| NotificationBell, NotificationPanel (panneau simple, sans filtres par type)   | **Fait** | `composants-03-notifications.png`                         |
+| Toast (« nouveau ticket », « panne probable » ; succès et erreur : à faire)   | **Fait** | `composants-03-toasts.png`                                |
+| Tabs, PuceFiltre, Pagination                                                  | **Fait** | `composants-onglets-souligne.png` (VIGIE-50)              |
+| KpiCard                                                                       | À faire  | `composants-03-chiffres-cles.png`                         |
+| Charts                                                                        | À faire  | `composants-03-graphiques.png`                            |
+| DelaisParDomaine (barres « Délais moyens par domaine », VIGIE-24)             | **Fait** | `composants-03-graphiques.png`                            |
+| Modal (et menu « Changer le statut » : MenuStatut)                            | **Fait** | `composants-03-modales.png`                               |
+| EmptyState, ErrorState, Skeleton                                              | **Fait** | `composants-03-etats-vides-erreur-chargement.png`         |
+| PageHeader (retour + avatar ; recherche, cloche : à faire)                    | **Fait** | `composants-03-barre-laterale-et-en-tete.png`             |
 
 ---
 
@@ -57,12 +59,17 @@ Couleurs : uniquement les tokens de `client/src/styles/tokens.css`.
 
 ## CopierLienTicket (VIGIE-51)
 
-IconButton `link` près de la référence `VIG-…` des fiches 05 et 06. Infobulle
-« Copier le lien du ticket (Alt + Maj + L) » ; URL absolue et stable sans filtres.
-Succès : `check`, « Lien copié » visible pendant environ 2 secondes et annoncé par
-`aria-live="polite"` toujours présente, avec libellé du bouton inchangé. Si le presse-papiers est indisponible, afficher un message
-et un champ contenant l'URL, sélectionné pour copie manuelle. Raccourci inactif
-pendant la saisie. Variante de démonstration sur `/styleguide` (sans raccourci global).
+IconButton `link` près de la référence `VIG-…` des fiches 05 et 06.
+Infobulle « Copier le lien du ticket (Alt + Maj + L) » ; URL absolue
+et stable sans filtres.
+
+Succès : icône `check`, texte « Lien copié » pendant environ 2 secondes,
+annoncé par une région `aria-live="polite"` toujours présente.
+Le libellé accessible du bouton reste inchangé.
+
+Si le presse-papiers est indisponible, le lien est affiché et sélectionné
+pour permettre une copie manuelle. Le raccourci est désactivé pendant
+la saisie. Démonstration disponible dans `/styleguide`.
 
 ## ChampDemandeur (VIGIE-14)
 
@@ -104,6 +111,27 @@ service, ou « Autre / je ne sais pas ». » Désactivée : « Verrouillé aprè
 Voir [03](03-creer-un-ticket.md). Chargement : bordure Sable, rayon 14, marges 18, « Recherche de tickets
 similaires… » 13 Taupe + 2 squelettes (70 % et 45 %, 14 px). Aucun résultat : `info` 18, « Aucun ticket ouvert
 ne ressemble au vôtre. Continuez. »
+
+## État des services (VIGIE-42)
+
+Voir [10](10-etat-des-services.md), [02](02-mes-demandes.md), [03](03-creer-un-ticket.md) et [07](07-ma-file.md).
+
+- **EtatServiceBadge** : hauteur 26, marges 0 10, rayon 6, 13/600, icône 15. Opérationnel = `circle-check`
+  `--color-sla-ok-fg` sur `--color-feedback-success-bg` (écran 10) ou sans fond (`discret`, carte de « Mes
+  demandes ») ; Perturbé = `circle-alert` `--color-sla-proche-fg` sur `--color-sla-proche-bg`. Libellés de
+  `LIBELLES_ETAT_SERVICE` (`libelles.js`), icônes de `ICONES_ETAT_SERVICE` (`icones.js`).
+- **BandeauPerturbation** (formulaire de création, Client) : même allure que DuplicatePanel (bordure
+  `--color-brand-200`, fond `--color-brand-50`, rayon 14, marges 20) ; `activity` 20 Pétrole ; titre 16/600 ;
+  badge Perturbé + « depuis 09:40 » 12 Taupe ; message public du support dans un encadré blanc bordé Sable,
+  rayon 10, 14/20 ; bouton Secondaire sm « Je suis aussi concerné » (`users`), remplacé après le rattachement par
+  la pastille « Vous suivez maintenant VIG-0027 · 8 personnes concernées. Voir le ticket ». Placé dans une
+  région `aria-live="polite"`.
+- **FenetreEtatService** : Modal avec une zone de texte « Message public * » (500 caractères, compteur) ;
+  Secondaire « Annuler » + Primaire « Signaler la perturbation » ou « Déclarer rétabli » (→ « Enregistrement… »).
+- **CarteEtatServices** (« Mes demandes ») et **AlertesPanne** (« À traiter ») : décrits dans leurs fiches ; ils
+  lisent l'API, ils ne figurent donc pas sur `/styleguide`.
+- **EncartIncident** (fiche 06) et **EtiquetteIncident** (fiches 07, 08) : ticket qui fait partie d'une panne
+  probable ou d'un service perturbé (décision du 10/12), calculé par `useIncidentsServices`. Sur `/styleguide`.
 
 ## TicketRow
 
@@ -247,7 +275,7 @@ infobulle fond `--color-neutral-900`, texte `--color-neutral-50`, rayon 8, marge
 Largeur 480, rayon 20, marges 24, écart 14, `--shadow-lg`, voile `--color-overlay` ; **focus piégé, Échap
 ferme**, retour du focus ; titre 20/28/600 ; texte 14/20 `--color-neutral-700` ; actions à droite (Secondaire
 puis principale). Variantes : confirmation (« Prendre en charge INC-1027 ? ») ; motif obligatoire
-(« Requalifier la priorité », motif ≥ 10 caractères) ; destructive (bouton Danger « Désactiver le compte »).
+(« Requalifier la priorité », motif facultatif) ; destructive (bouton Danger « Désactiver le compte »).
 
 ## EmptyState, ErrorState, Skeleton
 

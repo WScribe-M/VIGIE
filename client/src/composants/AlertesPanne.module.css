@@ -1,0 +1,51 @@
+/* Alertes « Panne probable » de « À traiter » (VIGIE-42) : bandeau d'avertissement, comme le bandeau
+   d'erreur de la fiche 03 (marges 12 × 14, rayon 10, icône 18) */
+
+/* Région toujours présente (aria-live) mais sans boîte : vide, elle n'ajoute pas d'écart à la page ;
+   chaque alerte prend l'écart de la page */
+.alertes {
+  display: contents;
+}
+
+.alerte {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: var(--space-3) 14px;
+  border-radius: var(--radius-md);
+  background: var(--color-feedback-warning-bg);
+  color: var(--color-feedback-warning-fg);
+}
+
+.alerte > svg {
+  flex-shrink: 0;
+}
+
+/* Alerte arrivée en direct : même étiquette que les lignes de « À traiter » (fiche 07) */
+.nouveau {
+  padding: 1px 6px;
+  border-radius: var(--radius-xs);
+  background: var(--color-brand-200);
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--color-brand-700);
+  white-space: nowrap;
+}
+
+.texte {
+  flex: 1;
+  margin: 0;
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.lien {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 600;
+  color: inherit;
+  white-space: nowrap;
+}

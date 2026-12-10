@@ -1,7 +1,6 @@
 import {
   Calendar,
   CalendarCheck,
-  Check,
   CircleAlert,
   Clock,
   Flag,
@@ -11,6 +10,7 @@ import {
   Monitor,
   PenLine,
   RotateCcw,
+  SquareArrowOutUpRight,
   Ticket,
   User,
   UserRound,
@@ -40,6 +40,8 @@ import { ICONES_CANAL, IconeService, TRAIT_ICONE } from '../styles/icones.js';
 import { LIBELLES_CANAL, LIBELLES_DOMAINE, LIBELLES_PRIORITE } from '../styles/libelles.js';
 import { socket } from '../tempsReel/socket.js';
 import { useEcritureEnDirect } from '../tempsReel/useEcritureEnDirect.js';
+import { useIncidentsServices } from '../tempsReel/useIncidentsServices.js';
+import { EncartIncident } from '../composants/IncidentService.jsx';
 import { formaterDateHeure, formaterEcheance, formaterJourMois } from '../utils/dates.js';
 import styles from './FicheTicket.module.css';
 
@@ -147,31 +149,16 @@ function suiviDuTicket(ticket) {
   return { jalons, message };
 }
 
-// Barre d'actions du support (fiche 06) : prise en charge et changement de statut
-function ActionsSupport({ ticket, utilisateur, onAction, enCours }) {
-  const prisParMoi = ticket.technicien?._id === utilisateur.id;
-  // Ticket abandonné qu'on n'a pas pris : aucune action, donc pas de barre (sinon une carte blanche
-  // vide s'affiche sous le titre). Un ticket terminé garde « Rouvrir le ticket » (VIGIE-30), pour
-  // tout le support et pas seulement son technicien.
-  const aucuneAction = ticket.statut === 'ABANDONNE' && !prisParMoi;
+// Barre d'actions du support (fiche 06) : changement de statut, requalification, doublon.
+// La prise en charge se fait par « Me l'assigner », à côté de « Technicien » (décision du
+// 10/12/2026) : « Prendre en charge » et « Pris en charge par vous » ont été retirés de la barre.
+function ActionsSupport({ ticket, onAction, enCours }) {
+  // Sans aucune action (ticket abandonné sans transition possible), pas de barre : sinon une
+  // carte blanche vide s'affiche sous le titre. Un ticket terminé garde « Rouvrir le ticket » (VIGIE-30).
+  const aucuneAction = ticket.statut === 'ABANDONNE' && !ticket.transitionsPossibles?.length;
   if (aucuneAction) return null;
   return (
     <div className={styles.actions}>
-      {ticket.statut === 'NOUVEAU' ? (
-        <Button
-          chargement={enCours === 'prise' && 'Prise en charge…'}
-          onClick={() => onAction('prise')}
-        >
-          Prendre en charge
-        </Button>
-      ) : (
-        prisParMoi && (
-          <span className={styles.prisParMoi}>
-            <Check {...ICONE_16} />
-            Pris en charge par vous
-          </span>
-        )
-      )}
       {ticket.transitionsPossibles?.length > 0 && (
         <MenuStatut
           statut={ticket.statut}
@@ -241,6 +228,9 @@ export function FicheTicket() {
   const [presence, setPresence] = useState({ ticketId: null, personnes: [] });
 
   const support = ROLES_SUPPORT.includes(utilisateur.role);
+  // Panne en cours sur le service du ticket (VIGIE-42, décision du 10/12) : vue du support et du
+  // Lecteur (fiche 06) ; le client est prévenu par la cloche et l'écran « État des services »
+  const incidentDe = useIncidentsServices(utilisateur.role);
   // « … est en train d'écrire… » (VIGIE-13) : éphémère, relayé par Socket.io, rien en base
   const { ecrivent, signalerSaisie, arreterSaisie } = useEcritureEnDirect(id, utilisateur.id);
   // Retour vers la liste d'où l'on vient (« Tous les tickets » avec ses filtres), sinon vers
@@ -368,7 +358,16 @@ export function FicheTicket() {
 
   function surAction(type, statut) {
     if (type === 'prise') {
-      executer('prise', `/tickets/${id}/prise-en-charge`, { methode: 'POST' });
+      // « Me l'assigner » : un ticket NOUVEAU passe par la prise en charge atomique (VIGIE-8, 409 si
+      // un collègue l'a pris avant) ; un ticket déjà suivi par un autre se réattribue (VIGIE-29)
+      if (ticket.statut === 'NOUVEAU') {
+        executer('prise', `/tickets/${id}/prise-en-charge`, { methode: 'POST' });
+      } else {
+        executer('prise', `/tickets/${id}/technicien`, {
+          methode: 'PATCH',
+          corps: { technicienId: utilisateur.id },
+        });
+      }
     } else if (type === 'doublon') {
       setErreurAction(null);
       setModale('DOUBLON');
@@ -413,9 +412,7 @@ export function FicheTicket() {
     if (saisie.priorite === ticket.prioriteFinale) {
       manquants.priorite = 'Le ticket a déjà cette priorité.';
     }
-    if (saisie.motif.trim().length < MOTIF_MIN) {
-      manquants.motif = `Indiquez un motif (${MOTIF_MIN} caractères minimum).`;
-    }
+    // Motif facultatif depuis le 10/12 : le serveur n'enregistre rien s'il est vide
     setErreursSaisie(manquants);
     if (Object.keys(manquants).length) return;
 
@@ -506,6 +503,15 @@ export function FicheTicket() {
     const abandonne = ticket.statut === 'ABANDONNE';
     // Carte « Le problème est-il résolu ? » : le demandeur seul, pas les suiveurs (VIGIE-30)
     const contestable = !support && parMoi && ticket.statut === 'TERMINE';
+    // « Me l'assigner » (décision du 10/12/2026). Un ticket NOUVEAU se prend en charge par tout le
+    // support (GESTIONNAIRE, ADMIN), même désigné à quelqu'un par son service ; le technicien désigné
+    // lui-même lit « Prendre en charge ». Un ticket déjà suivi par un autre se réattribue, et seul un
+    // GESTIONNAIRE peut être technicien (VIGIE-29).
+    const designeAMoi = ticket.technicien?._id === utilisateur.id;
+    const peutSAssigner =
+      support &&
+      !STATUTS_CLOS.includes(ticket.statut) &&
+      (ticket.statut === 'NOUVEAU' || (!designeAMoi && utilisateur.role === 'GESTIONNAIRE'));
     contenu = (
       <div className={styles.page}>
         <div className={styles.entete}>
@@ -522,15 +528,9 @@ export function FicheTicket() {
             {support && <PriorityBadge priorite={ticket.prioriteFinale} />}
           </div>
         </div>
+        {utilisateur.role !== 'CLIENT' && <EncartIncident incident={incidentDe(ticket)} />}
 
-        {support && (
-          <ActionsSupport
-            ticket={ticket}
-            utilisateur={utilisateur}
-            onAction={surAction}
-            enCours={enCours}
-          />
-        )}
+        {support && <ActionsSupport ticket={ticket} onAction={surAction} enCours={enCours} />}
         {/* Attribution (VIGIE-29) : tout le support, tant que le ticket n'est pas clos */}
         {support && !STATUTS_CLOS.includes(ticket.statut) && (
           <section className={styles.carte} aria-label="Attribution du technicien">
@@ -648,7 +648,39 @@ export function FicheTicket() {
                   </>
                 )}
                 <Information icone={<User {...ICONE_16} />} libelle="Technicien">
-                  <Personne personne={ticket.technicien} />
+                  {/* Sans technicien : « Non assigné » laisse place à « Me l'assigner » au survol
+                      et au focus clavier (décision du 10/12/2026) ; le nom lu reste l'action */}
+                  {peutSAssigner && !ticket.technicien ? (
+                    <button
+                      type="button"
+                      className={styles.assignerAuSurvol}
+                      aria-label="Me l’assigner"
+                      disabled={Boolean(enCours)}
+                      onClick={() => surAction('prise')}
+                    >
+                      <span className={styles.auRepos}>
+                        {enCours === 'prise' ? 'Assignation…' : 'Non assigné'}
+                      </span>
+                      <span className={styles.auSurvol} aria-hidden="true">
+                        Me l’assigner
+                      </span>
+                    </button>
+                  ) : (
+                    <span className={styles.valeurAvecAction}>
+                      <Personne personne={ticket.technicien} />
+                      {peutSAssigner && (
+                        <Button
+                          variante="tertiaire"
+                          taille="sm"
+                          chargement={enCours === 'prise' && 'Assignation…'}
+                          disabled={Boolean(enCours)}
+                          onClick={() => surAction('prise')}
+                        >
+                          {designeAMoi ? 'Prendre en charge' : 'Me l’assigner'}
+                        </Button>
+                      )}
+                    </span>
+                  )}
                 </Information>
                 <Information icone={<Calendar {...ICONE_16} />} libelle="Signalé le">
                   {formaterDateHeure(ticket.createdAt)}
@@ -671,6 +703,19 @@ export function FicheTicket() {
                       </span>
                     ))}
                     )
+                  </Information>
+                )}
+                {/* VIGIE-54 : « Issue Jira · PROJ-123 », ouverte dans un nouvel onglet */}
+                {ticket.jiraIssue && (
+                  <Information icone={<SquareArrowOutUpRight {...ICONE_16} />} libelle="Issue Jira">
+                    <a
+                      href={ticket.jiraIssue.url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className={styles.lienTicket}
+                    >
+                      {ticket.jiraIssue.cle}
+                    </a>
                   </Information>
                 )}
                 {support && (
@@ -887,7 +932,7 @@ export function FicheTicket() {
         </p>
         <Select
           libelle="Nouvelle priorité"
-          obligatoire
+          facultatif
           value={saisie.priorite}
           onChange={modifierSaisie('priorite')}
           erreur={erreursSaisie.priorite}

@@ -104,6 +104,11 @@ const ticketSchema = new mongoose.Schema(
     suiveurs: [{ type: ObjectId, ref: 'User' }],
     enCopie: [{ type: ObjectId, ref: 'User' }],
     doublonDe: { type: ObjectId, ref: 'Ticket', default: null },
+    // Issue créée dans le Jira de l'équipe de développement (VIGIE-54) : une seule par ticket
+    jiraIssue: {
+      type: new mongoose.Schema({ cle: String, url: String }, { _id: false }),
+      default: null,
+    },
 
     resolution: { type: resolutionSchema, default: null },
     satisfaction: { type: Number, min: 1, max: 5 },

@@ -63,6 +63,11 @@ function entierPositif(nom, defaut) {
 const uploadTailleMaxMo = entierPositif('UPLOAD_MAX_SIZE_MB', 5);
 const uploadNombreMax = entierPositif('UPLOAD_MAX_FILES', 5);
 
+// Panne collective (VIGIE-42, cadrage 9.8) : au moins PANNE_SEUIL_TICKETS tickets ouverts sur un même
+// service en PANNE_FENETRE_MINUTES minutes. Valeurs de départ (19/11), à ajuster avec les données.
+const panneSeuil = entierPositif('PANNE_SEUIL_TICKETS', 5);
+const panneFenetre = entierPositif('PANNE_FENETRE_MINUTES', 30);
+
 // Relances (VIGIE-21) : jours calendaires sans réponse avant de relancer le demandeur (3 par défaut)
 const relanceDelai = Number(process.env.REMINDER_DELAY_DAYS ?? 3);
 if (!Number.isInteger(relanceDelai) || relanceDelai < 1) {
@@ -75,6 +80,24 @@ if (!Number.isInteger(relanceDelai) || relanceDelai < 1) {
 // personnes par erreur.
 const smtpHote = process.env.SMTP_HOST?.trim();
 const smtpPort = entierPositif('SMTP_PORT', 587);
+
+// Issue Jira depuis un ticket (VIGIE-54) : l'intégration n'est active que si l'adresse, l'e-mail, le
+// jeton d'API et le projet sont renseignés. Préfixe JIRA_DEV_ : ces variables désignent le Jira de
+// l'équipe de développement, et ne se confondent pas avec un JIRA_TOKEN personnel de l'environnement.
+const jiraUrl = process.env.JIRA_DEV_URL?.trim().replace(/\/+$/, '');
+const jiraEmail = process.env.JIRA_DEV_EMAIL?.trim();
+const jiraJeton = process.env.JIRA_DEV_TOKEN?.trim();
+const jiraProjet = process.env.JIRA_DEV_PROJET?.trim();
+const jira =
+  jiraUrl && jiraEmail && jiraJeton && jiraProjet
+    ? {
+        url: jiraUrl,
+        email: jiraEmail,
+        jeton: jiraJeton,
+        projet: jiraProjet,
+        typeIssue: process.env.JIRA_DEV_TYPE_ISSUE?.trim() || 'Bug',
+      }
+    : null;
 
 export const config = {
   port: Number(process.env.PORT ?? 3000),
@@ -97,6 +120,7 @@ export const config = {
     intervalleAlerteSecondes: slaIntervalle,
   },
   relance: { delaiJours: relanceDelai },
+  panne: { seuilTickets: panneSeuil, fenetreMinutes: panneFenetre },
   email: {
     smtp: smtpHote
       ? {
@@ -111,4 +135,5 @@ export const config = {
       : null,
     expediteur: process.env.MAIL_FROM || 'VIGIE <no-reply@vigie.local>',
   },
+  jira,
 };

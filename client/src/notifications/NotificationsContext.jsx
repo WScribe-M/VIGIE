@@ -37,11 +37,24 @@ export function NotificationsProvider({ children }) {
         setToasts((liste) => [notification, ...liste].slice(0, TOASTS_MAX));
       }
     };
+    // Panne probable (VIGIE-42, décision du 10/12) : le support est prévenu par un toast sur toute
+    // page, en plus du bandeau de « À traiter ». Pas une notification enregistrée : elle n'entre ni
+    // dans la cloche ni dans le compteur. L'événement n'est émis que dans la room support.
+    const surPanne = (panne) => {
+      const toast = {
+        _id: `panne-${panne.service._id}-${Date.now()}`,
+        type: 'PANNE_PROBABLE',
+        panne,
+      };
+      setToasts((liste) => [toast, ...liste].slice(0, TOASTS_MAX));
+    };
     socket.on('connect', recharger);
     socket.on('notification:nouvelle', surNouvelle);
+    socket.on('panne:detectee', surPanne);
     return () => {
       socket.off('connect', recharger);
       socket.off('notification:nouvelle', surNouvelle);
+      socket.off('panne:detectee', surPanne);
     };
   }, [recharger]);
 
