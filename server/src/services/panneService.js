@@ -281,6 +281,10 @@ export function versLigneEtat(service, incidents, ticketSuivi, utilisateur) {
     // Jamais changé : l'état date de la création du service (« depuis le 14 nov. »)
     depuis: service.etatDepuis ?? service.createdAt ?? null,
     par: service.etatPar ? { prenom: service.etatPar.prenom, nom: service.etatPar.nom } : null,
+    // Tickets de la panne confirmée (fiche et listes du support, décision du 10/12) : ceux créés
+    // depuis cette date, la même que pour le ticket à rejoindre (filtreTicketSuivi)
+    debutIncidents:
+      etat === PERTURBE && service.etatDepuis ? debutFenetre(new Date(service.etatDepuis)) : null,
     incidents: incidents.slice(0, INCIDENTS_MAX).map((ticket) => ({
       _id: String(ticket._id),
       reference: formaterNumero(ticket.numero),

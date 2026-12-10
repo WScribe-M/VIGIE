@@ -116,6 +116,8 @@ Voir [10](10-etat-des-services.md), [02](02-mes-demandes.md), [03](03-creer-un-t
   Secondaire « Annuler » + Primaire « Signaler la perturbation » ou « Déclarer rétabli » (→ « Enregistrement… »).
 - **CarteEtatServices** (« Mes demandes ») et **AlertesPanne** (« À traiter ») : décrits dans leurs fiches ; ils
   lisent l'API, ils ne figurent donc pas sur `/styleguide`.
+- **EncartIncident** (fiche 06) et **EtiquetteIncident** (fiches 07, 08) : ticket qui fait partie d'une panne
+  probable ou d'un service perturbé (décision du 10/12), calculé par `useIncidentsServices`. Sur `/styleguide`.
 
 ## TicketRow
 

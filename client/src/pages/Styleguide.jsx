@@ -17,6 +17,7 @@ import {
 import { useState } from 'react';
 import { Avatar } from '../composants/Avatar.jsx';
 import { BandeauPerturbation } from '../composants/BandeauPerturbation.jsx';
+import { EncartIncident, EtiquetteIncident } from '../composants/IncidentService.jsx';
 import { Button, IconButton } from '../composants/Button.jsx';
 import { Select, TextArea, TextField } from '../composants/Champs.jsx';
 import { ChampDemandeur } from '../composants/ChampDemandeur.jsx';
@@ -743,6 +744,21 @@ const PERTURBATION_DEMO = {
   ticketSuivi: { _id: 'demo-1027', dejaConcerne: false, concernes: 7 },
 };
 
+// Panne d'un ticket (VIGIE-42) : encart de la fiche 06 et étiquette des listes
+const PANNE_DEMO = {
+  type: 'PANNE',
+  service: 'Messagerie',
+  tickets: 7,
+  fenetreMinutes: 30,
+  debut: new Date(Date.now() - 20 * 60 * 1000),
+};
+const PERTURBE_DEMO = {
+  type: 'PERTURBE',
+  service: 'Messagerie',
+  depuis: new Date(Date.now() - 10 * 60 * 1000),
+  message: 'Les envois de mails sont bloqués, l’équipe réseau intervient.',
+};
+
 function PerturbationDemo() {
   const [rejoint, setRejoint] = useState(null);
   const [fenetre, setFenetre] = useState(null);
@@ -759,6 +775,12 @@ function PerturbationDemo() {
         onRejoindre={() => setRejoint({ _id: 'demo-1027', reference: 'VIG-1027', concernes: 8 })}
       />
       <BandeauPerturbation service={{ ...PERTURBATION_DEMO, ticketSuivi: null }} />
+      <EncartIncident incident={PANNE_DEMO} />
+      <EncartIncident incident={PERTURBE_DEMO} />
+      <div className={styles.rangee}>
+        <EtiquetteIncident incident={PANNE_DEMO} />
+        <EtiquetteIncident incident={PERTURBE_DEMO} />
+      </div>
       <div className={styles.rangee}>
         <Button variante="secondaire" taille="sm" onClick={() => setFenetre('OPERATIONNEL')}>
           Signaler une perturbation
@@ -1123,7 +1145,7 @@ export function Styleguide() {
 
       <Bloc
         titre="État des services (VIGIE-42)"
-        note="EtatServiceBadge · BandeauPerturbation (service perturbé) · FenetreEtatService"
+        note="EtatServiceBadge · BandeauPerturbation (service perturbé) · FenetreEtatService · EncartIncident et EtiquetteIncident (ticket d'une panne)"
       >
         <PerturbationDemo />
       </Bloc>

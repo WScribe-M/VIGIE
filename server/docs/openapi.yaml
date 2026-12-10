@@ -2338,6 +2338,14 @@ components:
         nbIncidents:
           type: integer
           description: Nombre de tickets ouverts du service visibles par l'utilisateur.
+        debutIncidents:
+          type: string
+          format: date-time
+          nullable: true
+          description: >-
+            Service perturbé seulement : début de la perturbation moins `PANNE_FENETRE_MINUTES`. Les
+            tickets ouverts du service créés depuis font partie de la panne (encart de la fiche et
+            étiquette des listes du support, VIGIE-42).
         ticketSuivi:
           type: object
           nullable: true

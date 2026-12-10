@@ -413,6 +413,12 @@ describe('lecture de l’état des services', () => {
     assert.equal(JSON.stringify(ligne).includes(String(suiveurs[0])), false);
   });
 
+  it('debutIncidents : début de la perturbation moins une fenêtre, seulement si perturbé', () => {
+    const ligne = versLigneEtat(perturbe, [], null, GESTIONNAIRE);
+    assert.equal(ligne.debutIncidents.getTime(), depuis.getTime() - 30 * 60 * 1000);
+    assert.equal(versLigneEtat(VPN, [], null, GESTIONNAIRE).debutIncidents, null);
+  });
+
   it('dejaConcerne : le client suit déjà le ticket à rejoindre', () => {
     const ticketSuivi = { _id: new ObjectId(), demandeur: CLIENT.id, suiveurs: [] };
     assert.equal(versLigneEtat(perturbe, [], ticketSuivi, CLIENT).ticketSuivi.dejaConcerne, true);

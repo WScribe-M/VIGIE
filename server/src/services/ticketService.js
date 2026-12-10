@@ -720,8 +720,9 @@ export async function listerTickets(utilisateur, parametres = {}, maintenant = n
 // « À traiter » (VIGIE-31, fiche 07) : ce que le technicien doit traiter maintenant.
 // Chaque section s'appuie sur un index du schéma (cadrage 9.10) ; 50 lignes au plus par section,
 // les compteurs portent sur tous les tickets.
+// createdAt : l'étiquette « Panne probable » ne marque que les tickets de la rafale (VIGIE-42)
 const CHAMPS_FILE =
-  'numero titre service domaine statut prioriteFinale echeanceSla dateStatut demandeur suiveurs';
+  'numero titre service domaine statut prioriteFinale echeanceSla dateStatut demandeur suiveurs createdAt';
 const FILE_MAX = 50;
 
 // Une ligne de tableau : champs affichés, niveau SLA et nombre de personnes concernées

@@ -56,6 +56,9 @@ Contenu, colonne, écart 24 :
    **Toast** aussi (décision du 10/12), sur toute page du support : « En direct · à l’instant » ·
    « Panne probable · Messagerie » · « 7 tickets en 30 min », icône `activity` ; il reste jusqu'à une
    action (comme un ticket Critique) et ouvre « À traiter ». Pas d'entrée dans la cloche.
+   **Étiquette de panne** (VIGIE-42, décision du 10/12, EtiquetteIncident) : sous le titre, « Panne probable » ou
+   « Service perturbé » _(proposé)_, `activity` 13, 11/700 `--color-feedback-warning-fg` sur `-bg`, rayon 4,
+   marges 1 × 6, sur les seuls tickets ouverts de la panne (pas un vieux ticket du même service).
 6. **Toast temps réel** en haut à droite (top 80, right 32) : voir [composants.md](composants.md), Toast.
 
 Maquette (VIGIE-50) :
