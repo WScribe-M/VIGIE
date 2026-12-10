@@ -47,7 +47,7 @@ export function CopierLienTicket({ ticketId, raccourci = true }) {
     return () => window.removeEventListener('keydown', touche);
   }, [copier, raccourci]);
 
-  const libelle = etat === 'succes' ? 'Lien copié' : 'Copier le lien du ticket';
+  const libelle = 'Copier le lien du ticket';
   return (
     <span className={styles.conteneur}>
       <IconButton

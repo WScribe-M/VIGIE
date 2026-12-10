@@ -3,7 +3,7 @@ export function construireLienTicket(origine, ticketId) {
   return new URL(`/tickets/${encodeURIComponent(ticketId)}`, origine).href;
 }
 
-// Alt + Maj + L ; jamais quand le focus est dans un champ ou un éditeur.
+// Alt + Maj + L (touche physique KeyL, indépendant de la disposition clavier) ; hors champs et éditeurs.
 export function estRaccourciCopie(event) {
   if (
     !event.altKey ||
@@ -11,7 +11,7 @@ export function estRaccourciCopie(event) {
     event.ctrlKey ||
     event.metaKey ||
     event.repeat ||
-    event.key?.toLowerCase() !== 'l'
+    event.code !== 'KeyL'
   ) {
     return false;
   }

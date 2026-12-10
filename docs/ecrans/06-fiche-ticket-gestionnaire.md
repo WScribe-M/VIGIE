@@ -23,6 +23,9 @@ Contenu, colonne, écart 24 :
    - à droite, **compte à rebours SLA** : bloc colonne alignée à droite, marges 12 × 16, rayon 12, fond et
      texte du niveau SLA (ici `--color-sla-proche-bg` / `-fg`) ; ligne `clock` 16 + texte 13/600 ; décompte
      **28/32/700 tabulaire** « 00:31:48 ».
+   - **VIGIE-51 — Copier le lien** (design validé) : `IconButton` avec icône `link`, juste après la référence `VIG-…` ; libellé accessible fixe « Copier le lien du ticket » ; infobulle « Copier le lien du ticket (Alt + Maj + L) ». Lien absolu `/tickets/:id`, sans paramètres de filtre ni d’onglet.
+   - Après copie : icône `check` et « Lien copié » visible environ 2 s, annoncé par une région `aria-live="polite"` toujours présente. Raccourci basé sur `event.code === "KeyL"`, inactif pendant la saisie.
+   - Échec : « Impossible de copier automatiquement le lien. Copiez l’adresse ci-dessous. » ; URL affichée et sélectionnée pour copie manuelle. Les droits d’accès restent inchangés.
 2. **Barre d'actions** : carte blanche, marges 10, rayon 14, écart 8, `--shadow-xs`. Boutons 40 px, marges
    0 14, écart 8, icône 16 :
    - « Prendre en charge » (Primaire) ; une fois pris : « Pris en charge par vous » (`check`, style désactivé
@@ -66,22 +69,9 @@ Modal 480 (voile `--color-overlay`, rayon 20, marges 24, écart 14, `--shadow-lg
 rond 16) : choisi fond `--color-brand-50` ; titre 14/600 + méta 12 Taupe ; Secondaire « Annuler » + Primaire
 « Rattacher à INC-1024 ».
 
-
-### Copier le lien du ticket — VIGIE-51 (proposition à valider)
-
-- Position : IconButton `link` immédiatement après la référence
-  `VIG-…` dans l'en-tête, sur les vues Client et Support.
-- Libellé accessible : « Copier le lien du ticket ».
-- Infobulle : « Copier le lien du ticket (Alt + Maj + L) ».
-- Lien copié : URL absolue `/tickets/:id`, sans paramètres.
-- Succès : icône `check` et « Lien copié » pendant environ 2 s,
-  avec annonce `aria-live="polite"`.
-- Erreur : « Impossible de copier automatiquement le lien. »
-  L'URL est affichée et sélectionnée pour une copie manuelle.
-- Raccourci inactif pendant la saisie dans un champ.
-- Aucun changement des droits d'accès au ticket.
-
 ## Textes exacts
+
+- VIGIE-51 : « Copier le lien du ticket » · infobulle « Copier le lien du ticket (Alt + Maj + L) » · succès « Lien copié » · erreur « Impossible de copier automatiquement le lien. Copiez l’adresse ci-dessous. ».
 
 - Présence : « Karim Benali et Sophie Laurent consultent aussi ce ticket » / « Mamadou Koné et 2 autres consultent aussi ce ticket »
 - Méta : « INC-1024 · VPN · Réseau · signalé par Awa Diallo le 17 nov. 2026, 10:24 »

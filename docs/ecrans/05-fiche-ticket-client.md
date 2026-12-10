@@ -23,6 +23,9 @@ En-tête : lien retour « ← Mes demandes », cloche, avatar. Contenu, colonne,
      ligne possible) : **StatusBadge 28**, **SlaBadge 28**, nombre de concernés (`users` 16, 14
      `--color-neutral-700`) ;
    - à droite : bouton Secondaire « Notifications activées » (`bell`) — voir ⚠.
+   - **VIGIE-51 — Copier le lien** (design validé) : `IconButton` avec icône `link`, juste après la référence `VIG-…` ; libellé accessible fixe « Copier le lien du ticket » ; infobulle « Copier le lien du ticket (Alt + Maj + L) ». Lien absolu `/tickets/:id`, sans paramètres de filtre ni d’onglet.
+   - Après copie : icône `check` et « Lien copié » visible environ 2 s, annoncé par une région `aria-live="polite"` toujours présente. Raccourci basé sur `event.code === "KeyL"`, inactif pendant la saisie.
+   - Échec : « Impossible de copier automatiquement le lien. Copiez l’adresse ci-dessous. » ; URL affichée et sélectionnée pour copie manuelle. Les droits d’accès restent inchangés.
 2. **« Où en est ma demande ? »** (ProgressTracker) : carte blanche, rayon 14, marges 24 × 28, écart 16,
    `--shadow-xs` ; titre 16/600 ; **4 jalons** en grille `repeat(4, minmax(0, 1fr))` : rond **32**, bordure 2,
    icône 16, trait 2 px (marges 0 8) ; libellé 15 ; date 13 Taupe ; message 14/20 `--color-neutral-700` sous
@@ -61,23 +64,9 @@ Carte blanche, marges 20, écart 16 :
 - Primaire « Confirmer la résolution » + Secondaire « Contester » (⚠ VIGIE garde « Contester » seul, voir plus bas) ;
 - sous un filet : « Motif de la contestation * (si vous contestez) », zone de texte 64 px.
 
-
-### Copier le lien du ticket — VIGIE-51 (proposition à valider)
-
-- Position : IconButton `link` immédiatement après la référence
-  `VIG-…` dans l'en-tête, sur les vues Client et Support.
-- Libellé accessible : « Copier le lien du ticket ».
-- Infobulle : « Copier le lien du ticket (Alt + Maj + L) ».
-- Lien copié : URL absolue `/tickets/:id`, sans paramètres.
-- Succès : icône `check` et « Lien copié » pendant environ 2 s,
-  avec annonce `aria-live="polite"`.
-- Erreur : « Impossible de copier automatiquement le lien. »
-  L'URL est affichée et sélectionnée pour une copie manuelle.
-- Raccourci inactif pendant la saisie dans un champ.
-- Aucun changement des droits d'accès au ticket.
-
-
 ## Textes exacts
+
+- VIGIE-51 : « Copier le lien du ticket » · infobulle « Copier le lien du ticket (Alt + Maj + L) » · succès « Lien copié » · erreur « Impossible de copier automatiquement le lien. Copiez l’adresse ci-dessous. ».
 
 - Méta : « INC-1024 · signalé par vous le 17 nov. 2026, 10:24 »
 - « 9 personnes concernées » · « Notifications activées » · « Où en est ma demande ? »

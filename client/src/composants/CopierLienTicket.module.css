@@ -17,7 +17,14 @@
 }
 
 .retour:empty {
-  display: none;
+  /* Ne jamais masquer la région aria-live à la technologie d’assistance. */
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 .secours {

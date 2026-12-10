@@ -20,6 +20,7 @@ describe('VIGIE-51 : lien stable du ticket', () => {
 describe('VIGIE-51 : raccourci clavier', () => {
   const evenement = (options = {}) => ({
     key: 'L',
+    code: 'KeyL',
     altKey: true,
     shiftKey: true,
     ctrlKey: false,
@@ -31,6 +32,12 @@ describe('VIGIE-51 : raccourci clavier', () => {
   it('accepte Alt+Maj+L sur la fiche', () => {
     assert.equal(estRaccourciCopie(evenement()), true);
   });
+  it('fonctionne avec Option + Maj + L sur Mac même si event.key vaut Ò', () => {
+    assert.equal(estRaccourciCopie(evenement({ key: 'Ò', code: 'KeyL' })), true);
+  });
+  it('ignore une autre touche physique, même si event.key vaut l', () => {
+    assert.equal(estRaccourciCopie(evenement({ key: 'l', code: 'KeyK' })), false);
+  });
   it('ignore la saisie et les contenus éditables', () => {
     assert.equal(
       estRaccourciCopie(evenement({ target: { closest: () => ({ tagName: 'INPUT' }) } })),
@@ -40,7 +47,7 @@ describe('VIGIE-51 : raccourci clavier', () => {
   });
   it('ignore les autres combinaisons et les répétitions', () => {
     assert.equal(estRaccourciCopie(evenement({ ctrlKey: true })), false);
-    assert.equal(estRaccourciCopie(evenement({ key: 'K' })), false);
+    assert.equal(estRaccourciCopie(evenement({ key: 'K', code: 'KeyK' })), false);
     assert.equal(estRaccourciCopie(evenement({ repeat: true })), false);
   });
 });

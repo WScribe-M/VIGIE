@@ -60,7 +60,7 @@ Couleurs : uniquement les tokens de `client/src/styles/tokens.css`.
 IconButton `link` près de la référence `VIG-…` des fiches 05 et 06. Infobulle
 « Copier le lien du ticket (Alt + Maj + L) » ; URL absolue et stable sans filtres.
 Succès : `check`, « Lien copié » visible pendant environ 2 secondes et annoncé par
-`aria-live="polite"`. Si le presse-papiers est indisponible, afficher un message
+`aria-live="polite"` toujours présente, avec libellé du bouton inchangé. Si le presse-papiers est indisponible, afficher un message
 et un champ contenant l'URL, sélectionné pour copie manuelle. Raccourci inactif
 pendant la saisie. Variante de démonstration sur `/styleguide` (sans raccourci global).
 
