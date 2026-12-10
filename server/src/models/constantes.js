@@ -66,6 +66,10 @@ export const TYPES_NOTIFICATION = [
   'TICKET_CONTESTE',
   'ALERTE_SLA',
   'RELANCE',
+  // Un service a été déclaré perturbé, puis rétabli, par le support (VIGIE-42, décision du 10/12) :
+  // tous les CLIENT actifs sont prévenus (une seule entreprise : la panne les concerne tous)
+  'SERVICE_PERTURBE',
+  'SERVICE_RETABLI',
 ];
 
 export const NOM_SERVICE_AUTRE = 'Autre / je ne sais pas';

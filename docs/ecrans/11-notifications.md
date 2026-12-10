@@ -38,3 +38,7 @@ plafond « 99+ » ; **jamais rouge**. Ouverte : fond `--color-brand-100`, icône
   (re)connexion, les non lues sont relues par l'API (cadrage 5).
 - Correspondance des filtres (proposition, à valider) : Tickets = nouveau ticket, mise à jour, changement de statut ; Commentaires =
   nouveau commentaire, attente de réponse ; Délais = `ALERTE_SLA`, `RELANCE` ; Services = état des services (VIGIE-42).
+- **Services** (VIGIE-42, décision du 10/12) : `SERVICE_PERTURBE` et `SERVICE_RETABLI`, à **tous les clients
+  actifs**. Ligne : « **ERP** est passé en « Perturbé » · message public » (`activity`), sans l'auteur ; un clic
+  ouvre « État des services ». Le support n'en reçoit pas : il a le bandeau et le toast « Panne probable »
+  (fiche 07), qui n'entre pas dans la cloche.

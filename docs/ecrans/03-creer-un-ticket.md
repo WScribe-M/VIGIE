@@ -51,9 +51,9 @@ Contenu, colonne, écart 24 :
 - Encart sous le panneau : blanc, rayon 14, marges 14 × 16, écart 10, icône `info` 18 Taupe, 13/18.
 - **Bandeau « Perturbation en cours »** (VIGIE-42, BandeauPerturbation, Client seulement) : sous « Service
   concerné », dès que le client choisit un service **déclaré perturbé par le support** (jamais sur une simple
-  rafale de tickets). Même allure que le panneau de doublons. Il montre le service, l'heure et le **message
-  public** du support : aucun titre, aucune description, aucun nom de demandeur, aucun nombre de personnes avant
-  d'avoir rejoint. « Je suis aussi concerné » réutilise la route de VIGIE-15 (`POST /tickets/:id/suiveurs`) sur le
+  rafale de tickets). Même allure que le panneau de doublons. Il montre le service, l'heure, le **nombre de
+  personnes concernées** (demandeur et suiveurs du ticket à rejoindre, décision du 10/12) et le **message
+  public** du support : aucun titre, aucune description, aucun nom de demandeur. « Je suis aussi concerné » réutilise la route de VIGIE-15 (`POST /tickets/:id/suiveurs`) sur le
   plus ancien ticket ouvert du service depuis le début de la perturbation ; sans ticket, pas de bouton. Non
   bloquant : le client peut continuer. Mis à jour en direct (`service:etat`), région `aria-live="polite"`.
 
@@ -80,7 +80,7 @@ Contenu, colonne, écart 24 :
 - Panneau : « Ce problème est peut-être déjà signalé » · « 2 tickets ouverts ressemblent à « vpn ne marche plus ». Rejoignez-en un : chaque avancée vous sera signalée. » · « Je suis aussi concerné » · « Ce n’est pas le même problème ? Continuez votre déclaration. »
 - Encart : « N’indiquez jamais de mot de passe dans un ticket. Le support ne vous le demandera pas. »
 - Bandeau de perturbation _(proposé, VIGIE-42)_ : « Perturbation en cours sur VPN » · badge « Perturbé » +
-  « depuis 09:40 » · message public du support · « Rejoignez le signalement en cours : chaque avancée vous sera
+  « depuis 09:40 » · « 7 personnes concernées » · message public du support · « Rejoignez le signalement en cours : chaque avancée vous sera
   signalée. » · « Je suis aussi concerné » → « Vous suivez maintenant VIG-0027 · 8 personnes concernées. Voir le
   ticket » (ou « Vous êtes concerné » s'il le suivait déjà) · « Ce n’est pas le même problème ? Continuez votre
   déclaration. »

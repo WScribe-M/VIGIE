@@ -63,17 +63,17 @@ Les textes marqués _(proposé)_ ne figurent pas dans le handoff : ajoutés par 
 
 ## États
 
-| État       | Rendu                                                                                                                                                                                  |
-| ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Chargement | Lignes squelettes.                                                                                                                                                                     |
-| Erreur     | ErrorState + « Réessayer ».                                                                                                                                                            |
-| Vide       | EmptyState (catalogue sans service).                                                                                                                                                   |
-| Temps réel | `service:etat` : la ligne change d'état et se surligne. Création ou modification d'un ticket : la colonne « Incidents en cours » est relue. Pas de notification « Services » (voir ⚠). |
+| État       | Rendu                                                                                                                                                                                       |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Chargement | Lignes squelettes.                                                                                                                                                                          |
+| Erreur     | ErrorState + « Réessayer ».                                                                                                                                                                 |
+| Vide       | EmptyState (catalogue sans service).                                                                                                                                                        |
+| Temps réel | `service:etat` : la ligne change d'état et se surligne. Création ou modification d'un ticket : la colonne « Incidents en cours » est relue. Notification « Services » aux clients (voir ⚠). |
 
 ## ⚠ Écarts avec les règles
 
 - Domaines « Applications », « Matériel », « Postes » → libellés de `libelles.js`.
 - Le modèle `Service` a désormais `etat`, `etatMessage`, `etatDepuis`, `etatPar` (VIGIE-42).
-- Notification « Services » (fiche 11) : **non codée** par VIGIE-42 (pas de type dans `TYPES_NOTIFICATION`).
-  Le changement est visible en direct sur cet écran, la carte de « Mes demandes » et le formulaire de création ;
-  à décider en équipe (destinataires) avant d'ajouter le type.
+- Notification « Services » (fiche 11, décision du 10/12) : `SERVICE_PERTURBE` et `SERVICE_RETABLI`, envoyées à
+  **tous les clients actifs** (une seule entreprise), pas au support ni par e-mail. Texte de la fiche 11 sans
+  l'auteur : « **ERP** est passé en « Perturbé » · message public » ; un clic ouvre cet écran.

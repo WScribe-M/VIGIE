@@ -740,7 +740,7 @@ const PERTURBATION_DEMO = {
   nom: 'VPN',
   message: 'Connexion impossible depuis le site de Lyon. Le support est mobilisé.',
   depuis: new Date(Date.now() - 40 * 60000).toISOString(),
-  ticketSuivi: { _id: 'demo-1027', dejaConcerne: false },
+  ticketSuivi: { _id: 'demo-1027', dejaConcerne: false, concernes: 7 },
 };
 
 function PerturbationDemo() {

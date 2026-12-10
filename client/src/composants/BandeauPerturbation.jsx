@@ -8,8 +8,8 @@ import styles from './BandeauPerturbation.module.css';
 
 // Bandeau « Perturbation en cours » du formulaire de création (VIGIE-42, fiche 03, cadrage 9.8).
 // Il n'apparaît que pour un service déclaré perturbé par le support, jamais sur une simple rafale.
-// Il ne montre que le service, l'heure et le message public du support : ni titre, ni description,
-// ni demandeur. Il ne bloque pas : le client peut continuer sa déclaration.
+// Il ne montre que le service, l'heure, le nombre de personnes concernées et le message public du
+// support : ni titre, ni description, ni demandeur. Il ne bloque pas : le client peut continuer sa déclaration.
 // Même allure que le panneau de doublons (DuplicatePanel). Composant d'affichage : la page fait le
 // rattachement, par la route de VIGIE-15 (POST /tickets/:id/suiveurs).
 
@@ -17,7 +17,7 @@ const personnes = (nombre) =>
   nombre > 1 ? `${nombre} personnes concernées` : '1 personne concernée';
 
 /**
- * @param service      ligne de GET /services/etat : { nom, message, depuis, ticketSuivi }
+ * @param service      ligne de GET /services/etat : { nom, message, depuis, ticketSuivi : { concernes } }
  * @param rejoint      réponse du rattachement ({ _id, reference, concernes }) une fois rejoint
  * @param rattachement { enCours, erreur } : « Je suis aussi concerné » en cours ou refusé
  */
@@ -36,6 +36,10 @@ export function BandeauPerturbation({ service, rejoint, rattachement, onRejoindr
           <p className={styles.meta}>
             <EtatServiceBadge etat="PERTURBE" />
             {service.depuis && formaterDepuisEtat(service.depuis)}
+            {/* Un nombre, jamais de nom (décision du 10/12, cadrage 9.8) */}
+            {ticketSuivi && !rejoint && (
+              <span className="chiffres"> · {personnes(ticketSuivi.concernes)}</span>
+            )}
           </p>
         </div>
       </div>

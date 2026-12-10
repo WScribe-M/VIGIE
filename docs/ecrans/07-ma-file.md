@@ -53,7 +53,9 @@ Contenu, colonne, écart 24 :
    _(proposé)_. Une alerte par service ayant reçu au moins 5 tickets ouverts en 30 min (`.env`), sauf « Autre »,
    tant que le service n'est pas déclaré perturbé. Relue par l'API à chaque création ou modification de ticket ;
    `panne:detectee` (room `support`, une fois par fenêtre) ajoute l'étiquette « Nouveau · à l’instant ».
-   Pas de toast : les toasts sont réservés aux notifications.
+   **Toast** aussi (décision du 10/12), sur toute page du support : « En direct · à l’instant » ·
+   « Panne probable · Messagerie » · « 7 tickets en 30 min », icône `activity` ; il reste jusqu'à une
+   action (comme un ticket Critique) et ouvre « À traiter ». Pas d'entrée dans la cloche.
 6. **Toast temps réel** en haut à droite (top 80, right 32) : voir [composants.md](composants.md), Toast.
 
 Maquette (VIGIE-50) :

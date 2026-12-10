@@ -27,7 +27,7 @@ Couleurs : uniquement les tokens de `client/src/styles/tokens.css`.
 | TypingIndicator (VIGIE-13)                                                    | **Fait** | `composants-03-echanges.png`                              |
 | PresenceAvatars (VIGIE-17)                                                    | **Fait** | `composants-03-echanges.png`                              |
 | NotificationBell, NotificationPanel (panneau simple, sans filtres par type)   | **Fait** | `composants-03-notifications.png`                         |
-| Toast (variante « nouveau ticket » ; succès et erreur : à faire)              | **Fait** | `composants-03-toasts.png`                                |
+| Toast (« nouveau ticket », « panne probable » ; succès et erreur : à faire)   | **Fait** | `composants-03-toasts.png`                                |
 | Tabs, PuceFiltre, Pagination                                                  | **Fait** | `composants-onglets-souligne.png` (VIGIE-50)              |
 | KpiCard                                                                       | À faire  | `composants-03-chiffres-cles.png`                         |
 | Charts                                                                        | À faire  | `composants-03-graphiques.png`                            |

@@ -400,7 +400,8 @@ paths:
         « Autre / je ne sais pas ». Les incidents en cours sont les tickets ouverts que
         l'utilisateur peut voir : un `CLIENT` ne voit que les siens. Pour un service perturbé,
         `ticketSuivi` est le ticket à rejoindre avec « Je suis aussi concerné »
-        (`POST /tickets/{id}/suiveurs`) : seulement son identifiant, sans titre ni demandeur.
+        (`POST /tickets/{id}/suiveurs`) : seulement son identifiant et le nombre de personnes
+        concernées, sans titre ni demandeur.
       responses:
         '200':
           description: Une ligne par service.
@@ -445,6 +446,9 @@ paths:
         Le message public est obligatoire dans les deux sens. Écriture atomique : l'état attendu
         est dans le filtre, un second changement identique répond `409`. Tous les connectés
         reçoivent ensuite `service:etat` (`{ _id, etat }`) et relisent `GET /services/etat`.
+        Tous les `CLIENT` actifs reçoivent une notification `SERVICE_PERTURBE` ou
+        `SERVICE_RETABLI` (`notification:nouvelle`) ; une panne de notification ne fait pas
+        échouer le changement.
       parameters:
         - in: path
           name: id
@@ -2346,6 +2350,10 @@ components:
             dejaConcerne:
               type: boolean
               description: L'utilisateur est déjà demandeur, suiveur ou en copie de ce ticket.
+            concernes:
+              type: integer
+              description: Demandeur et suiveurs du ticket (comme VIGIE-15), sans leurs noms.
+              example: 7
 
     PanneProbable:
       type: object
@@ -2505,6 +2513,8 @@ components:
           TICKET_CONTESTE,
           ALERTE_SLA,
           RELANCE,
+          SERVICE_PERTURBE,
+          SERVICE_RETABLI,
         ]
 
     Notification:
@@ -2564,6 +2574,22 @@ components:
                 seulement `CHANGEMENT_STATUT` ou `TICKET_CONTESTE`, le demandeur et les suiveurs d'un
                 doublon seulement `TICKET_RATTACHE`). Aussi envoyée au technicien quand un collègue
                 rouvre son ticket (VIGIE-30) : c'est alors le statut actuel.
+        service:
+          type: object
+          description: >-
+            `SERVICE_PERTURBE` et `SERVICE_RETABLI` seulement (VIGIE-42) : le service déclaré
+            perturbé ou rétabli. Ces notifications n'ont pas de ticket (`ticket` vaut null) ; elles
+            sont envoyées à tous les `CLIENT` actifs, jamais au support.
+          properties:
+            _id:
+              type: string
+            nom:
+              type: string
+        message:
+          type: string
+          description: >-
+            `SERVICE_PERTURBE` et `SERVICE_RETABLI` seulement : le message public du support au
+            moment du changement.
         minutesParJour:
           type: integer
           description: >-

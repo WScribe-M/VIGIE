@@ -5,6 +5,7 @@ import { Service, Ticket } from '../models/index.js';
 import { COLLATION_NOM } from '../models/Service.js';
 import { emettre, emettreATous, ROOM_SUPPORT } from '../socket/index.js';
 import { ErreurHttp } from '../utils/ErreurHttp.js';
+import { notifierEtatService } from './notificationService.js';
 import { formaterNumero } from './numeroService.js';
 import { STATUTS_CLOS } from './statutService.js';
 import { filtreTicketsVisibles, peutVoirTicket } from './visibiliteService.js';
@@ -203,12 +204,18 @@ export function expliquerRefus(service, etat) {
 }
 
 // « Signaler une perturbation » / « Déclarer rétabli ». Tous les connectés sont prévenus
-// (service:etat, sans le message : chacun relit l'API).
+// (service:etat, sans le message : chacun relit l'API), puis les clients reçoivent une
+// notification dans la cloche (décision du 10/12).
 export async function changerEtatService(
   id,
   donnees,
   utilisateur,
-  { maintenant = new Date(), modeles = { Service }, diffuser = emettreATous } = {},
+  {
+    maintenant = new Date(),
+    modeles = { Service },
+    diffuser = emettreATous,
+    notifier = notifierEtatService,
+  } = {},
 ) {
   if (!mongoose.isObjectIdOrHexString(id)) {
     throw new ErreurHttp(404, 'Service introuvable');
@@ -225,6 +232,17 @@ export async function changerEtatService(
     expliquerRefus(actuel, changement.etat);
   }
   diffuser('service:etat', { _id: String(service._id), etat: service.etat });
+  // Le changement est enregistré : une panne de notification ne doit pas le faire échouer
+  try {
+    await notifier({
+      _id: service._id,
+      nom: service.nom,
+      etat: service.etat,
+      message: service.etatMessage,
+    });
+  } catch (err) {
+    console.error('Notification de l’état du service impossible :', err);
+  }
   return {
     _id: String(service._id),
     nom: service.nom,
@@ -250,8 +268,8 @@ export function filtreTicketSuivi(service, fenetreMinutes = config.panne.fenetre
 // Une ligne de l'écran « État des services ». Pure.
 // - incidents : tickets ouverts du service que cet utilisateur voit (filtreTicketsVisibles en amont) :
 //   un CLIENT ne voit que les siens, jamais le titre du ticket d'un autre ;
-// - ticketSuivi : seulement pour un service perturbé, et seulement l'identifiant (comme les
-//   suggestions de VIGIE-15) ; ni titre, ni description, ni demandeur.
+// - ticketSuivi : seulement pour un service perturbé : l'identifiant et le nombre de personnes
+//   concernées (comme les suggestions de VIGIE-15) ; ni titre, ni description, ni demandeur.
 export function versLigneEtat(service, incidents, ticketSuivi, utilisateur) {
   const etat = service.etat ?? OPERATIONNEL;
   return {
@@ -269,9 +287,15 @@ export function versLigneEtat(service, incidents, ticketSuivi, utilisateur) {
       titre: ticket.titre,
     })),
     nbIncidents: incidents.length,
+    // concernes : demandeur et suiveurs, comme « Je suis aussi concerné » de VIGIE-15 (un nombre,
+    // jamais de nom ; décision du 10/12, cadrage 9.8)
     ticketSuivi:
       etat === PERTURBE && ticketSuivi
-        ? { _id: String(ticketSuivi._id), dejaConcerne: peutVoirTicket(utilisateur, ticketSuivi) }
+        ? {
+            _id: String(ticketSuivi._id),
+            dejaConcerne: peutVoirTicket(utilisateur, ticketSuivi),
+            concernes: 1 + (ticketSuivi.suiveurs?.length ?? 0),
+          }
         : null,
   };
 }

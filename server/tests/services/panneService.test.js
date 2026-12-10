@@ -298,8 +298,9 @@ describe('changement d’état d’un service', () => {
     });
   });
 
-  it('enregistre, puis prévient tous les connectés sans le message', async () => {
+  it('enregistre, prévient tous les connectés sans le message, puis notifie les clients', async () => {
     const emis = [];
+    const notifies = [];
     const Service = {
       findOneAndUpdate: () =>
         requete({ _id: VPN._id, nom: 'VPN', etat: 'PERTURBE', etatMessage: 'Coupure' }),
@@ -308,10 +309,44 @@ describe('changement d’état d’un service', () => {
       String(VPN._id),
       { etat: 'PERTURBE', message: 'Coupure' },
       GESTIONNAIRE,
-      { maintenant: MAINTENANT, modeles: { Service }, diffuser: (...args) => emis.push(args) },
+      {
+        maintenant: MAINTENANT,
+        modeles: { Service },
+        diffuser: (...args) => emis.push(args),
+        notifier: async (service) => notifies.push(service),
+      },
     );
     assert.equal(resultat.etat, 'PERTURBE');
     assert.deepEqual(emis, [['service:etat', { _id: String(VPN._id), etat: 'PERTURBE' }]]);
+    assert.deepEqual(notifies, [
+      { _id: VPN._id, nom: 'VPN', etat: 'PERTURBE', message: 'Coupure' },
+    ]);
+  });
+
+  it('une panne de notification ne fait pas échouer le changement d’état', async () => {
+    const Service = {
+      findOneAndUpdate: () =>
+        requete({ _id: VPN._id, nom: 'VPN', etat: 'OPERATIONNEL', etatMessage: 'Rétabli' }),
+    };
+    const erreur = console.error;
+    console.error = () => {};
+    try {
+      const resultat = await changerEtatService(
+        String(VPN._id),
+        { etat: 'OPERATIONNEL', message: 'Rétabli' },
+        GESTIONNAIRE,
+        {
+          modeles: { Service },
+          diffuser: () => {},
+          notifier: async () => {
+            throw new Error('base indisponible');
+          },
+        },
+      );
+      assert.equal(resultat.etat, 'OPERATIONNEL');
+    } finally {
+      console.error = erreur;
+    }
   });
 
   it('409 quand un collègue a déjà fait le même changement', async () => {
@@ -361,9 +396,21 @@ describe('lecture de l’état des services', () => {
     const ticketSuivi = { _id: new ObjectId(), demandeur: new ObjectId(), suiveurs: [] };
     const ligne = versLigneEtat(perturbe, [], ticketSuivi, CLIENT);
     assert.deepEqual(ligne.par, { prenom: 'Mamadou', nom: 'Koné' });
-    assert.deepEqual(ligne.ticketSuivi, { _id: String(ticketSuivi._id), dejaConcerne: false });
+    assert.deepEqual(ligne.ticketSuivi, {
+      _id: String(ticketSuivi._id),
+      dejaConcerne: false,
+      concernes: 1,
+    });
     assert.equal(ligne.message, 'Coupure sur le site de Lyon');
     assert.equal(JSON.stringify(ligne).includes(String(ticketSuivi.demandeur)), false);
+  });
+
+  it('concernes : le demandeur et les suiveurs du ticket à rejoindre, sans leurs noms', () => {
+    const suiveurs = [new ObjectId(), new ObjectId()];
+    const ticketSuivi = { _id: new ObjectId(), demandeur: new ObjectId(), suiveurs };
+    const ligne = versLigneEtat(perturbe, [], ticketSuivi, CLIENT);
+    assert.equal(ligne.ticketSuivi.concernes, 3);
+    assert.equal(JSON.stringify(ligne).includes(String(suiveurs[0])), false);
   });
 
   it('dejaConcerne : le client suit déjà le ticket à rejoindre', () => {
