@@ -1749,14 +1749,16 @@ paths:
   /pilotage/requalifications:
     get:
       tags: [Pilotage]
-      summary: Requalifications de priorité par demandeur (GESTIONNAIRE, ADMIN, LECTEUR)
+      summary: Tickets requalifiés à la baisse par demandeur (GESTIONNAIRE, ADMIN, LECTEUR)
       description: >-
-        Pour repérer les abus de déclaration (VIGIE-26). Calculé par agrégation MongoDB à partir de
-        l'historique : une requalification est une entrée `priorite` (VIGIE-5). Pour chaque
-        demandeur : nombre de tickets visibles, nombre de requalifications et taux (requalifications
-        rapportées aux tickets, pourcentage entier, qui peut dépasser 100 % si un même ticket est
-        requalifié plusieurs fois). Seuls les demandeurs requalifiés au moins une fois sont listés,
-        les 10 premiers, du plus requalifié au moins requalifié.
+        Pour repérer la surdéclaration (VIGIE-26, décisions du 10/12). Calculé par agrégation MongoDB
+        à partir de l'historique. Pour chaque demandeur : nombre de tickets qu'il a déclarés lui-même
+        (les tickets créés pour un tiers, VIGIE-14, sont exclus : l'impact et l'urgence y sont saisis
+        par le support), nombre de ces tickets dont la priorité a été **requalifiée à la baisse** au
+        moins une fois (un ticket compte une fois, même requalifié plusieurs fois ; une requalification
+        à la hausse ne compte pas) et taux (pourcentage entier, jamais au-dessus de 100). Seuls les
+        demandeurs concernés sont listés, les 10 premiers, du plus au moins touché (le tri porte sur le
+        nombre, pas sur le taux, qui mettrait en tête les tout petits volumes).
       responses:
         '200':
           description: Requalifications par demandeur.
@@ -1770,21 +1772,21 @@ paths:
                     type: array
                     items:
                       type: object
-                      required: [id, prenom, nom, nbTickets, nbRequalifications, taux]
+                      required: [id, prenom, nom, nbTickets, nbRequalifies, taux]
                       properties:
                         id: { type: string }
                         prenom: { type: string }
                         nom: { type: string }
                         nbTickets: { type: integer, minimum: 1 }
-                        nbRequalifications: { type: integer, minimum: 1 }
-                        taux: { type: integer, minimum: 1 }
+                        nbRequalifies: { type: integer, minimum: 1 }
+                        taux: { type: integer, minimum: 0, maximum: 100 }
               example:
                 demandeurs:
                   - id: 665f1c2e9a1b2c3d4e5f6a7b
                     prenom: Awa
                     nom: Diallo
                     nbTickets: 6
-                    nbRequalifications: 4
+                    nbRequalifies: 4
                     taux: 67
         '401':
           $ref: '#/components/responses/NonAuthentifie'
