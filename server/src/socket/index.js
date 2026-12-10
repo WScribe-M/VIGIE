@@ -91,6 +91,12 @@ export function emettre(rooms, evenement, donnees) {
   io?.to(rooms).emit(evenement, donnees);
 }
 
+// Événement destiné à tous les connectés, quel que soit leur rôle (service:etat, VIGIE-42). Réservé
+// aux événements sans donnée sensible : chacun relit ensuite l'API, qui applique ses droits.
+export function emettreATous(evenement, donnees) {
+  io?.emit(evenement, donnees);
+}
+
 // Identifiants des personnes connectées en direct (« en ligne » sur l'écran Utilisateurs, VIGIE-37).
 // Sans serveur démarré (tests), personne n'est en ligne.
 export async function utilisateursEnLigne() {

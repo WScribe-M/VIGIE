@@ -12,6 +12,7 @@ import { Link, useNavigate } from 'react-router';
 import { appelerApi } from '../api.js';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { Button } from '../composants/Button.jsx';
+import { CarteEtatServices } from '../composants/CarteEtatServices.jsx';
 import { EmptyState, ErrorState, Skeleton } from '../composants/Etats.jsx';
 import { PageHeader } from '../composants/PageHeader.jsx';
 import { StatusBadge } from '../composants/StatusBadge.jsx';
@@ -260,28 +261,34 @@ export function MesDemandes() {
           />
         </div>
 
-        {recents.length > 0 && (
-          <section className={styles.carte} aria-labelledby="recents">
-            <div className={styles.enteteCarte}>
-              <h2 id="recents" className={styles.titreCarte}>
-                Mes tickets récents
-              </h2>
-            </div>
-            <ul className={styles.liste}>{recents.map((ticket) => ligne(ticket, false))}</ul>
-          </section>
-        )}
+        {/* Deux colonnes (fiche 02) : les demandes à gauche, l'état des services à droite (VIGIE-42) */}
+        <div className={styles.colonnes}>
+          <div className={styles.contenu}>
+            {recents.length > 0 && (
+              <section className={styles.carte} aria-labelledby="recents">
+                <div className={styles.enteteCarte}>
+                  <h2 id="recents" className={styles.titreCarte}>
+                    Mes tickets récents
+                  </h2>
+                </div>
+                <ul className={styles.liste}>{recents.map((ticket) => ligne(ticket, false))}</ul>
+              </section>
+            )}
 
-        {suivis.length > 0 && (
-          <section className={styles.carte} aria-labelledby="suivis">
-            <div className={styles.enteteCarte}>
-              <h2 id="suivis" className={styles.titreCarte}>
-                Tickets que je suis
-              </h2>
-              <span className={styles.sousTitre}>Signalés par d’autres, que vous suivez</span>
-            </div>
-            <ul className={styles.liste}>{suivis.map((ticket) => ligne(ticket, true))}</ul>
-          </section>
-        )}
+            {suivis.length > 0 && (
+              <section className={styles.carte} aria-labelledby="suivis">
+                <div className={styles.enteteCarte}>
+                  <h2 id="suivis" className={styles.titreCarte}>
+                    Tickets que je suis
+                  </h2>
+                  <span className={styles.sousTitre}>Signalés par d’autres, que vous suivez</span>
+                </div>
+                <ul className={styles.liste}>{suivis.map((ticket) => ligne(ticket, true))}</ul>
+              </section>
+            )}
+          </div>
+          <CarteEtatServices />
+        </div>
       </div>
     );
   }

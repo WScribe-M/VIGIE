@@ -21,6 +21,8 @@ import {
   LIBELLES_STATUT,
 } from '../styles/libelles.js';
 import { socket } from '../tempsReel/socket.js';
+import { useIncidentsServices } from '../tempsReel/useIncidentsServices.js';
+import { EtiquetteIncident } from '../composants/IncidentService.jsx';
 import { formaterDepuis } from '../utils/dates.js';
 import { detailSla, texteSla } from '../utils/sla.js';
 import styles from './TousLesTickets.module.css';
@@ -115,7 +117,7 @@ function EnteteTriable({ colonne, tri, ordre, onTrier }) {
   );
 }
 
-function Ligne({ ticket, minutesParJour, retour }) {
+function Ligne({ ticket, minutesParJour, retour, incident }) {
   const navigate = useNavigate();
   const enRetard = ticket.sla?.niveau === 'EN_RETARD';
   const demandeur = ticket.demandeur && `${ticket.demandeur.prenom} ${ticket.demandeur.nom}`;
@@ -140,6 +142,8 @@ function Ligne({ ticket, minutesParJour, retour }) {
             </Link>
             <span className={styles.meta}>
               {[ticket.service?.nom, demandeur].filter(Boolean).join(' · ')}
+              {/* Ticket d'une rafale ou d'un service perturbé (VIGIE-42, décision du 10/12) */}
+              <EtiquetteIncident incident={incident} />
             </span>
           </div>
         </div>
@@ -196,6 +200,7 @@ function Chargement() {
 
 export function TousLesTickets() {
   const { utilisateur } = useAuth();
+  const incidentDe = useIncidentsServices(utilisateur.role);
   const navigate = useNavigate();
   const [parametres, setParametres] = useSearchParams();
   const location = useLocation();
@@ -393,6 +398,7 @@ export function TousLesTickets() {
                   ticket={ticket}
                   minutesParJour={reponse.minutesParJour}
                   retour={retour}
+                  incident={incidentDe(ticket)}
                 />
               ))}
             </tbody>

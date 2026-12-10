@@ -390,6 +390,131 @@ paths:
         '409':
           $ref: '#/components/responses/NomServiceDejaPris'
 
+  /services/etat:
+    get:
+      tags: [Services]
+      summary: État des services (VIGIE-42)
+      description: >-
+        Ouvert à tout utilisateur connecté (écran « État des services », carte de « Mes demandes »,
+        bandeau du formulaire de création). Services actifs, par ordre alphabétique, sans
+        « Autre / je ne sais pas ». Les incidents en cours sont les tickets ouverts que
+        l'utilisateur peut voir : un `CLIENT` ne voit que les siens. Pour un service perturbé,
+        `ticketSuivi` est le ticket à rejoindre avec « Je suis aussi concerné »
+        (`POST /tickets/{id}/suiveurs`) : seulement son identifiant et le nombre de personnes
+        concernées, sans titre ni demandeur.
+      responses:
+        '200':
+          description: Une ligne par service.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/LigneEtatService'
+        '401':
+          $ref: '#/components/responses/NonAuthentifie'
+
+  /services/pannes:
+    get:
+      tags: [Services]
+      summary: Pannes probables pas encore confirmées (GESTIONNAIRE, ADMIN)
+      description: >-
+        Services actifs (sans « Autre ») qui ont reçu au moins `PANNE_SEUIL_TICKETS` tickets
+        encore ouverts en `PANNE_FENETRE_MINUTES` minutes (5 en 30 par défaut) et qui ne sont pas
+        déjà déclarés perturbés. Alimente le bandeau de « À traiter ». Aucune information sur
+        les tickets eux-mêmes. En direct, la room `support` reçoit `panne:detectee` (même
+        contenu) une fois par fenêtre et par service.
+      responses:
+        '200':
+          description: Pannes probables, la plus forte d'abord.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/PanneProbable'
+        '401':
+          $ref: '#/components/responses/NonAuthentifie'
+        '403':
+          $ref: '#/components/responses/Interdit'
+
+  /services/{id}/etat:
+    patch:
+      tags: [Services]
+      summary: Signaler une perturbation ou déclarer un service rétabli (GESTIONNAIRE, ADMIN)
+      description: >-
+        Le message public est obligatoire dans les deux sens. Écriture atomique : l'état attendu
+        est dans le filtre, un second changement identique répond `409`. Tous les connectés
+        reçoivent ensuite `service:etat` (`{ _id, etat }`) et relisent `GET /services/etat`.
+        Tous les `CLIENT` actifs reçoivent une notification `SERVICE_PERTURBE` ou
+        `SERVICE_RETABLI` (`notification:nouvelle`) ; une panne de notification ne fait pas
+        échouer le changement.
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+          description: Identifiant MongoDB du service.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [etat, message]
+              properties:
+                etat:
+                  $ref: '#/components/schemas/EtatService'
+                message:
+                  type: string
+                  maxLength: 500
+                  description: Message public, visible par tous les utilisateurs.
+                  example: Les e-mails n'arrivent plus depuis 9 h 40. Le support est mobilisé.
+      responses:
+        '200':
+          description: État enregistré.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  _id:
+                    type: string
+                  nom:
+                    type: string
+                  etat:
+                    $ref: '#/components/schemas/EtatService'
+                  message:
+                    type: string
+                  depuis:
+                    type: string
+                    format: date-time
+        '400':
+          description: >-
+            État inconnu, message public absent ou trop long, service « Autre » ou service
+            désactivé.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erreur'
+              example:
+                message: Le message public est obligatoire
+        '401':
+          $ref: '#/components/responses/NonAuthentifie'
+        '403':
+          $ref: '#/components/responses/Interdit'
+        '404':
+          $ref: '#/components/responses/Introuvable'
+        '409':
+          description: Le service est déjà dans cet état (un collègue l'a changé entre-temps).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erreur'
+              example:
+                message: Ce service est déjà signalé comme perturbé
+
   /utilisateurs:
     get:
       tags: [Utilisateurs]
@@ -2208,6 +2333,105 @@ components:
           type: boolean
           description: Un service désactivé n'est plus proposé à la création d'un ticket.
 
+    EtatService:
+      type: string
+      description: >-
+        OPERATIONNEL par défaut ; PERTURBE quand le support a confirmé une panne (VIGIE-42).
+      enum: [OPERATIONNEL, PERTURBE]
+
+    LigneEtatService:
+      type: object
+      properties:
+        _id:
+          type: string
+        nom:
+          type: string
+          example: VPN
+        domaine:
+          $ref: '#/components/schemas/Domaine'
+        etat:
+          $ref: '#/components/schemas/EtatService'
+        message:
+          type: string
+          nullable: true
+          description: Dernier message public (perturbation ou rétablissement).
+        depuis:
+          type: string
+          format: date-time
+          nullable: true
+          description: Date du dernier changement d'état, ou de création du service.
+        par:
+          type: object
+          nullable: true
+          description: Auteur du dernier changement d'état.
+          properties:
+            prenom:
+              type: string
+            nom:
+              type: string
+        incidents:
+          type: array
+          description: 3 tickets ouverts au plus, visibles par l'utilisateur, les plus récents d'abord.
+          items:
+            type: object
+            properties:
+              _id:
+                type: string
+              reference:
+                type: string
+                example: VIG-0027
+              titre:
+                type: string
+        nbIncidents:
+          type: integer
+          description: Nombre de tickets ouverts du service visibles par l'utilisateur.
+        debutIncidents:
+          type: string
+          format: date-time
+          nullable: true
+          description: >-
+            Service perturbé seulement : début de la perturbation moins `PANNE_FENETRE_MINUTES`. Les
+            tickets ouverts du service créés depuis font partie de la panne (encart de la fiche et
+            étiquette des listes du support, VIGIE-42).
+        ticketSuivi:
+          type: object
+          nullable: true
+          description: >-
+            Service perturbé seulement : le plus ancien ticket ouvert depuis le début de la
+            perturbation (moins `PANNE_FENETRE_MINUTES`), à rejoindre avec « Je suis aussi concerné ».
+          properties:
+            _id:
+              type: string
+            dejaConcerne:
+              type: boolean
+              description: L'utilisateur est déjà demandeur, suiveur ou en copie de ce ticket.
+            concernes:
+              type: integer
+              description: Demandeur et suiveurs du ticket (comme VIGIE-15), sans leurs noms.
+              example: 7
+
+    PanneProbable:
+      type: object
+      properties:
+        service:
+          type: object
+          properties:
+            _id:
+              type: string
+            nom:
+              type: string
+              example: Messagerie
+        tickets:
+          type: integer
+          example: 7
+        debut:
+          type: string
+          format: date-time
+          description: Création du premier ticket de la rafale.
+        fenetreMinutes:
+          type: integer
+          example: 30
+
     Impact:
       type: string
       description: "Qui est touché ? FAIBLE : moi seul, MOYEN : mon équipe, FORT : toute l'entreprise."
@@ -2344,6 +2568,8 @@ components:
           TICKET_CONTESTE,
           ALERTE_SLA,
           RELANCE,
+          SERVICE_PERTURBE,
+          SERVICE_RETABLI,
         ]
 
     Notification:
@@ -2403,6 +2629,22 @@ components:
                 seulement `CHANGEMENT_STATUT` ou `TICKET_CONTESTE`, le demandeur et les suiveurs d'un
                 doublon seulement `TICKET_RATTACHE`). Aussi envoyée au technicien quand un collègue
                 rouvre son ticket (VIGIE-30) : c'est alors le statut actuel.
+        service:
+          type: object
+          description: >-
+            `SERVICE_PERTURBE` et `SERVICE_RETABLI` seulement (VIGIE-42) : le service déclaré
+            perturbé ou rétabli. Ces notifications n'ont pas de ticket (`ticket` vaut null) ; elles
+            sont envoyées à tous les `CLIENT` actifs, jamais au support.
+          properties:
+            _id:
+              type: string
+            nom:
+              type: string
+        message:
+          type: string
+          description: >-
+            `SERVICE_PERTURBE` et `SERVICE_RETABLI` seulement : le message public du support au
+            moment du changement.
         minutesParJour:
           type: integer
           description: >-
