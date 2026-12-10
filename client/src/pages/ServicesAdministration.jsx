@@ -12,6 +12,7 @@ import { LIBELLES_DOMAINE } from '../styles/libelles.js';
 import { socket } from '../tempsReel/socket.js';
 import styles from './Utilisateurs.module.css';
 import stylesServices from './ServicesAdministration.module.css';
+import { useNotifications } from '../notifications/NotificationsContext.jsx';
 
 // « Services » (VIGIE-60, docs/ecrans/12-administration.md) : l'ADMIN gère le catalogue (nom,
 // domaine, actif) et désigne le technicien responsable de chaque service, à qui les nouveaux
@@ -83,7 +84,8 @@ export function ServicesAdministration() {
   const [erreur, setErreur] = useState(false);
   // { service } : service à modifier, ou null pour « Ajouter »
   const [fenetre, setFenetre] = useState(null);
-  const [message, setMessage] = useState(null);
+  // Confirmations et refus en toast : un message au-dessus du tableau le décalait (décision du 10/12)
+  const { afficherToast } = useNotifications();
 
   // Les services et les gestionnaires actifs (noms des responsables, choix de la fenêtre) arrivent
   // ensemble. Une réponse arrivée après une requête plus récente est ignorée.
@@ -124,10 +126,10 @@ export function ServicesAdministration() {
         methode: 'PATCH',
         corps: champs,
       });
-      setMessage(`Service ${service.nom} enregistré.`);
+      afficherToast(`Service ${service.nom} enregistré.`);
     } else {
       const service = await appelerApi('/services', { methode: 'POST', corps: champs });
-      setMessage(`Service ${service.nom} créé.`);
+      afficherToast(`Service ${service.nom} créé.`);
     }
     fermer();
     charger();
@@ -138,10 +140,10 @@ export function ServicesAdministration() {
   function basculer(service, actif) {
     appelerApi(`/services/${service._id}`, { methode: 'PATCH', corps: { actif } })
       .then(() => {
-        setMessage(`Service ${service.nom} ${actif ? 'réactivé' : 'désactivé'}.`);
+        afficherToast(`Service ${service.nom} ${actif ? 'réactivé' : 'désactivé'}.`);
         charger();
       })
-      .catch((err) => setMessage(err.message));
+      .catch((err) => afficherToast(err.message, { erreur: true }));
   }
 
   let contenu;
@@ -216,11 +218,6 @@ export function ServicesAdministration() {
             Ajouter
           </Button>
         </div>
-
-        {/* Confirmation ou refus d'une action, annoncé au lecteur d'écran */}
-        <p className={styles.message} role="status">
-          {message}
-        </p>
 
         {contenu}
       </div>

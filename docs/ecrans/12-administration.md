@@ -67,7 +67,7 @@ même gabarit que « Modifier un utilisateur », champs « Nom * », « Domaine 
   « Technicien responsable » · aide « Les nouveaux tickets du service lui sont attribués automatiquement et restent
   « Nouveau ». » · « Champ obligatoire » · « Annuler » · « Enregistrer » ; pour « Autre » : « Domaine : À qualifier. Ce
   service garde son nom et son domaine : ses tickets sont qualifiés par le support. »
-- Messages (proposé) : « Service VPN créé. » · « Service VPN enregistré. » · « Service VPN désactivé. » ·
+- Messages (proposé), en **toast** en haut à droite (succès `circle-check`, fermeture seule après 6 s ; refus de l'API `circle-alert`, reste jusqu'à fermeture) pour ne pas décaler le tableau : « Service VPN créé. » · « Service VPN enregistré. » · « Service VPN désactivé. » ·
   « Service VPN réactivé. »
 - États (proposé) : vide « Aucun service pour l’instant » · « Ajoutez le premier service du catalogue. » ; erreur
   « Impossible de charger les services » · « Le serveur ne répond pas. Réessayez dans un instant. » · « Réessayer »
