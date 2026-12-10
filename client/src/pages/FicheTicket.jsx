@@ -1,7 +1,6 @@
 import {
   Calendar,
   CalendarCheck,
-  Check,
   CircleAlert,
   Clock,
   Flag,
@@ -147,24 +146,17 @@ function suiviDuTicket(ticket) {
   return { jalons, message };
 }
 
-// Barre d'actions du support (fiche 06) : prise en charge et changement de statut
-function ActionsSupport({ ticket, utilisateur, onAction, enCours }) {
-  const prisParMoi = ticket.technicien?._id === utilisateur.id;
-  // Ticket abandonné qu'on n'a pas pris : aucune action, donc pas de barre (sinon une carte blanche
-  // vide s'affiche sous le titre). Un ticket terminé garde « Rouvrir le ticket » (VIGIE-30), pour
-  // tout le support et pas seulement son technicien.
-  const aucuneAction = ticket.statut === 'ABANDONNE' && !prisParMoi;
+// Barre d'actions du support (fiche 06) : changement de statut, requalification, doublon, Jira.
+// La prise en charge se fait par « Me l'assigner », à côté de « Technicien » (décision du
+// 10/12/2026) : « Prendre en charge » et « Pris en charge par vous » ont été retirés de la barre.
+function ActionsSupport({ ticket, onAction, enCours }) {
+  // Sans aucune action (ticket abandonné sans transition ni issue Jira), pas de barre : sinon une
+  // carte blanche vide s'affiche sous le titre. Un ticket terminé garde « Rouvrir le ticket » (VIGIE-30).
+  const aucuneAction =
+    ticket.statut === 'ABANDONNE' && !ticket.transitionsPossibles?.length && !ticket.jiraIssue;
   if (aucuneAction) return null;
   return (
     <div className={styles.actions}>
-      {/* La prise en charge se fait par « Me l'assigner », à côté de « Technicien » (décision du
-          10/12/2026) : le bouton « Prendre en charge » du haut a été retiré */}
-      {prisParMoi && (
-        <span className={styles.prisParMoi}>
-          <Check {...ICONE_16} />
-          Pris en charge par vous
-        </span>
-      )}
       {ticket.transitionsPossibles?.length > 0 && (
         <MenuStatut
           statut={ticket.statut}
@@ -539,14 +531,7 @@ export function FicheTicket() {
           </div>
         </div>
 
-        {support && (
-          <ActionsSupport
-            ticket={ticket}
-            utilisateur={utilisateur}
-            onAction={surAction}
-            enCours={enCours}
-          />
-        )}
+        {support && <ActionsSupport ticket={ticket} onAction={surAction} enCours={enCours} />}
         {/* Attribution (VIGIE-29) : tout le support, tant que le ticket n'est pas clos */}
         {support && !STATUTS_CLOS.includes(ticket.statut) && (
           <section className={styles.carte} aria-label="Attribution du technicien">
