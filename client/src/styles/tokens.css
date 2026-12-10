@@ -212,5 +212,6 @@
   --duration-base: 200ms; /* onglets, menus */
   --duration-toast: 280ms; /* entrée des toasts */
   --duration-highlight: 1500ms; /* ligne arrivée en direct */
+  --duration-typing: 1200ms; /* points de « en train d’écrire… », décalés de 0,2 s */
   --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
 }

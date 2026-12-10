@@ -101,3 +101,24 @@
     right: var(--space-4);
   }
 }
+
+/* Toast de confirmation (VIGIE-60) : pas de lien, donc pas de curseur main, texte centré sur l'icône */
+.message {
+  cursor: default;
+  align-items: center;
+}
+
+.texteMessage {
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+  color: var(--color-neutral-900);
+}
+
+.iconeSucces {
+  color: var(--color-feedback-success-fg);
+}
+
+.iconeErreur {
+  color: var(--color-feedback-danger-fg);
+}

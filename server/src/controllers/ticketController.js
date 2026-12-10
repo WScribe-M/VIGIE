@@ -1,4 +1,5 @@
 import { chercherSimilaires, rejoindreTicket } from '../services/doublonService.js';
+import { suiviTicket } from '../services/suiviService.js';
 import { trouverPieceJointe } from '../services/telechargementPieceJointeService.js';
 import {
   changerStatut,
@@ -15,10 +16,12 @@ import {
   requalifierPriorite,
   rouvrirTicket,
 } from '../services/ticketService.js';
+import { transmettreAutomatiquement } from '../services/jiraService.js';
 import {
   ajouterCommentaire,
   attribuerTechnicien,
   listerGestionnaires,
+  noterSatisfaction,
 } from '../services/ticketInteractionService.js';
 
 import { metadonneesPiecesJointes, nettoyerFichiers } from '../services/pieceJointeService.js';
@@ -51,7 +54,11 @@ export async function creer(req, res) {
   try {
     const donnees = preparerDonneesCreation(req);
     const piecesJointes = metadonneesPiecesJointes(fichiers);
-    res.status(201).json(await creerTicket(donnees, req.utilisateur, piecesJointes));
+    const ticket = await creerTicket(donnees, req.utilisateur, piecesJointes);
+    res.status(201).json(ticket);
+    // Issue Jira automatique (décision du 10/12/2026) : après la réponse, sans l'attendre ; une
+    // panne de Jira est seulement journalisée (le ticket reste sans issue)
+    transmettreAutomatiquement(ticket._id, req.utilisateur);
   } catch (erreur) {
     try {
       await nettoyerFichiers(fichiers);
@@ -116,6 +123,11 @@ export async function commenter(req, res) {
   res.json(await ajouterCommentaire(req.params.id, req.body, req.utilisateur));
 }
 
+// Note de satisfaction (VIGIE-25) : le service vérifie que l'utilisateur du jeton est le demandeur
+export async function noter(req, res) {
+  res.json(await noterSatisfaction(req.params.id, req.body, req.utilisateur));
+}
+
 export async function gestionnaires(req, res) {
   res.json(await listerGestionnaires());
 }
@@ -151,4 +163,9 @@ export async function telechargerPieceJointe(req, res) {
       res.status(404).json({ message: 'Téléchargement impossible' });
     }
   });
+}
+
+// Suivi de la prise en charge (VIGIE-41) : position dans la file et estimation, ticket NOUVEAU
+export async function suivi(req, res) {
+  res.json(await suiviTicket(req.params.id, req.utilisateur));
 }

@@ -60,6 +60,10 @@ Bandeau : fond `--color-neutral-200`, rayon 10, marges 10 × 14, écart 10, `eye
 
 ## ⚠ Écarts avec les règles
 
+- **Étiquette de panne** (VIGIE-42, décision du 10/12, EtiquetteIncident) : sous le titre, « Panne probable » ou
+  « Service perturbé » _(proposé)_, `activity` 13, 11/700 `--color-feedback-warning-fg` sur `-bg`, rayon 4,
+  marges 1 × 6, sur les seuls tickets ouverts de la panne (pas un vieux ticket du même service).
+
 - **VIGIE-6, version réduite** : onglets par statut (sans compteurs, décision du 8/12 : trop chargé), recherche, filtres Priorité / Domaine / Technicien
   (choix multiple), tri par colonne (Statut, Priorité, Échéance) et pagination côté serveur. Pas encore :
   cases à cocher, « Nouveau ticket » (fiche 04), filtres Service et SLA, « Résolu en… » des tickets terminés,

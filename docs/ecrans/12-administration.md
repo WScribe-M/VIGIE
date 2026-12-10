@@ -1,7 +1,8 @@
 # 12 — Administration
 
 Routes proposées : `/administration/utilisateurs`, `/administration/services` (aujourd'hui `/administration`) ·
-Rôle : Administrateur · Stories : VIGIE-37 (utilisateurs), VIGIE-4 (catalogue de services)
+Rôle : Administrateur · Stories : VIGIE-37 (utilisateurs), VIGIE-4 (catalogue de services), VIGIE-60
+(écran Services, technicien responsable)
 
 ![Utilisateurs](captures/12-administration-utilisateurs.png)
 
@@ -43,6 +44,15 @@ Titre « Services » (22/700, approche -0.02em) + Primaire sm « Ajouter » (36 
 Liste (carte blanche, rayon 14) : grille `20px minmax(0, 1fr) 110px 40px`, écart 12, hauteur min. 52, marges
 4 × 16 : icône du service 18 Taupe ; nom 14/600 ; domaine 13 `--color-neutral-700` ; interrupteur actif / inactif.
 
+VIGIE-60 (proposé, non dessiné) : la page `/administration/services` reprend le gabarit de « Utilisateurs »
+(titre `.text-display-lg`, tableau avec en-tête). Colonnes « Service » · « Domaine » · « Technicien
+responsable » (Avatar 24 + nom, sinon « Aucun » Taupe) · « État » (interrupteur + « Actif » / « Inactif ») ·
+menu `ellipsis` qui ouvre la fenêtre de modification. Ligne d'un service désactivé : opacité 0,6. Le service
+« Autre / je ne sais pas » a son interrupteur désactivé. Fenêtre « Ajouter un service » / « Modifier VPN » :
+même gabarit que « Modifier un utilisateur », champs « Nom * », « Domaine * » (liste des domaines, sans
+« À qualifier »), « Technicien responsable » (« Aucun » puis les gestionnaires actifs) ; pied « Annuler » ·
+« Enregistrer ». Les refus de l'API (nom déjà pris, service « Autre ») s'affichent sous les champs.
+
 ## Textes exacts
 
 - « Utilisateurs » · « Ajouter un utilisateur » · « Nom ou e-mail » · « Rôle » · « Actifs »
@@ -51,6 +61,16 @@ Liste (carte blanche, rayon 14) : grille `20px minmax(0, 1fr) 110px 40px`, écar
 - « Modifier Léa Martin » · « Prénom * » · « Nom * » · « E-mail * » · « Rôle * » · « Désactiver le compte » · « Annuler » · « Enregistrer »
 - Désactivation : « Désactiver le compte de Léa Martin ? » · « Léa Martin ne pourra plus se connecter. Ses 3 tickets ouverts restent visibles et suivis par le support. Vous pourrez réactiver le compte. » · case « Prévenir Léa Martin par e-mail » · Danger « Désactiver le compte »
 - « Services » · « Ajouter »
+- Services, VIGIE-60 (proposé) : colonnes « Service » · « Domaine » · « Technicien responsable » · « État » ; « Aucun » ·
+  « Actif » · « Inactif » · infobulle « Le service « Autre » ne peut pas être désactivé »
+- Fenêtre (proposé) : « Ajouter un service » · « Modifier VPN » · « Nom * » · « Domaine * » · « Choisissez un domaine » ·
+  « Technicien responsable » · aide « Les nouveaux tickets du service lui sont attribués automatiquement et restent
+  « Nouveau ». » · « Champ obligatoire » · « Annuler » · « Enregistrer » ; pour « Autre » : « Domaine : À qualifier. Ce
+  service garde son nom et son domaine : ses tickets sont qualifiés par le support. »
+- Messages (proposé), en **toast** en haut à droite (succès `circle-check`, fermeture seule après 6 s ; refus de l'API `circle-alert`, reste jusqu'à fermeture) pour ne pas décaler le tableau : « Service VPN créé. » · « Service VPN enregistré. » · « Service VPN désactivé. » ·
+  « Service VPN réactivé. »
+- États (proposé) : vide « Aucun service pour l’instant » · « Ajoutez le premier service du catalogue. » ; erreur
+  « Impossible de charger les services » · « Le serveur ne répond pas. Réessayez dans un instant. » · « Réessayer »
 
 ## ⚠ Écarts avec les règles
 

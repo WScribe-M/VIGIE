@@ -1,0 +1,28 @@
+/* Fenêtre « Ajouter un service » / « Modifier … » (fiche 12, VIGIE-60) : même gabarit que
+   « Modifier un utilisateur » (colonne, écart 14, pied à droite) */
+
+.formulaire {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.note {
+  margin: 0;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--color-neutral-600);
+}
+
+.erreur {
+  margin: 0;
+  font-size: 13px;
+  color: var(--color-feedback-danger-fg);
+}
+
+.pied {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}

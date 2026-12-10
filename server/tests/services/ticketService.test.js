@@ -160,6 +160,27 @@ describe('preparerTicket', () => {
     assert.deepEqual(preparer().historique, [
       { auteur: CLIENT.id, champ: 'statut', ancienneValeur: null, nouvelleValeur: 'NOUVEAU' },
     ]);
+    assert.equal(preparer().technicien, null);
+  });
+
+  it('attribue le technicien responsable du service, ticket toujours NOUVEAU (décision du 10/12)', () => {
+    const RESPONSABLE = '665a1f0c2b7e4a00000000aa';
+    const ticket = preparerTicket(validerCreation(corpsValide()), CLIENT, {
+      numero: 42,
+      domaine: 'RESEAU',
+      maintenant,
+      responsable: RESPONSABLE,
+    });
+    assert.equal(ticket.statut, 'NOUVEAU');
+    assert.equal(ticket.technicien, RESPONSABLE);
+    assert.equal(ticket.datePriseEnCharge, undefined);
+    assert.deepEqual(ticket.historique[1], {
+      auteur: CLIENT.id,
+      champ: 'technicien',
+      ancienneValeur: null,
+      nouvelleValeur: RESPONSABLE,
+      motif: 'ATTRIBUTION_AUTOMATIQUE',
+    });
   });
 
   it('produit un document que le schéma Ticket accepte', async () => {
@@ -242,11 +263,10 @@ describe('preparerRequalification (VIGIE-5)', () => {
     }
   });
 
-  it('refuse un motif trop court (400)', () => {
-    assert.throws(() => preparer(actuel, { priorite: 'CRITIQUE', motif: 'urgent' }), {
-      status: 400,
-      message: 'Indiquez un motif (10 caractères minimum).',
-    });
+  it('accepte une requalification sans motif (décision du 10/12/2026)', () => {
+    const { miseAJour } = preparer(actuel, { priorite: 'CRITIQUE' });
+    assert.equal(miseAJour.$set.prioriteFinale, 'CRITIQUE');
+    assert.equal(miseAJour.$push.historique.motif, undefined);
   });
 });
 
@@ -417,6 +437,15 @@ describe('preparerReouverture (VIGIE-30)', () => {
 
   it('écrit seulement si le ticket est encore terminé depuis la même clôture', () => {
     assert.deepEqual(preparer().filtre, { statut: 'TERMINE', dateCloture: cloture });
+  });
+
+  it('efface la note de satisfaction, par le demandeur comme par le support (VIGIE-25)', () => {
+    for (const utilisateur of [DEMANDEUR, GESTIONNAIRE]) {
+      assert.deepEqual(preparer(utilisateur).miseAJour.$unset, {
+        satisfaction: 1,
+        dateSatisfaction: 1,
+      });
+    }
   });
 });
 

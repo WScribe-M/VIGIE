@@ -16,6 +16,8 @@ import {
 } from 'lucide-react';
 import { useState } from 'react';
 import { Avatar } from '../composants/Avatar.jsx';
+import { BandeauPerturbation } from '../composants/BandeauPerturbation.jsx';
+import { EncartIncident, EtiquetteIncident } from '../composants/IncidentService.jsx';
 import { Button, IconButton } from '../composants/Button.jsx';
 import { Select, TextArea, TextField } from '../composants/Champs.jsx';
 import { ChampDemandeur } from '../composants/ChampDemandeur.jsx';
@@ -29,14 +31,18 @@ import { DuplicatePanel } from '../composants/DuplicatePanel.jsx';
 import { EchangesTicket } from '../composants/EchangesTicket.jsx';
 import { FileDrop } from '../composants/FileDrop.jsx';
 import { EmptyState, ErrorState, Skeleton } from '../composants/Etats.jsx';
+import { EtatServiceBadge } from '../composants/EtatServiceBadge.jsx';
+import { FenetreEtatService } from '../composants/FenetreEtatService.jsx';
 import { HistoriqueTicket } from '../composants/HistoriqueTicket.jsx';
 import { Interrupteur } from '../composants/Interrupteur.jsx';
 import { MenuStatut } from '../composants/MenuStatut.jsx';
 import { Modal } from '../composants/Modal.jsx';
 import { Pagination } from '../composants/Pagination.jsx';
 import { PriorityBadge } from '../composants/PriorityBadge.jsx';
+import { PresenceAvatars } from '../composants/PresenceAvatars.jsx';
 import { PuceFiltre } from '../composants/PuceFiltre.jsx';
 import { ProgressTracker } from '../composants/ProgressTracker.jsx';
+import { PositionFile } from '../composants/SuiviFile.jsx';
 import { Sidebar } from '../composants/Sidebar.jsx';
 import { SlaBadge } from '../composants/SlaBadge.jsx';
 import { StatusBadge } from '../composants/StatusBadge.jsx';
@@ -367,6 +373,8 @@ function DemoEchanges() {
           erreur={vide ? 'Le message n’a pas pu être envoyé. Réessayez.' : undefined}
           nouveaux={vue === 'gestionnaire' ? new Set(['c2']) : undefined}
           maintenant={MAINTENANT_ECHANGES}
+          // « en train d'écrire… » (VIGIE-13) : l'autre partie de l'échange
+          ecrivent={vide ? [] : [vue === 'client' ? MAMADOU_GESTIONNAIRE : AWA_CLIENT]}
         />
       </Tabs>
     </div>
@@ -423,6 +431,20 @@ const JALONS_DEMO = [
   },
   { libelle: 'Terminé', detail: 'prévu avant le 20/11 à 11 h', etat: 'aVenir' },
 ];
+
+// Ticket NOUVEAU (VIGIE-41) : frise sur « Vu par le support », position et estimation
+// (réponse de GET /api/tickets/:id/suivi, en minutes ouvrées ; journée ouvrée de 540 min)
+const JALONS_NOUVEAU_DEMO = [
+  { libelle: 'Reçu', detail: '17 nov., 10:24', etat: 'fait' },
+  { libelle: 'Vu par le support', etat: 'courant' },
+  { libelle: 'Pris en charge', etat: 'aVenir' },
+  { libelle: 'Terminé', detail: 'prévu avant le 20/11 à 11 h', etat: 'aVenir' },
+];
+const SUIVI_FILE_DEMO = {
+  position: 4,
+  estimation: { minMinutes: 60, maxMinutes: 150 },
+  minutesParJour: 540,
+};
 
 // Le menu et la modale ont besoin d'un état pour être manipulés sur la page
 // Délais moyens par domaine (VIGIE-24) : réponse de GET /api/pilotage/delais, en minutes ouvrées
@@ -717,6 +739,70 @@ function DoublonsDemo() {
   );
 }
 
+// Bandeau d'un service perturbé (VIGIE-42) : message public du support, sans aucun ticket visible
+const PERTURBATION_DEMO = {
+  nom: 'VPN',
+  message: 'Connexion impossible depuis le site de Lyon. Le support est mobilisé.',
+  depuis: new Date(Date.now() - 40 * 60000).toISOString(),
+  ticketSuivi: { _id: 'demo-1027', dejaConcerne: false, concernes: 7 },
+};
+
+// Panne d'un ticket (VIGIE-42) : encart de la fiche 06 et étiquette des listes
+const PANNE_DEMO = {
+  type: 'PANNE',
+  service: 'Messagerie',
+  tickets: 7,
+  fenetreMinutes: 30,
+  debut: new Date(Date.now() - 20 * 60 * 1000),
+};
+const PERTURBE_DEMO = {
+  type: 'PERTURBE',
+  service: 'Messagerie',
+  depuis: new Date(Date.now() - 10 * 60 * 1000),
+  message: 'Les envois de mails sont bloqués, l’équipe réseau intervient.',
+};
+
+function PerturbationDemo() {
+  const [rejoint, setRejoint] = useState(null);
+  const [fenetre, setFenetre] = useState(null);
+  return (
+    <div className={styles.colonneDemo}>
+      <div className={styles.rangeeBadges}>
+        <EtatServiceBadge etat="OPERATIONNEL" />
+        <EtatServiceBadge etat="PERTURBE" />
+        <EtatServiceBadge etat="OPERATIONNEL" discret />
+      </div>
+      <BandeauPerturbation
+        service={PERTURBATION_DEMO}
+        rejoint={rejoint}
+        onRejoindre={() => setRejoint({ _id: 'demo-1027', reference: 'VIG-1027', concernes: 8 })}
+      />
+      <BandeauPerturbation service={{ ...PERTURBATION_DEMO, ticketSuivi: null }} />
+      <EncartIncident incident={PANNE_DEMO} />
+      <EncartIncident incident={PERTURBE_DEMO} />
+      <div className={styles.rangee}>
+        <EtiquetteIncident incident={PANNE_DEMO} />
+        <EtiquetteIncident incident={PERTURBE_DEMO} />
+      </div>
+      <div className={styles.rangee}>
+        <Button variante="secondaire" taille="sm" onClick={() => setFenetre('OPERATIONNEL')}>
+          Signaler une perturbation
+        </Button>
+        <Button variante="secondaire" taille="sm" onClick={() => setFenetre('PERTURBE')}>
+          Déclarer rétabli
+        </Button>
+      </div>
+      {fenetre && (
+        <FenetreEtatService
+          service={{ nom: 'VPN', etat: fenetre }}
+          onFermer={() => setFenetre(null)}
+          onValider={async () => setFenetre(null)}
+        />
+      )}
+    </div>
+  );
+}
+
 function LigneDemo({ ligne }) {
   return (
     <div className={`${styles.ligne} ${ligne.sla.niveau === 'EN_RETARD' ? styles.enRetard : ''}`}>
@@ -937,13 +1023,40 @@ export function Styleguide() {
       </Bloc>
 
       <Bloc
-        titre="Contestation"
-        note="Demandeur seul · 15 jours après la clôture · motif de 10 caractères minimum"
+        titre="Position dans la file"
+        note="VIGIE-41 · ticket Nouveau · estimation absente sous 10 tickets comparables · chargement, erreur"
       >
-        <CarteContestation ticket={CONTESTATION_DEMO} onRouvrir={async () => false} />
+        <ProgressTracker
+          jalons={JALONS_NOUVEAU_DEMO}
+          message="Votre demande est arrivée. Résolution prévue avant le 20/11 à 11 h."
+        >
+          <PositionFile suivi={SUIVI_FILE_DEMO} />
+        </ProgressTracker>
+        <PositionFile suivi={{ ...SUIVI_FILE_DEMO, position: 1, estimation: null }} />
+        <PositionFile chargement />
+        <PositionFile erreur />
+      </Bloc>
+
+      <Bloc
+        titre="Contestation"
+        note="Demandeur seul · 15 jours après la clôture · motif de 10 caractères minimum · satisfaction de 1 à 5, facultative, 7 jours, corrigeable sur la page puis définitive"
+      >
+        {/* VIGIE-25 : étoiles proposées (pas encore noté), puis note donnée, figée ; la dernière
+            carte est hors délai pour contester et pour noter */}
+        <CarteContestation
+          ticket={{ ...CONTESTATION_DEMO, notationPossible: true }}
+          onRouvrir={async () => false}
+          onNoter={async () => false}
+        />
+        <CarteContestation
+          ticket={{ ...CONTESTATION_DEMO, satisfaction: 4 }}
+          onRouvrir={async () => false}
+          onNoter={async () => false}
+        />
         <CarteContestation
           ticket={{ ...CONTESTATION_DEMO, contestation: { possible: false } }}
           onRouvrir={async () => false}
+          onNoter={async () => false}
         />
         <EncartRouvert technicien={{ prenom: 'Karim', nom: 'Benali' }} />
       </Bloc>
@@ -1033,6 +1146,13 @@ export function Styleguide() {
         <DoublonsDemo />
       </Bloc>
 
+      <Bloc
+        titre="État des services (VIGIE-42)"
+        note="EtatServiceBadge · BandeauPerturbation (service perturbé) · FenetreEtatService · EncartIncident et EtiquetteIncident (ticket d'une panne)"
+      >
+        <PerturbationDemo />
+      </Bloc>
+
       <Bloc titre="Avatars" note="24 · 32 · 36 · 40 px · une paire de couleurs par personne">
         {[24, 32, 36, 40].map((taille) => (
           <div key={taille} className={styles.rangeeBadges}>
@@ -1043,6 +1163,28 @@ export function Styleguide() {
             <Avatar taille={taille} />
           </div>
         ))}
+      </Bloc>
+
+      <Bloc
+        titre="PresenceAvatars"
+        note="Présence en temps réel · fiche 06 · avatars 32 superposés"
+      >
+        <div className={styles.colonneDemo}>
+          <PresenceAvatars personnes={[{ id: 'demo-1', prenom: 'Karim', nom: 'Benali' }]} />
+          <PresenceAvatars
+            personnes={[
+              { id: 'demo-2', prenom: 'Karim', nom: 'Benali' },
+              { id: 'demo-3', prenom: 'Sophie', nom: 'Laurent' },
+            ]}
+          />
+          <PresenceAvatars
+            personnes={[
+              { id: 'demo-4', prenom: 'Mamadou', nom: 'Koné' },
+              { id: 'demo-5', prenom: 'Sophie', nom: 'Laurent' },
+              { id: 'demo-6', prenom: 'Karim', nom: 'Benali' },
+            ]}
+          />
+        </div>
       </Bloc>
 
       <Bloc titre="Barre latérale par rôle" note="248 px · Encre brune · le menu dépend du rôle">

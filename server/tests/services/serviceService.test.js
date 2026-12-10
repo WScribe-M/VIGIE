@@ -1,12 +1,15 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {
-  creerService,
-  deduireDomaine,
-  listerServices,
-  modifierService,
-} from '../../src/services/serviceService.js';
-import { initialiserServices, SERVICES_INITIAUX } from '../../src/scripts/seedServices.js';
+
+// Le service prévient la room « administration » par Socket.io (VIGIE-60), qui lit la configuration :
+// on la fournit avant d'importer le module (sans serveur démarré, l'émission ne fait rien)
+process.env.MONGODB_URI ??= 'mongodb://localhost:27017/vigie-test';
+process.env.JWT_SECRET ??= 'secret-de-test';
+
+const { creerService, deduireDomaine, listerServices, modifierService, responsableDuService } =
+  await import('../../src/services/serviceService.js');
+const { initialiserServices, SERVICES_INITIAUX } =
+  await import('../../src/scripts/seedServices.js');
 const ID = '507f1f77bcf86cd799439011';
 
 // Simule la chaîne find().select().collation().sort().lean() de Mongoose
@@ -301,4 +304,27 @@ test('le seed retrouve un service créé avec d’autres majuscules', async () =
 
   assert.equal(servicesEnBase.size, 6);
   assert.equal(servicesEnBase.get('vpn').nom, 'vpn');
+});
+
+// Technicien responsable (décision du 10/12/2026) : attribué aux nouveaux tickets du service
+function fauxModeles(technicienResponsable, gestionnaireActif) {
+  return {
+    Service: {
+      findById: () => ({ select: () => ({ lean: async () => ({ technicienResponsable }) }) }),
+    },
+    User: { exists: async () => (gestionnaireActif ? { _id: technicienResponsable } : null) },
+  };
+}
+
+test('le responsable du service est renvoyé s’il est un gestionnaire actif', async () => {
+  const id = '665a1f0c2b7e4a00000000aa';
+  assert.equal(await responsableDuService('s', fauxModeles(id, true)), id);
+});
+
+test('sans responsable, ou responsable désactivé : aucun technicien attribué', async () => {
+  assert.equal(await responsableDuService('s', fauxModeles(null, true)), null);
+  assert.equal(
+    await responsableDuService('s', fauxModeles('665a1f0c2b7e4a00000000aa', false)),
+    null,
+  );
 });

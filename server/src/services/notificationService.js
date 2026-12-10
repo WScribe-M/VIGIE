@@ -16,6 +16,10 @@ const LISTE_MAX = 50;
 // echeanceSla, statut et dateStatut : le temps restant d'une alerte SLA (« reste 34 min »)
 const CHAMPS_TICKET = 'numero titre prioriteFinale service statut dateStatut echeanceSla';
 
+// Notifications de l'état des services (VIGIE-42), par état pris par le service
+const TYPE_PAR_ETAT_SERVICE = { PERTURBE: 'SERVICE_PERTURBE', OPERATIONNEL: 'SERVICE_RETABLI' };
+const TYPES_ETAT_SERVICE = Object.values(TYPE_PAR_ETAT_SERVICE);
+
 // Forme renvoyée par l'API et par Socket.io : la même, pour que le client n'ait qu'un format
 function versClient(notification, ticket) {
   return {
@@ -40,6 +44,14 @@ function versClient(notification, ticket) {
         statut: notification.statut ?? ticket.statut,
       }),
     },
+    // État des services (VIGIE-42) : pas de ticket, mais le service et le message public
+    ...(TYPES_ETAT_SERVICE.includes(notification.type) && {
+      service: notification.service && {
+        _id: String(notification.service._id ?? notification.service),
+        nom: notification.service.nom,
+      },
+      message: notification.message,
+    }),
     // Pour écrire « reste 1 j » : longueur d'une journée ouvrée, en minutes
     ...(notification.type === 'ALERTE_SLA' && {
       minutesParJour: config.sla.fin - config.sla.debut,
@@ -261,6 +273,42 @@ export async function prevenirChangementStatut(
   envoyerEmails(ticketId, auteurId);
 }
 
+// État des services (VIGIE-42, décision du 10/12) : quand le support déclare un service perturbé,
+// puis rétabli, tous les CLIENT actifs sont prévenus dans la cloche. VIGIE sert une seule entreprise :
+// une panne de la messagerie les concerne tous, qu'ils aient un ticket ou non. Le support n'est pas
+// notifié : c'est l'un d'eux qui fait le changement, et « À traiter » comme « État des services » le
+// montrent en direct. Pas d'e-mail. Les modèles et la diffusion s'injectent pour tester sans base.
+export async function notifierEtatService(
+  service,
+  { modeles = { User, Notification }, diffuser = emettre } = {},
+) {
+  const type = TYPE_PAR_ETAT_SERVICE[service.etat];
+  if (!type) return;
+  const clients = await modeles.User.find({ role: 'CLIENT', actif: true }).select('_id').lean();
+  if (!clients.length) return;
+  const notifications = await modeles.Notification.insertMany(
+    clients.map(({ _id }) => ({
+      destinataire: _id,
+      type,
+      service: service._id,
+      message: service.message,
+    })),
+  );
+  const pourService = { _id: service._id, nom: service.nom };
+  for (const notification of notifications) {
+    diffuser(
+      roomUtilisateur(notification.destinataire),
+      'notification:nouvelle',
+      versClient({ ...lireDocument(notification), service: pourService }, null),
+    );
+  }
+}
+
+// insertMany renvoie des documents Mongoose ; les tests, des objets simples
+function lireDocument(notification) {
+  return typeof notification.toObject === 'function' ? notification.toObject() : notification;
+}
+
 // Mes notifications, les plus récentes d'abord, et le nombre de non lues (badge de la cloche)
 export async function listerNotifications(utilisateur, { nonLuesSeulement = false } = {}) {
   const filtre = { destinataire: utilisateur.id };
@@ -268,7 +316,7 @@ export async function listerNotifications(utilisateur, { nonLuesSeulement = fals
 
   const [notifications, nonLues] = await Promise.all([
     Notification.find(filtre)
-      .select('type niveau lu date ticket')
+      .select('type niveau lu date ticket service message')
       .sort({ date: -1 })
       .limit(LISTE_MAX)
       .populate({
@@ -276,6 +324,7 @@ export async function listerNotifications(utilisateur, { nonLuesSeulement = fals
         select: CHAMPS_TICKET,
         populate: { path: 'service', select: 'nom' },
       })
+      .populate('service', 'nom')
       .lean(),
     Notification.countDocuments({ destinataire: utilisateur.id, lu: false }),
   ]);

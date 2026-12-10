@@ -5,6 +5,7 @@ import {
   deconnecterUtilisateur,
   emettre,
   ROOM_ADMINISTRATION,
+  ROOM_PILOTAGE,
   utilisateursEnLigne,
 } from '../socket/index.js';
 import { ErreurHttp } from '../utils/ErreurHttp.js';
@@ -121,7 +122,8 @@ function emailDejaPris(erreur) {
 
 // Les autres administrateurs voient la liste se mettre à jour (room « administration »)
 function signaler(id) {
-  emettre(ROOM_ADMINISTRATION, 'utilisateur:modifie', { _id: String(id) });
+  // Le Pilotage aussi : la charge liste les gestionnaires actifs (VIGIE-33)
+  emettre([ROOM_ADMINISTRATION, ROOM_PILOTAGE], 'utilisateur:modifie', { _id: String(id) });
 }
 
 export async function listerUtilisateurs() {

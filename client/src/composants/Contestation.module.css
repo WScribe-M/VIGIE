@@ -23,6 +23,103 @@
   color: var(--color-neutral-700);
 }
 
+/* « Votre satisfaction » (VIGIE-25) : 5 étoiles en boutons 40 × 40, puis « 4/5 » */
+.satisfaction {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.libelleSatisfaction {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 18px;
+}
+
+.rangeeEtoiles {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.rangeeEtoiles > [role='group'],
+.etoiles {
+  display: flex;
+  gap: var(--space-2);
+}
+
+/* Note déjà donnée : mêmes cases, sans curseur ni survol */
+.etoileFigee {
+  box-sizing: border-box;
+  cursor: default;
+}
+
+/* Étoile vide : neutral-400 sur blanc, bordure Sable */
+.etoile {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 1px solid var(--color-neutral-200);
+  border-radius: var(--radius-md);
+  background: var(--color-neutral-0);
+  color: var(--color-neutral-400);
+  cursor: pointer;
+  transition:
+    background var(--duration-fast) var(--ease-out),
+    border-color var(--duration-fast) var(--ease-out);
+}
+
+button.etoile:hover:not(:disabled) {
+  border-color: var(--color-rating-border);
+}
+
+.etoile:focus-visible {
+  box-shadow: var(--shadow-focus-on-surface);
+}
+
+.etoile:disabled {
+  cursor: default;
+}
+
+/* Étoile pleine : couleurs « note » de tokens.css */
+.etoilePleine {
+  border-color: var(--color-rating-border);
+  background: var(--color-rating-bg);
+  color: var(--color-rating-fg);
+}
+
+.note {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 20px;
+}
+
+/* Texte lu par les lecteurs d'écran seulement (« Votre note : 4 sur 5 ») */
+.lecteurEcran {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.erreur {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin: 0;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--color-feedback-danger-fg);
+}
+
 .formulaire {
   display: flex;
   flex-direction: column;

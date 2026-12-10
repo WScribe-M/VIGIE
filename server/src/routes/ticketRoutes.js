@@ -11,6 +11,7 @@ import {
   lister,
   modifierDomaine,
   modifierStatut,
+  noter,
   prendre,
   principauxPossibles,
   rattacher,
@@ -18,6 +19,7 @@ import {
   requalifier,
   rouvrir,
   similaires,
+  suivi,
   telechargerPieceJointe,
 } from '../controllers/ticketController.js';
 import { autoriser } from '../middlewares/auth.js';
@@ -42,6 +44,9 @@ ticketRoutes.get('/similaires', autoriser('CLIENT'), similaires);
 // Le LECTEUR la lit aussi : elle alimente le filtre « Technicien » de la liste (VIGIE-6)
 ticketRoutes.get('/gestionnaires', autoriser('GESTIONNAIRE', 'ADMIN', 'LECTEUR'), gestionnaires);
 ticketRoutes.get('/:id', lire);
+// Position dans la file et estimation de prise en charge (VIGIE-41) : quiconque voit le ticket ;
+// le service répond 404 pour un ticket inexistant ou invisible (peutVoirTicket)
+ticketRoutes.get('/:id/suivi', suivi);
 // VIGIE-35 : le service vérifie les droits avant tout accès au fichier.
 ticketRoutes.get('/:id/pieces-jointes/:pieceJointeId', telechargerPieceJointe);
 
@@ -60,6 +65,10 @@ ticketRoutes.patch('/:id/statut', autoriser('GESTIONNAIRE', 'ADMIN'), modifierSt
 // réouverture par le support. Le service vérifie le demandeur et le délai ; le LECTEUR est bloqué
 // en écriture par ROUTES_PROTEGEES (app.js)
 ticketRoutes.post('/:id/reouverture', autoriser('CLIENT', 'GESTIONNAIRE', 'ADMIN'), rouvrir);
+
+// Note de satisfaction d'un ticket terminé (VIGIE-25) : le demandeur seul, qui est un CLIENT ;
+// le service vérifie qu'il est bien le demandeur. PUT : noter une seconde fois remplace la note
+ticketRoutes.put('/:id/satisfaction', autoriser('CLIENT'), noter);
 
 // Doublon marqué par le support (VIGIE-16) : tickets ouverts proposés comme principal, puis
 // rattachement. Le support seul : le client, lui, se déclare concerné à la saisie (VIGIE-15)

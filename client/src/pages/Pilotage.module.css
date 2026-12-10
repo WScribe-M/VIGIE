@@ -108,3 +108,21 @@
   color: var(--color-neutral-700);
   font-size: 13px;
 }
+
+/* Fiche 09 : « Tickets ouverts par statut » à gauche (4fr), « Évolution hebdomadaire » à droite (8fr) */
+.grilleStatuts {
+  display: grid;
+  grid-template-columns: minmax(0, 4fr) minmax(0, 8fr);
+  gap: var(--space-6);
+}
+
+/* Chargement : carte de graphique vide de 160 px (squelette) */
+.carteVide {
+  grid-column: 1 / -1;
+}
+
+@media (max-width: 900px) {
+  .grilleStatuts {
+    grid-template-columns: 1fr;
+  }
+}

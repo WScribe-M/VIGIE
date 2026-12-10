@@ -2,7 +2,17 @@
 
 export const ROLES = ['ADMIN', 'GESTIONNAIRE', 'CLIENT', 'LECTEUR'];
 
+// Le support qui prend les tickets en charge (la charge du Pilotage le liste, même sans ticket)
+export const ROLE_GESTIONNAIRE = 'GESTIONNAIRE';
+
 export const STATUTS = ['NOUVEAU', 'EN_COURS', 'EN_ATTENTE_DEMANDEUR', 'TERMINE', 'ABANDONNE'];
+
+// Résolu pour de bon : les statistiques de résolution ne comptent que lui (un abandon n'est pas une résolution)
+export const STATUT_TERMINE = 'TERMINE';
+
+// Tickets portés par un technicien : en cours, ou en attente d'une réponse du demandeur (il en reste
+// responsable). NOUVEAU n'a pas de technicien ; TERMINE et ABANDONNE ne pèsent plus sur sa charge.
+export const STATUTS_EN_CHARGE = ['EN_COURS', 'EN_ATTENTE_DEMANDEUR'];
 
 // Impact : moi seul / mon équipe / toute l'entreprise
 export const IMPACTS = ['FAIBLE', 'MOYEN', 'FORT'];
@@ -40,6 +50,8 @@ export const CHAMPS_HISTORIQUE = [
   'domaine',
   'concerne',
   'doublon',
+  // Issue Jira créée pour l'équipe de développement (VIGIE-54) : nouvelleValeur = sa clé (PROJ-123)
+  'jira',
 ];
 
 export const TYPES_NOTIFICATION = [
@@ -58,6 +70,14 @@ export const TYPES_NOTIFICATION = [
   'TICKET_CONTESTE',
   'ALERTE_SLA',
   'RELANCE',
+  // Un service a été déclaré perturbé, puis rétabli, par le support (VIGIE-42, décision du 10/12) :
+  // tous les CLIENT actifs sont prévenus (une seule entreprise : la panne les concerne tous)
+  'SERVICE_PERTURBE',
+  'SERVICE_RETABLI',
 ];
 
 export const NOM_SERVICE_AUTRE = 'Autre / je ne sais pas';
+
+// État d'un service (VIGIE-42, cadrage 9.8) : PERTURBE seulement quand un GESTIONNAIRE ou un ADMIN
+// a confirmé la panne avec un message public. La détection automatique n'alerte que le support.
+export const ETATS_SERVICE = ['OPERATIONNEL', 'PERTURBE'];

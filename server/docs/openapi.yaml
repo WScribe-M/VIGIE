@@ -330,6 +330,13 @@ paths:
                   example: Téléphonie
                 domaine:
                   $ref: '#/components/schemas/Domaine'
+                technicienResponsable:
+                  type: string
+                  nullable: true
+                  description: >-
+                    Identifiant d'un GESTIONNAIRE actif, attribué automatiquement aux nouveaux
+                    tickets du service (décision du 10/12/2026) ; null pour n'en avoir aucun.
+                    Sinon 400.
       responses:
         '201':
           description: Service créé, actif.
@@ -356,7 +363,10 @@ paths:
     get:
       tags: [Services]
       summary: Tous les services, désactivés compris (ADMIN)
-      description: Même tri que le catalogue, pour l'écran d'administration.
+      description: >-
+        Même tri que le catalogue, pour l'écran d'administration « Services » (VIGIE-60). Le nom du
+        technicien responsable se lit dans `GET /tickets/gestionnaires`. Mise à jour en direct :
+        `service:modifie` (room `administration`), émis à chaque création ou modification.
       responses:
         '200':
           description: Tous les services.
@@ -401,6 +411,13 @@ paths:
                   $ref: '#/components/schemas/Domaine'
                 actif:
                   type: boolean
+                technicienResponsable:
+                  type: string
+                  nullable: true
+                  description: >-
+                    Identifiant d'un GESTIONNAIRE actif, attribué automatiquement aux nouveaux
+                    tickets du service (décision du 10/12/2026) ; null pour n'en avoir aucun.
+                    Sinon 400.
       responses:
         '200':
           description: Service modifié.
@@ -424,6 +441,131 @@ paths:
           $ref: '#/components/responses/Introuvable'
         '409':
           $ref: '#/components/responses/NomServiceDejaPris'
+
+  /services/etat:
+    get:
+      tags: [Services]
+      summary: État des services (VIGIE-42)
+      description: >-
+        Ouvert à tout utilisateur connecté (écran « État des services », carte de « Mes demandes »,
+        bandeau du formulaire de création). Services actifs, par ordre alphabétique, sans
+        « Autre / je ne sais pas ». Les incidents en cours sont les tickets ouverts que
+        l'utilisateur peut voir : un `CLIENT` ne voit que les siens. Pour un service perturbé,
+        `ticketSuivi` est le ticket à rejoindre avec « Je suis aussi concerné »
+        (`POST /tickets/{id}/suiveurs`) : seulement son identifiant et le nombre de personnes
+        concernées, sans titre ni demandeur.
+      responses:
+        '200':
+          description: Une ligne par service.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/LigneEtatService'
+        '401':
+          $ref: '#/components/responses/NonAuthentifie'
+
+  /services/pannes:
+    get:
+      tags: [Services]
+      summary: Pannes probables pas encore confirmées (GESTIONNAIRE, ADMIN)
+      description: >-
+        Services actifs (sans « Autre ») qui ont reçu au moins `PANNE_SEUIL_TICKETS` tickets
+        encore ouverts en `PANNE_FENETRE_MINUTES` minutes (5 en 30 par défaut) et qui ne sont pas
+        déjà déclarés perturbés. Alimente le bandeau de « À traiter ». Aucune information sur
+        les tickets eux-mêmes. En direct, la room `support` reçoit `panne:detectee` (même
+        contenu) une fois par fenêtre et par service.
+      responses:
+        '200':
+          description: Pannes probables, la plus forte d'abord.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/PanneProbable'
+        '401':
+          $ref: '#/components/responses/NonAuthentifie'
+        '403':
+          $ref: '#/components/responses/Interdit'
+
+  /services/{id}/etat:
+    patch:
+      tags: [Services]
+      summary: Signaler une perturbation ou déclarer un service rétabli (GESTIONNAIRE, ADMIN)
+      description: >-
+        Le message public est obligatoire dans les deux sens. Écriture atomique : l'état attendu
+        est dans le filtre, un second changement identique répond `409`. Tous les connectés
+        reçoivent ensuite `service:etat` (`{ _id, etat }`) et relisent `GET /services/etat`.
+        Tous les `CLIENT` actifs reçoivent une notification `SERVICE_PERTURBE` ou
+        `SERVICE_RETABLI` (`notification:nouvelle`) ; une panne de notification ne fait pas
+        échouer le changement.
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+          description: Identifiant MongoDB du service.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [etat, message]
+              properties:
+                etat:
+                  $ref: '#/components/schemas/EtatService'
+                message:
+                  type: string
+                  maxLength: 500
+                  description: Message public, visible par tous les utilisateurs.
+                  example: Les e-mails n'arrivent plus depuis 9 h 40. Le support est mobilisé.
+      responses:
+        '200':
+          description: État enregistré.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  _id:
+                    type: string
+                  nom:
+                    type: string
+                  etat:
+                    $ref: '#/components/schemas/EtatService'
+                  message:
+                    type: string
+                  depuis:
+                    type: string
+                    format: date-time
+        '400':
+          description: >-
+            État inconnu, message public absent ou trop long, service « Autre » ou service
+            désactivé.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erreur'
+              example:
+                message: Le message public est obligatoire
+        '401':
+          $ref: '#/components/responses/NonAuthentifie'
+        '403':
+          $ref: '#/components/responses/Interdit'
+        '404':
+          $ref: '#/components/responses/Introuvable'
+        '409':
+          description: Le service est déjà dans cet état (un collègue l'a changé entre-temps).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erreur'
+              example:
+                message: Ce service est déjà signalé comme perturbé
 
   /utilisateurs:
     get:
@@ -1004,6 +1146,73 @@ paths:
         '404':
           $ref: '#/components/responses/Introuvable'
 
+  /tickets/{id}/suivi:
+    get:
+      tags: [Tickets]
+      summary: Position dans la file et estimation de prise en charge
+      description: >-
+        Suivi de la prise en charge (VIGIE-41, cadrage 9.8), pour toute personne qui voit le ticket
+        (`peutVoirTicket` ; sinon `404`, comme un ticket inexistant). Sur un ticket `NOUVEAU` : sa **position** dans la file des tickets
+        `NOUVEAU`, dans l'ordre de « À traiter » (`rangPriorite` décroissant, `echeanceSla`
+        croissante, puis le plus ancien), sous forme d'un simple nombre ; et une **estimation** du
+        délai de prise en charge : 25e et 75e percentiles (`$percentile`) du délai de prise en
+        charge, en minutes **ouvrées**, des tickets de même `prioriteFinale` pris en charge ces
+        90 derniers jours. Avec moins de 10 tickets comparables, `estimation` vaut `null`. C'est une
+        estimation, pas un engagement : l'engagement reste `echeanceSla`. Pour tout autre statut,
+        `position` et `estimation` valent `null`. Quand la file change (ticket créé, pris en charge,
+        attribué, abandonné ou requalifié alors qu'il était `NOUVEAU`), le serveur émet
+        `file:modifiee`, **sans données**, dans les rooms `user:<id>` du demandeur, des suiveurs et
+        des personnes en copie de chaque ticket `NOUVEAU` : le client rappelle cette route.
+      parameters:
+        - $ref: '#/components/parameters/IdTicket'
+      responses:
+        '200':
+          description: Suivi du ticket.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [position, estimation, minutesParJour]
+                properties:
+                  position:
+                    type: integer
+                    nullable: true
+                    minimum: 1
+                    description: « Vous êtes 4e » ; `null` si le ticket n'est pas `NOUVEAU`.
+                    example: 4
+                  estimation:
+                    type: object
+                    nullable: true
+                    description: >-
+                      Fourchette en minutes ouvrées arrondies ; `null` sous 10 tickets comparables
+                      ou si le ticket n'est pas `NOUVEAU`.
+                    required: [minMinutes, maxMinutes]
+                    properties:
+                      minMinutes:
+                        type: integer
+                        description: 25e percentile.
+                        example: 60
+                      maxMinutes:
+                        type: integer
+                        description: 75e percentile.
+                        example: 150
+                  minutesParJour:
+                    type: integer
+                    description: Longueur d'une journée ouvrée, pour afficher « 1 j 3 h ».
+                    example: 540
+        '401':
+          $ref: '#/components/responses/NonAuthentifie'
+        '404':
+          description: >-
+            Ticket inexistant, ou que l'utilisateur ne peut pas voir : même réponse, pour ne pas
+            révéler quels tickets existent.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erreur'
+              example:
+                message: Ticket introuvable
+
   /tickets/{id}/suiveurs:
     post:
       tags: [Tickets]
@@ -1316,7 +1525,7 @@ paths:
         après la dernière clôture (`dateCloture`), ou réouverture par le support à tout moment. Le
         ticket repasse `EN_COURS` chez le même technicien, qui est notifié (`TICKET_CONTESTE` pour
         une contestation, `CHANGEMENT_STATUT` pour une réouverture par un collègue). `dateCloture`
-        revient à `null`, `nbReouvertures` augmente de 1, l'échéance SLA repart de la réouverture
+        revient à `null`, la note `satisfaction` est effacée (VIGIE-25), `nbReouvertures` augmente de 1, l'échéance SLA repart de la réouverture
         avec le délai complet de la priorité et l'alerte SLA repart de zéro. Motif obligatoire, de 10
         à 500 caractères, tracé dans l'historique (Terminé → En cours) ; le motif d'une contestation
         est aussi ajouté aux commentaires. Émet `ticket:modifie`. Impossible sur un ticket
@@ -1374,6 +1583,78 @@ paths:
                 $ref: '#/components/schemas/Erreur'
               example:
                 message: Seul un ticket terminé peut être rouvert
+  /tickets/{id}/satisfaction:
+    put:
+      tags: [Tickets]
+      summary: Noter la résolution d'un ticket terminé (CLIENT demandeur)
+      description: >-
+        Note de satisfaction facultative, de 1 à 5 (VIGIE-25, cadrage 3.4), enregistrée dans le champ
+        `satisfaction` du ticket. Réservée au **demandeur** (un suiveur ne note pas), sur un ticket
+        `TERMINE`, dans les **7 jours** qui suivent la dernière clôture (`dateCloture`). La note se
+        **corrige pendant 10 minutes** après la première (l'heure de la première note ne change pas),
+        puis elle est **définitive** : une note plus tardive est refusée. Une réouverture du ticket l'efface ; après la
+        clôture suivante, le demandeur peut noter de nouveau. Pas d'entrée d'historique (ce n'est pas
+        un changement de statut). Émet `ticket:modifie`.
+      parameters:
+        - $ref: '#/components/parameters/IdTicket'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [satisfaction]
+              properties:
+                satisfaction:
+                  type: integer
+                  minimum: 1
+                  maximum: 5
+                  example: 4
+      responses:
+        '200':
+          description: Note enregistrée ; renvoie la fiche du ticket.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Ticket'
+        '400':
+          description: Note absente, non entière ou hors de 1 à 5.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erreur'
+              example:
+                message: La note doit être un nombre entier de 1 à 5
+        '401':
+          $ref: '#/components/responses/NonAuthentifie'
+        '403':
+          description: Support, LECTEUR, ou client qui n'est pas le demandeur (suiveur).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erreur'
+              example:
+                message: Seul le demandeur peut noter ce ticket
+        '404':
+          $ref: '#/components/responses/Introuvable'
+        '409':
+          description: >-
+            Ticket pas terminé, déjà noté depuis plus de 10 minutes, délai de 7 jours après la clôture dépassé, ou ticket
+            noté ou rouvert entre la lecture et l'écriture.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erreur'
+              examples:
+                pasTermine:
+                  value:
+                    message: Seul un ticket terminé peut être noté
+                dejaNote:
+                  value:
+                    message: 'Vous avez déjà noté ce ticket : la note ne se modifie que 10 minutes après l’avoir donnée'
+                delaiDepasse:
+                  value:
+                    message: Le délai de 7 jours pour noter ce ticket est dépassé
   /tickets/{id}/priorite:
     patch:
       tags: [Tickets]
@@ -1383,7 +1664,7 @@ paths:
         impact × urgence, ne change pas. L'échéance SLA est recalculée **à partir de la
         requalification**, avec le délai complet de la nouvelle priorité en heures ouvrées
         (Critique 4 h, Haute 1 jour, Moyenne 3 jours, Basse 5 jours ; cadrage 9.2), et l'alerte SLA
-        repart de zéro. Motif obligatoire, de 10 à 500 caractères. Tracé dans l'historique
+        repart de zéro. Motif facultatif (décision du 10/12/2026), 500 caractères au plus. Tracé dans l'historique
         (ancienne et nouvelle valeur, auteur, date, motif) ; émet `ticket:modifie`. Impossible sur
         un ticket `TERMINE` ou `ABANDONNE`. Le demandeur ne peut jamais modifier la priorité.
       parameters:
@@ -1394,13 +1675,12 @@ paths:
           application/json:
             schema:
               type: object
-              required: [priorite, motif]
+              required: [priorite]
               properties:
                 priorite:
                   $ref: '#/components/schemas/Priorite'
                 motif:
                   type: string
-                  minLength: 10
                   maxLength: 500
                   description: Raison de la requalification, expliquée au demandeur.
                   example: Toute la comptabilité est bloquée, clôture mensuelle aujourd'hui
@@ -1412,13 +1692,13 @@ paths:
               schema:
                 $ref: '#/components/schemas/Ticket'
         '400':
-          description: Priorité inconnue ou déjà celle du ticket, motif absent, trop court ou trop long.
+          description: Priorité inconnue ou déjà celle du ticket, motif de plus de 500 caractères.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Erreur'
               example:
-                message: Indiquez un motif (10 caractères minimum).
+                message: Le ticket a déjà cette priorité
         '401':
           $ref: '#/components/responses/NonAuthentifie'
         '403':
@@ -1645,6 +1925,53 @@ paths:
         '403':
           $ref: '#/components/responses/Interdit'
 
+  /pilotage/requalifications:
+    get:
+      tags: [Pilotage]
+      summary: Tickets requalifiés à la baisse par demandeur (GESTIONNAIRE, ADMIN, LECTEUR)
+      description: >-
+        Pour repérer la surdéclaration (VIGIE-26, décisions du 10/12). Calculé par agrégation MongoDB
+        à partir de l'historique. Pour chaque demandeur : nombre de tickets qu'il a déclarés lui-même
+        (les tickets créés pour un tiers, VIGIE-14, sont exclus : l'impact et l'urgence y sont saisis
+        par le support), nombre de ces tickets dont la priorité a été **requalifiée à la baisse** au
+        moins une fois (un ticket compte une fois, même requalifié plusieurs fois ; une requalification
+        à la hausse ne compte pas) et taux (pourcentage entier, jamais au-dessus de 100). Seuls les
+        demandeurs concernés sont listés, les 10 premiers, du plus au moins touché (le tri porte sur le
+        nombre, pas sur le taux, qui mettrait en tête les tout petits volumes).
+      responses:
+        '200':
+          description: Requalifications par demandeur.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [demandeurs]
+                properties:
+                  demandeurs:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, prenom, nom, nbTickets, nbRequalifies, taux]
+                      properties:
+                        id: { type: string }
+                        prenom: { type: string }
+                        nom: { type: string }
+                        nbTickets: { type: integer, minimum: 1 }
+                        nbRequalifies: { type: integer, minimum: 1 }
+                        taux: { type: integer, minimum: 0, maximum: 100 }
+              example:
+                demandeurs:
+                  - id: 665f1c2e9a1b2c3d4e5f6a7b
+                    prenom: Awa
+                    nom: Diallo
+                    nbTickets: 6
+                    nbRequalifies: 4
+                    taux: 67
+        '401':
+          $ref: '#/components/responses/NonAuthentifie'
+        '403':
+          $ref: '#/components/responses/Interdit'
+
   /pilotage/qualite:
     get:
       tags: [Pilotage]
@@ -1725,6 +2052,102 @@ paths:
                   - { canal: DIRECT, nbTickets: 8 }
                 doublonsEvites: 17
                 satisfaction: { moyenne: 4.6, nbAvis: 52 }
+        '401':
+          $ref: '#/components/responses/NonAuthentifie'
+        '403':
+          $ref: '#/components/responses/Interdit'
+
+  /pilotage/volumetrie:
+    get:
+      tags: [Pilotage]
+      summary: Volumétrie et charge (GESTIONNAIRE, ADMIN, LECTEUR)
+      description: >-
+        Calculée par agrégation MongoDB (VIGIE-33). **Priorités** et **domaines** : tous les tickets,
+        toutes les valeurs de `Priorite` (de la plus urgente à la moins urgente) et de `Domaine`, même
+        à zéro. **Services** : les 5 les plus touchés, du plus au moins touché. **Semaines** : les 8
+        dernières semaines ISO (lundi à dimanche, heure de Paris), la semaine en cours comprise ;
+        `crees` par date de création, `resolus` par date de clôture des tickets `TERMINE` (un
+        ticket rouvert compte à sa dernière clôture). **Charge** : tickets `EN_COURS` ou
+        `EN_ATTENTE_DEMANDEUR` par technicien, tous les gestionnaires actifs étant listés, même à zéro,
+        du plus au moins chargé.
+      responses:
+        '200':
+          description: Volumétrie et charge.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [total, priorites, domaines, services, semaines, charge]
+                properties:
+                  total: { type: integer, minimum: 0 }
+                  priorites:
+                    type: array
+                    items:
+                      type: object
+                      required: [priorite, nbTickets]
+                      properties:
+                        priorite: { $ref: '#/components/schemas/Priorite' }
+                        nbTickets: { type: integer }
+                  domaines:
+                    type: array
+                    items:
+                      type: object
+                      required: [domaine, nbTickets]
+                      properties:
+                        domaine: { $ref: '#/components/schemas/Domaine' }
+                        nbTickets: { type: integer }
+                  services:
+                    type: array
+                    maxItems: 5
+                    items:
+                      type: object
+                      required: [id, nom, nbTickets]
+                      properties:
+                        id: { type: string }
+                        nom: { type: string }
+                        nbTickets: { type: integer }
+                  semaines:
+                    type: array
+                    minItems: 8
+                    maxItems: 8
+                    items:
+                      type: object
+                      required: [cle, numero, debut, crees, resolus]
+                      properties:
+                        cle: { type: string, example: 2026-W49 }
+                        numero: { type: integer, example: 49 }
+                        debut: { type: string, format: date, description: Lundi de la semaine. }
+                        crees: { type: integer }
+                        resolus: { type: integer }
+                  charge:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, prenom, nom, nbTickets]
+                      properties:
+                        id: { type: string }
+                        prenom: { type: string }
+                        nom: { type: string }
+                        nbTickets: { type: integer }
+              example:
+                total: 300
+                priorites:
+                  - { priorite: CRITIQUE, nbTickets: 21 }
+                  - { priorite: HAUTE, nbTickets: 80 }
+                  - { priorite: MOYENNE, nbTickets: 130 }
+                  - { priorite: BASSE, nbTickets: 69 }
+                domaines:
+                  - { domaine: RESEAU, nbTickets: 84 }
+                  - { domaine: INFRASTRUCTURE, nbTickets: 60 }
+                  - { domaine: APPLICATIF, nbTickets: 90 }
+                  - { domaine: BASE_DE_DONNEES, nbTickets: 40 }
+                  - { domaine: A_QUALIFIER, nbTickets: 26 }
+                services:
+                  - { id: 66f1a0000000000000000001, nom: VPN, nbTickets: 72 }
+                semaines:
+                  - { cle: 2026-W49, numero: 49, debut: '2026-11-30', crees: 31, resolus: 28 }
+                charge:
+                  - { id: 66f1a0000000000000000002, prenom: Hugo, nom: Bernard, nbTickets: 7 }
         '401':
           $ref: '#/components/responses/NonAuthentifie'
         '403':
@@ -1963,6 +2386,111 @@ components:
         actif:
           type: boolean
           description: Un service désactivé n'est plus proposé à la création d'un ticket.
+        technicienResponsable:
+          type: string
+          nullable: true
+          description: >-
+            Technicien attribué automatiquement aux nouveaux tickets du service, qui restent
+            NOUVEAU (décision du 10/12/2026). Renvoyé seulement par la liste d'administration.
+
+    EtatService:
+      type: string
+      description: >-
+        OPERATIONNEL par défaut ; PERTURBE quand le support a confirmé une panne (VIGIE-42).
+      enum: [OPERATIONNEL, PERTURBE]
+
+    LigneEtatService:
+      type: object
+      properties:
+        _id:
+          type: string
+        nom:
+          type: string
+          example: VPN
+        domaine:
+          $ref: '#/components/schemas/Domaine'
+        etat:
+          $ref: '#/components/schemas/EtatService'
+        message:
+          type: string
+          nullable: true
+          description: Dernier message public (perturbation ou rétablissement).
+        depuis:
+          type: string
+          format: date-time
+          nullable: true
+          description: Date du dernier changement d'état, ou de création du service.
+        par:
+          type: object
+          nullable: true
+          description: Auteur du dernier changement d'état.
+          properties:
+            prenom:
+              type: string
+            nom:
+              type: string
+        incidents:
+          type: array
+          description: 3 tickets ouverts au plus, visibles par l'utilisateur, les plus récents d'abord.
+          items:
+            type: object
+            properties:
+              _id:
+                type: string
+              reference:
+                type: string
+                example: VIG-0027
+              titre:
+                type: string
+        nbIncidents:
+          type: integer
+          description: Nombre de tickets ouverts du service visibles par l'utilisateur.
+        debutIncidents:
+          type: string
+          format: date-time
+          nullable: true
+          description: >-
+            Service perturbé seulement : début de la perturbation moins `PANNE_FENETRE_MINUTES`. Les
+            tickets ouverts du service créés depuis font partie de la panne (encart de la fiche et
+            étiquette des listes du support, VIGIE-42).
+        ticketSuivi:
+          type: object
+          nullable: true
+          description: >-
+            Service perturbé seulement : le plus ancien ticket ouvert depuis le début de la
+            perturbation (moins `PANNE_FENETRE_MINUTES`), à rejoindre avec « Je suis aussi concerné ».
+          properties:
+            _id:
+              type: string
+            dejaConcerne:
+              type: boolean
+              description: L'utilisateur est déjà demandeur, suiveur ou en copie de ce ticket.
+            concernes:
+              type: integer
+              description: Demandeur et suiveurs du ticket (comme VIGIE-15), sans leurs noms.
+              example: 7
+
+    PanneProbable:
+      type: object
+      properties:
+        service:
+          type: object
+          properties:
+            _id:
+              type: string
+            nom:
+              type: string
+              example: Messagerie
+        tickets:
+          type: integer
+          example: 7
+        debut:
+          type: string
+          format: date-time
+          description: Création du premier ticket de la rafale.
+        fenetreMinutes:
+          type: integer
+          example: 30
 
     Impact:
       type: string
@@ -2060,7 +2588,7 @@ components:
         se déclare concerné (VIGIE-15), ou « doublon » sur le ticket principal quand le support y
         rattache un doublon (VIGIE-16 ; nouvelleValeur = sa référence, VIG-0026). Pour un CLIENT, auteur et nouvelleValeur des entrées
         « concerne » des autres personnes sont null.
-      enum: [statut, technicien, priorite, domaine, concerne, doublon]
+      enum: [statut, technicien, priorite, domaine, concerne, doublon, jira]
 
     EntreeHistorique:
       type: object
@@ -2107,6 +2635,8 @@ components:
           TICKET_CONTESTE,
           ALERTE_SLA,
           RELANCE,
+          SERVICE_PERTURBE,
+          SERVICE_RETABLI,
         ]
 
     Notification:
@@ -2166,6 +2696,22 @@ components:
                 seulement `CHANGEMENT_STATUT` ou `TICKET_CONTESTE`, le demandeur et les suiveurs d'un
                 doublon seulement `TICKET_RATTACHE`). Aussi envoyée au technicien quand un collègue
                 rouvre son ticket (VIGIE-30) : c'est alors le statut actuel.
+        service:
+          type: object
+          description: >-
+            `SERVICE_PERTURBE` et `SERVICE_RETABLI` seulement (VIGIE-42) : le service déclaré
+            perturbé ou rétabli. Ces notifications n'ont pas de ticket (`ticket` vaut null) ; elles
+            sont envoyées à tous les `CLIENT` actifs, jamais au support.
+          properties:
+            _id:
+              type: string
+            nom:
+              type: string
+        message:
+          type: string
+          description: >-
+            `SERVICE_PERTURBE` et `SERVICE_RETABLI` seulement : le message public du support au
+            moment du changement.
         minutesParJour:
           type: integer
           description: >-
@@ -2458,6 +3004,19 @@ components:
               type: integer
               minimum: 0
               description: Nombre de contestations et de réouvertures (VIGIE-30).
+            jiraIssue:
+              type: object
+              nullable: true
+              description: >-
+                Issue Jira créée automatiquement à la création du ticket (VIGIE-54, décision du 10/12/2026),
+                si l'intégration est configurée (`JIRA_DEV_*`). Jamais renvoyée à un CLIENT.
+              properties:
+                cle:
+                  type: string
+                  example: VIGIE-99
+                url:
+                  type: string
+                  example: https://exemple.atlassian.net/browse/VIGIE-99
             doublonDe:
               type: object
               nullable: true
@@ -2495,6 +3054,14 @@ components:
                 date:
                   type: string
                   format: date-time
+            satisfaction:
+              type: integer
+              minimum: 1
+              maximum: 5
+              nullable: true
+              description: >-
+                Note de satisfaction du demandeur (VIGIE-25), corrigeable 10 minutes puis définitive ; absente tant qu'il n'a pas
+                noté, effacée à la réouverture.
             motifAbandon:
               type: string
               nullable: true
@@ -2532,6 +3099,11 @@ components:
                 jusquau:
                   type: string
                   format: date-time
+            notationPossible:
+              type: boolean
+              description: >-
+                Ticket `TERMINE` seulement (VIGIE-25) : les étoiles de satisfaction sont proposées
+                (demandeur, pas encore noté, dans les 7 jours après la clôture).
             piecesJointes:
               type: array
               description: >-

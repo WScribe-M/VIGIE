@@ -66,6 +66,18 @@ export function formaterDepuis(valeur, maintenant = new Date()) {
   return `le ${formaterDateHeure(date)}`;
 }
 
+// Depuis quand un service est dans son état (fiche 10) : « à l’instant », « depuis 09:40 » le jour
+// même, sinon « depuis le 14 nov. »
+export function formaterDepuisEtat(valeur, maintenant = new Date()) {
+  const date = new Date(valeur);
+  if (maintenant - date < 60000) return 'à l’instant';
+  if (date.toDateString() === maintenant.toDateString()) {
+    return `depuis ${HEURE_MINUTES.format(date)}`;
+  }
+  // JOUR_COURT est défini plus bas : il existe déjà quand la fonction est appelée
+  return `depuis le ${JOUR_COURT.format(date)}`;
+}
+
 // « Mes demandes » (VIGIE-18, fiche 02) ------------------------------------------------------------
 
 const JOUR_COURT = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short' });

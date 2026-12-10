@@ -7,9 +7,10 @@ import styles from './ProgressTracker.module.css';
  *
  * @param jalons  [{ libelle, detail, etat: 'fait' | 'courant' | 'aVenir', mention }]
  *                `mention` : « En attente de votre réponse » sous le jalon courant
- * @param message phrase sous la frise
+ * @param message  phrase sous la frise
+ * @param children complément sous la phrase : position dans la file d'un ticket NOUVEAU (VIGIE-41)
  */
-export function ProgressTracker({ jalons, message }) {
+export function ProgressTracker({ jalons, message, children }) {
   return (
     <section className={styles.carte} aria-labelledby="ou-en-est">
       <h2 id="ou-en-est" className={styles.titre}>
@@ -38,6 +39,7 @@ export function ProgressTracker({ jalons, message }) {
         ))}
       </ol>
       {message && <p className={styles.message}>{message}</p>}
+      {children}
     </section>
   );
 }

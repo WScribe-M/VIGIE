@@ -1,9 +1,10 @@
-import { Bell, Clock, Ticket } from 'lucide-react';
+import { Activity, Bell, Clock, Ticket } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { useNotifications } from '../notifications/NotificationsContext.jsx';
 import { TRAIT_ICONE } from '../styles/icones.js';
 import {
+  LIBELLES_ETAT_SERVICE,
   LIBELLES_PRIORITE,
   LIBELLES_SLA,
   LIBELLES_STATUT,
@@ -27,6 +28,10 @@ const TITRES = {
   // VIGIE-21 : relance du demandeur après 3 jours sans réponse ou sans confirmation
   RELANCE: 'Relance',
 };
+
+// VIGIE-42 : un service déclaré perturbé, puis rétabli, par le support (tous les clients). Texte de
+// la fiche 11 : « ERP est passé en « Perturbé » », suivi du message public du support.
+const ETAT_PAR_TYPE = { SERVICE_PERTURBE: 'PERTURBE', SERVICE_RETABLI: 'OPERATIONNEL' };
 
 // Relance : ce qui est attendu du demandeur, selon le statut actuel du ticket (textes de la fiche 05)
 const DETAILS_RELANCE = {
@@ -63,9 +68,20 @@ function contenuLigne({ type, niveau, ticket, minutesParJour }) {
   };
 }
 
+// Ligne d'un changement d'état de service : pas de ticket, le service en gras puis le message
+function TexteEtatService({ type, service, message }) {
+  return (
+    <>
+      <strong>{service?.nom}</strong> est passé en « {LIBELLES_ETAT_SERVICE[ETAT_PAR_TYPE[type]]} »
+      {message && ` · ${message}`}
+    </>
+  );
+}
+
 function Ligne({ notification, onOuvrir }) {
   const { ticket } = notification;
-  const { titre, Icone, detail } = contenuLigne(notification);
+  const etatService = Boolean(ETAT_PAR_TYPE[notification.type]);
+  const { titre, Icone, detail } = etatService ? { Icone: Activity } : contenuLigne(notification);
   return (
     <li>
       <button
@@ -76,7 +92,7 @@ function Ligne({ notification, onOuvrir }) {
         <span className={styles.point} aria-hidden="true" />
         <Icone size={18} strokeWidth={TRAIT_ICONE} aria-hidden="true" />
         <span className={styles.texte}>
-          <strong>{titre}</strong>
+          {etatService ? <TexteEtatService {...notification} /> : <strong>{titre}</strong>}
           {ticket && (
             <>
               {' '}
@@ -95,7 +111,7 @@ function Ligne({ notification, onOuvrir }) {
 /**
  * Cloche de l'en-tête et panneau des notifications (docs/ecrans/11-notifications.md).
  * Badge Pétrole, jamais rouge, plafonné à « 99+ ». Un clic sur une notification la marque lue
- * et ouvre le ticket. Filtres par type et page « toutes les notifications » : plus tard.
+ * et ouvre le ticket (ou « État des services » pour un service perturbé ou rétabli). Filtres par type et page « toutes les notifications » : plus tard.
  */
 export function NotificationBell() {
   const { notifications, nonLues, marquerLue, toutMarquerLu } = useNotifications();
@@ -126,6 +142,7 @@ export function NotificationBell() {
     setOuvert(false);
     if (!notification.lu) await marquerLue(notification._id).catch(() => {});
     if (notification.ticket) navigate(`/tickets/${notification.ticket._id}`);
+    else if (notification.service) navigate('/services');
   }
 
   return (

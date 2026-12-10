@@ -1,4 +1,4 @@
-import { ChartColumn, House, Inbox, Plus, Ticket, Users } from 'lucide-react';
+import { Activity, ChartColumn, House, Inbox, Plus, Server, Ticket, Users } from 'lucide-react';
 
 // Page d'accueil et menu selon le rôle (cadrage, section 3.2).
 // C'est du confort d'affichage : les droits réels sont vérifiés par l'API.
@@ -10,18 +10,27 @@ export const PAGES = {
   maFile: { chemin: '/ma-file', libelle: 'À traiter', icone: Inbox },
   tousLesTickets: { chemin: '/tickets', libelle: 'Tous les tickets', icone: Ticket },
   pilotage: { chemin: '/pilotage', libelle: 'Pilotage', icone: ChartColumn },
-  // Section « Administration » (fiche 12) ; « Services » (VIGIE-4) s'ajoutera avec son écran
+  // État des services (VIGIE-42, fiche 10) : tous les rôles, l'action reste au support
+  etatServices: { chemin: '/services', libelle: 'État des services', icone: Activity },
+  // Section « Administration » (fiche 12) : utilisateurs (VIGIE-37) et catalogue de services (VIGIE-60)
   utilisateurs: { chemin: '/administration/utilisateurs', libelle: 'Utilisateurs', icone: Users },
+  servicesAdministration: {
+    chemin: '/administration/services',
+    libelle: 'Services',
+    icone: Server,
+  },
 };
 
 export const MENU_PAR_ROLE = {
-  CLIENT: [PAGES.mesDemandes, PAGES.nouveauTicket],
-  GESTIONNAIRE: [PAGES.maFile, PAGES.tousLesTickets, PAGES.pilotage],
-  LECTEUR: [PAGES.pilotage, PAGES.tousLesTickets],
+  CLIENT: [PAGES.mesDemandes, PAGES.nouveauTicket, PAGES.etatServices],
+  GESTIONNAIRE: [PAGES.maFile, PAGES.tousLesTickets, PAGES.pilotage, PAGES.etatServices],
+  LECTEUR: [PAGES.pilotage, PAGES.tousLesTickets, PAGES.etatServices],
   ADMIN: [
     PAGES.tousLesTickets,
     PAGES.pilotage,
+    PAGES.etatServices,
     { ...PAGES.utilisateurs, section: 'Administration' },
+    PAGES.servicesAdministration,
   ],
 };
 
