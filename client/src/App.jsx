@@ -11,6 +11,7 @@ import { MaFile } from './pages/MaFile.jsx';
 import { MesDemandes } from './pages/MesDemandes.jsx';
 import { NouveauTicket } from './pages/NouveauTicket.jsx';
 import { Pilotage } from './pages/Pilotage.jsx';
+import { ServicesAdministration } from './pages/ServicesAdministration.jsx';
 import { TousLesTickets } from './pages/TousLesTickets.jsx';
 import { Utilisateurs } from './pages/Utilisateurs.jsx';
 
@@ -65,7 +66,8 @@ function App() {
               </Route>
               <Route element={<RouteProtegee roles={['ADMIN']} />}>
                 <Route path="/administration/utilisateurs" element={<Utilisateurs />} />
-                {/* Ancienne adresse : la page « Services » (VIGIE-4) n'a pas encore d'écran */}
+                <Route path="/administration/services" element={<ServicesAdministration />} />
+                {/* Ancienne adresse de l'administration : on ouvre la première page, Utilisateurs */}
                 <Route
                   path="/administration"
                   element={<Navigate to="/administration/utilisateurs" replace />}

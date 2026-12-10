@@ -1,4 +1,4 @@
-﻿# Composants
+# Composants
 
 Catalogue des composants du design system. **Fait** = codé dans `client/src/composants/` et visible sur
 `/styleguide` (en développement) : c'est alors le code qui fait foi. **À faire** = à construire d'après cette
@@ -59,17 +59,17 @@ Couleurs : uniquement les tokens de `client/src/styles/tokens.css`.
 
 ## CopierLienTicket (VIGIE-51)
 
-IconButton `link` près de la référence `VIG-…` des fiches 05 et 06.
-Infobulle « Copier le lien du ticket (Alt + Maj + L) » ; URL absolue
+IconButton `link` prÃ¨s de la rÃ©fÃ©rence `VIG-â€¦` des fiches 05 et 06.
+Infobulle Â« Copier le lien du ticket (Alt + Maj + L) Â» ; URL absolue
 et stable sans filtres.
 
-Succès : icône `check`, texte « Lien copié » pendant environ 2 secondes,
-annoncé par une région `aria-live="polite"` toujours présente.
-Le libellé accessible du bouton reste inchangé.
+SuccÃ¨s : icÃ´ne `check`, texte Â« Lien copiÃ© Â» pendant environ 2 secondes,
+annoncÃ© par une rÃ©gion `aria-live="polite"` toujours prÃ©sente.
+Le libellÃ© accessible du bouton reste inchangÃ©.
 
-Si le presse-papiers est indisponible, le lien est affiché et sélectionné
-pour permettre une copie manuelle. Le raccourci est désactivé pendant
-la saisie. Démonstration disponible dans `/styleguide`.
+Si le presse-papiers est indisponible, le lien est affichÃ© et sÃ©lectionnÃ©
+pour permettre une copie manuelle. Le raccourci est dÃ©sactivÃ© pendant
+la saisie. DÃ©monstration disponible dans `/styleguide`.
 
 ## ChampDemandeur (VIGIE-14)
 

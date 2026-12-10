@@ -3,6 +3,7 @@ import { ErreurHttp } from '../utils/ErreurHttp.js';
 import { COLLATION_NOM, Service } from '../models/Service.js';
 import { User } from '../models/User.js';
 import { DOMAINES, NOM_SERVICE_AUTRE as NOM_AUTRE } from '../models/constantes.js';
+import { emettre, ROOM_ADMINISTRATION } from '../socket/index.js';
 
 // Le service « Autre » doit toujours déclencher une qualification.
 const DOMAINE_A_QUALIFIER = 'A_QUALIFIER';
@@ -45,6 +46,13 @@ function verifierServiceAutre(nom, domaine) {
   if (nom === NOM_AUTRE && domaine !== DOMAINE_A_QUALIFIER) {
     throw new ErreurHttp(400, 'Le service Autre doit conserver le domaine A_QUALIFIER');
   }
+}
+
+// Les autres administrateurs voient la liste « Services » se mettre à jour (VIGIE-60). Seul
+// l'identifiant est envoyé : l'écran relit la liste par l'API.
+function signaler(service) {
+  emettre(ROOM_ADMINISTRATION, 'service:modifie', { _id: String(service._id) });
+  return service;
 }
 
 function convertirErreurDoublon(erreur) {
@@ -101,7 +109,7 @@ export async function creerService(donnees, modele = Service) {
   verifierServiceAutre(nom, domaine);
 
   try {
-    return await modele.create({
+    const service = await modele.create({
       nom,
       domaine,
       actif: true,
@@ -110,6 +118,7 @@ export async function creerService(donnees, modele = Service) {
         technicienResponsable: await verifierResponsable(donnees.technicienResponsable),
       }),
     });
+    return signaler(service);
   } catch (erreur) {
     convertirErreurDoublon(erreur);
   }
@@ -155,7 +164,7 @@ export async function modifierService(id, modifications, modele = Service) {
   }
 
   try {
-    return await service.save();
+    return signaler(await service.save());
   } catch (erreur) {
     convertirErreurDoublon(erreur);
   }

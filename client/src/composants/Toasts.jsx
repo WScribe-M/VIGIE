@@ -1,4 +1,4 @@
-import { Activity, Ticket, X } from 'lucide-react';
+import { Activity, CircleAlert, CircleCheck, Ticket, X } from 'lucide-react';
 import { useEffect } from 'react';
 import { useNavigate } from 'react-router';
 import { useNotifications } from '../notifications/NotificationsContext.jsx';
@@ -108,18 +108,48 @@ function ToastPanne({ toast }) {
   );
 }
 
+// Toast de confirmation d'une action (« Service VPN enregistré. », VIGIE-60) : il se ferme seul,
+// une erreur reste affichée jusqu'à ce qu'on la ferme (le temps de la lire). Icône et couleur
+// accompagnent le texte : l'information ne passe pas par la couleur seule.
+function ToastMessage({ toast }) {
+  const { fermerToast } = useNotifications();
+  useEffect(() => {
+    if (toast.erreur) return;
+    const minuterie = setTimeout(() => fermerToast(toast._id), DUREE);
+    return () => clearTimeout(minuterie);
+  }, [toast.erreur, toast._id, fermerToast]);
+  const Icone = toast.erreur ? CircleAlert : CircleCheck;
+  return (
+    <div className={`${styles.toast} ${styles.message}`} role={toast.erreur ? 'alert' : 'status'}>
+      <Icone
+        className={toast.erreur ? styles.iconeErreur : styles.iconeSucces}
+        size={22}
+        strokeWidth={TRAIT_ICONE}
+        aria-hidden="true"
+      />
+      <span className={styles.texteMessage}>{toast.message}</span>
+      <button
+        type="button"
+        className={styles.fermer}
+        aria-label="Fermer"
+        onClick={() => fermerToast(toast._id)}
+      >
+        <X size={16} strokeWidth={TRAIT_ICONE} aria-hidden="true" />
+      </button>
+    </div>
+  );
+}
+
 /** Pile de toasts en haut à droite (3 au plus), au-dessus de toutes les pages connectées */
 export function Toasts() {
   const { toasts } = useNotifications();
   return (
     <div className={styles.pile} aria-live="polite">
-      {toasts.map((toast) =>
-        toast.type === 'PANNE_PROBABLE' ? (
-          <ToastPanne key={toast._id} toast={toast} />
-        ) : (
-          <ToastNouveauTicket key={toast._id} notification={toast} />
-        ),
-      )}
+      {toasts.map((toast) => {
+        if (toast.type === 'PANNE_PROBABLE') return <ToastPanne key={toast._id} toast={toast} />;
+        if (toast.type === 'MESSAGE') return <ToastMessage key={toast._id} toast={toast} />;
+        return <ToastNouveauTicket key={toast._id} notification={toast} />;
+      })}
     </div>
   );
 }
