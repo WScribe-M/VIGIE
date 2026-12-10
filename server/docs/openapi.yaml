@@ -295,6 +295,13 @@ paths:
                   example: Téléphonie
                 domaine:
                   $ref: '#/components/schemas/Domaine'
+                technicienResponsable:
+                  type: string
+                  nullable: true
+                  description: >-
+                    Identifiant d'un GESTIONNAIRE actif, attribué automatiquement aux nouveaux
+                    tickets du service (décision du 10/12/2026) ; null pour n'en avoir aucun.
+                    Sinon 400.
       responses:
         '201':
           description: Service créé, actif.
@@ -366,6 +373,13 @@ paths:
                   $ref: '#/components/schemas/Domaine'
                 actif:
                   type: boolean
+                technicienResponsable:
+                  type: string
+                  nullable: true
+                  description: >-
+                    Identifiant d'un GESTIONNAIRE actif, attribué automatiquement aux nouveaux
+                    tickets du service (décision du 10/12/2026) ; null pour n'en avoir aucun.
+                    Sinon 400.
       responses:
         '200':
           description: Service modifié.
@@ -2204,6 +2218,12 @@ components:
         actif:
           type: boolean
           description: Un service désactivé n'est plus proposé à la création d'un ticket.
+        technicienResponsable:
+          type: string
+          nullable: true
+          description: >-
+            Technicien attribué automatiquement aux nouveaux tickets du service, qui restent
+            NOUVEAU (décision du 10/12/2026). Renvoyé seulement par la liste d'administration.
 
     Impact:
       type: string

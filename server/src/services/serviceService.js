@@ -1,6 +1,7 @@
 import mongoose from 'mongoose';
 import { ErreurHttp } from '../utils/ErreurHttp.js';
 import { COLLATION_NOM, Service } from '../models/Service.js';
+import { User } from '../models/User.js';
 import { DOMAINES, NOM_SERVICE_AUTRE as NOM_AUTRE } from '../models/constantes.js';
 
 // Le service « Autre » doit toujours déclencher une qualification.
@@ -63,7 +64,8 @@ export async function listerServices({ inclureInactifs = false } = {}, modele = 
   // La collation trie « écran » et « imprimante » avec les autres, et pas après « VPN ».
   const services = await modele
     .find(filtre)
-    .select('nom domaine actif')
+    // Le technicien responsable n'est utile qu'à l'administration (liste avec les inactifs)
+    .select(inclureInactifs ? 'nom domaine actif technicienResponsable' : 'nom domaine actif')
     .collation(COLLATION_NOM)
     .sort({ nom: 1 })
     .lean();
@@ -76,8 +78,22 @@ export async function listerServices({ inclureInactifs = false } = {}, modele = 
   });
 }
 
+// Technicien responsable (décision du 10/12/2026) : un GESTIONNAIRE actif, ou null pour n'en avoir
+// aucun. Renvoie la valeur à enregistrer.
+async function verifierResponsable(valeur, modeleUser = User) {
+  if (valeur === null || valeur === '') return null;
+  if (!mongoose.isObjectIdOrHexString(valeur)) {
+    throw new ErreurHttp(400, 'Technicien responsable invalide');
+  }
+  const existe = await modeleUser.exists({ _id: valeur, role: 'GESTIONNAIRE', actif: true });
+  if (!existe) {
+    throw new ErreurHttp(400, 'Le technicien responsable doit être un gestionnaire actif');
+  }
+  return valeur;
+}
+
 export async function creerService(donnees, modele = Service) {
-  verifierChamps(donnees, ['nom', 'domaine']);
+  verifierChamps(donnees, ['nom', 'domaine', 'technicienResponsable']);
 
   const nom = verifierNom(donnees.nom);
   const domaine = verifierDomaine(donnees.domaine);
@@ -89,6 +105,10 @@ export async function creerService(donnees, modele = Service) {
       nom,
       domaine,
       actif: true,
+      // Seulement s'il est fourni : sinon la valeur par défaut du schéma (null) s'applique
+      ...(donnees.technicienResponsable !== undefined && {
+        technicienResponsable: await verifierResponsable(donnees.technicienResponsable),
+      }),
     });
   } catch (erreur) {
     convertirErreurDoublon(erreur);
@@ -97,7 +117,7 @@ export async function creerService(donnees, modele = Service) {
 
 export async function modifierService(id, modifications, modele = Service) {
   verifierIdentifiant(id);
-  verifierChamps(modifications, ['nom', 'domaine', 'actif']);
+  verifierChamps(modifications, ['nom', 'domaine', 'actif', 'technicienResponsable']);
 
   const service = await modele.findById(id);
 
@@ -130,12 +150,28 @@ export async function modifierService(id, modifications, modele = Service) {
   if (modifications.actif !== undefined) {
     service.actif = modifications.actif;
   }
+  if (modifications.technicienResponsable !== undefined) {
+    service.technicienResponsable = await verifierResponsable(modifications.technicienResponsable);
+  }
 
   try {
     return await service.save();
   } catch (erreur) {
     convertirErreurDoublon(erreur);
   }
+}
+
+// Technicien attribué automatiquement à un nouveau ticket du service (décision du 10/12/2026) :
+// seulement s'il est encore un GESTIONNAIRE actif (un compte désactivé depuis ne reçoit rien).
+export async function responsableDuService(serviceId, modeles = { Service, User }) {
+  const service = await modeles.Service.findById(serviceId).select('technicienResponsable').lean();
+  if (!service?.technicienResponsable) return null;
+  const actif = await modeles.User.exists({
+    _id: service.technicienResponsable,
+    role: 'GESTIONNAIRE',
+    actif: true,
+  });
+  return actif ? service.technicienResponsable : null;
 }
 
 // Cette fonction sera réutilisée par VIGIE-3 à la création du ticket.

@@ -27,7 +27,10 @@ Contenu, colonne, écart 24 :
    0 14, écart 8, icône 16 :
    - ⚠ « Prendre en charge » retiré de la barre (décision du 10/12/2026) : la prise en charge se fait par le lien
      tertiaire « Me l’assigner » à droite de la ligne « Technicien » de la carte Informations (ticket ouvert dont on
-     n'est pas le technicien ; « Assignation… » pendant l'appel). « Pris en charge par vous » retiré
+     n'est pas le technicien ; « Assignation… » pendant l'appel). Un ticket Nouveau peut déjà avoir un technicien,
+     le **responsable de son service**, attribué automatiquement (décision du 10/12/2026) : ce technicien lit
+     « Prendre en charge » à la place de « Me l’assigner », un collègue peut aussi le prendre ; historique
+     « Attribué automatiquement à Mamadou Koné (responsable du service) ». « Pris en charge par vous » retiré
      aussi (décision du 10/12/2026) : la ligne « Technicien » suffit ;
    - « Changer le statut » (Primaire + `chevron-down`) ; ouvert : fond `--color-brand-800`, chevron retourné ;
    - « Requalifier la priorité » (Secondaire, `flag`) ; « Marquer comme doublon » (Secondaire, `git-merge`) ;

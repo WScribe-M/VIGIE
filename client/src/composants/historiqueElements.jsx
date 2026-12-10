@@ -20,6 +20,10 @@ import { Changement } from './TimelineItem.jsx';
 // Fichier à part de HistoriqueTicket.jsx (VIGIE-52) : l'onglet « Historique » en affiche le
 // nombre, et un fichier de composant ne doit exporter que des composants (rechargement à chaud).
 
+// Motif technique posé par le serveur (ticketService, ATTRIBUTION_AUTOMATIQUE) : ce n'est pas un
+// texte à afficher, il marque l'attribution faite à la création du ticket
+const ATTRIBUTION_AUTOMATIQUE = 'ATTRIBUTION_AUTOMATIQUE';
+
 const nomComplet = (personne) => (personne ? `${personne.prenom} ${personne.nom}` : '');
 const memeId = (a, b) => Boolean(a && b) && String(a._id ?? a) === String(b._id ?? b);
 
@@ -118,6 +122,13 @@ function decrire(entree, demandeur, historique) {
     };
   }
   if (champ === 'technicien') {
+    // Technicien responsable du service, attribué à la création (décision du 10/12/2026)
+    if (entree.motif === ATTRIBUTION_AUTOMATIQUE) {
+      return {
+        icone: User,
+        action: `Attribué automatiquement à ${nomComplet(apres)} (responsable du service)`,
+      };
+    }
     if (!avant && apres) {
       // Attribution d'un ticket qui n'avait pas de technicien (s'il était NOUVEAU, il passe En cours)
       const statut = compagnon(entree, historique, 'statut');
@@ -153,7 +164,14 @@ function decrire(entree, demandeur, historique) {
 export function elementsHistorique(historique = [], demandeur) {
   const elements = historique
     .filter((entree) => !estDoublon(entree, historique))
-    .map((entree) => ({ entree, description: decrire(entree, demandeur, historique) }))
+    .map((entree) => ({
+      // Attribution automatique : ni auteur (le demandeur n'a rien choisi) ni motif affichés
+      entree:
+        entree.motif === ATTRIBUTION_AUTOMATIQUE
+          ? { ...entree, auteur: null, motif: null }
+          : entree,
+      description: decrire(entree, demandeur, historique),
+    }))
     .filter(({ description }) => description);
 
   // Personnes déclarées concernées (VIGIE-15) : une seule ligne, « 3 personnes se sont déclarées

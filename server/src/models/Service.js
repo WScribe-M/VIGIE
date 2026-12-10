@@ -7,6 +7,9 @@ const serviceSchema = new mongoose.Schema(
     nom: { type: String, required: true, trim: true },
     domaine: { type: String, enum: DOMAINES, required: true },
     actif: { type: Boolean, default: true },
+    // Technicien attribué automatiquement aux nouveaux tickets du service (décision du 10/12/2026) :
+    // un GESTIONNAIRE actif, ou null (le ticket reste non assigné). Le ticket reste NOUVEAU.
+    technicienResponsable: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
   },
   { timestamps: true },
 );

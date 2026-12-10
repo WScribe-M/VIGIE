@@ -139,6 +139,27 @@ describe('preparerTicket', () => {
     assert.deepEqual(preparer().historique, [
       { auteur: CLIENT.id, champ: 'statut', ancienneValeur: null, nouvelleValeur: 'NOUVEAU' },
     ]);
+    assert.equal(preparer().technicien, null);
+  });
+
+  it('attribue le technicien responsable du service, ticket toujours NOUVEAU (décision du 10/12)', () => {
+    const RESPONSABLE = '665a1f0c2b7e4a00000000aa';
+    const ticket = preparerTicket(validerCreation(corpsValide()), CLIENT, {
+      numero: 42,
+      domaine: 'RESEAU',
+      maintenant,
+      responsable: RESPONSABLE,
+    });
+    assert.equal(ticket.statut, 'NOUVEAU');
+    assert.equal(ticket.technicien, RESPONSABLE);
+    assert.equal(ticket.datePriseEnCharge, undefined);
+    assert.deepEqual(ticket.historique[1], {
+      auteur: CLIENT.id,
+      champ: 'technicien',
+      ancienneValeur: null,
+      nouvelleValeur: RESPONSABLE,
+      motif: 'ATTRIBUTION_AUTOMATIQUE',
+    });
   });
 
   it('produit un document que le schéma Ticket accepte', async () => {

@@ -158,7 +158,7 @@ Les événements émis par le client sont **éphémères** ; toute modification 
 
 ## 7. Hors périmètre (Won't)
 
-OIDC / IAM externe, SLA avancés, multi-équipes, assignation automatique par compétence, jours fériés dans le calcul SLA, scan antivirus des pièces jointes, assistant IA de résolution (RAG, section 9.9).
+OIDC / IAM externe, SLA avancés, multi-équipes, assignation automatique par compétence (seule l'attribution au technicien responsable du service est faite, décision du 10/12/2026), jours fériés dans le calcul SLA, scan antivirus des pièces jointes, assistant IA de résolution (RAG, section 9.9).
 
 ## 8. Ordre d'abandon en cas de manque de temps
 
@@ -225,6 +225,8 @@ Plan B si les titres sont jugés trop sensibles : service, statut, date et nombr
 - Client en **JavaScript (JSX)**, pas TypeScript (le handoff de design le recommandait) ; icônes `lucide-react`, police Figtree servie en local (`@fontsource/figtree`) ; styles en variables CSS (`client/src/styles/`) et CSS Modules par composant.
 
 ### 9.8 Suivi de la prise en charge et panne collective (VIGIE-41, VIGIE-42)
+
+**Technicien responsable du service (décision du 10/12/2026)** : chaque service peut avoir un technicien responsable (un GESTIONNAIRE actif, choisi par l'administrateur). Un nouveau ticket de ce service lui est attribué automatiquement mais **reste Nouveau** : il est désigné, pas pris en charge. Le jalon « Pris en charge », le délai de prise en charge (pilotage) et la position dans la file ne changent pas. Tout le support peut encore prendre le ticket (« Me l’assigner ») ; le technicien désigné lit « Prendre en charge ». Un service sans responsable, ou dont le responsable est désactivé : ticket non assigné, comme avant.
 
 Deux fonctionnalités `Could` (lot 4), ajoutées pour répondre plus finement à deux besoins de la section 1.
 

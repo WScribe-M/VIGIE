@@ -497,14 +497,15 @@ export function FicheTicket() {
     const abandonne = ticket.statut === 'ABANDONNE';
     // Carte « Le problème est-il résolu ? » : le demandeur seul, pas les suiveurs (VIGIE-30)
     const contestable = !support && parMoi && ticket.statut === 'TERMINE';
-    // « Me l'assigner » (décision du 10/12/2026) : ticket ouvert dont on n'est pas le technicien. Un
-    // ticket NOUVEAU se prend en charge (GESTIONNAIRE, ADMIN) ; un ticket déjà suivi se réattribue,
-    // et seul un GESTIONNAIRE peut être technicien (VIGIE-29)
+    // « Me l'assigner » (décision du 10/12/2026). Un ticket NOUVEAU se prend en charge par tout le
+    // support (GESTIONNAIRE, ADMIN), même désigné à quelqu'un par son service ; le technicien désigné
+    // lui-même lit « Prendre en charge ». Un ticket déjà suivi par un autre se réattribue, et seul un
+    // GESTIONNAIRE peut être technicien (VIGIE-29).
+    const designeAMoi = ticket.technicien?._id === utilisateur.id;
     const peutSAssigner =
       support &&
       !STATUTS_CLOS.includes(ticket.statut) &&
-      ticket.technicien?._id !== utilisateur.id &&
-      (ticket.statut === 'NOUVEAU' || utilisateur.role === 'GESTIONNAIRE');
+      (ticket.statut === 'NOUVEAU' || (!designeAMoi && utilisateur.role === 'GESTIONNAIRE'));
     contenu = (
       <div className={styles.page}>
         <div className={styles.entete}>
@@ -665,7 +666,7 @@ export function FicheTicket() {
                           disabled={Boolean(enCours)}
                           onClick={() => surAction('prise')}
                         >
-                          Me l’assigner
+                          {designeAMoi ? 'Prendre en charge' : 'Me l’assigner'}
                         </Button>
                       )}
                     </span>
