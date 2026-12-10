@@ -133,7 +133,7 @@ paths:
   /utilisateurs/collegues:
     get:
       tags: [Utilisateurs]
-      summary: Chercher des collegues actifs (CLIENT uniquement, VIGIE-28)
+      summary: Chercher des collègues actifs (CLIENT uniquement, VIGIE-28)
       description: Identifiants, prenoms et noms seulement, sans e-mail ni statistiques.
       parameters:
         - in: query
@@ -145,7 +145,7 @@ paths:
             maxLength: 100
       responses:
         '200':
-          description: Collegues trouves.
+          description: Collègues trouvés.
           content:
             application/json:
               schema:
@@ -600,7 +600,7 @@ paths:
                   type: string
                 enCopie:
                   type: string
-                  description: Tableau JSON d'identifiants de collegues actifs (VIGIE-28), maximum 20.
+                  description: Tableau JSON d'identifiants de collègues actifs (VIGIE-28), maximum 20.
                 piecesJointes:
                   type: array
                   maxItems: 5
@@ -2026,7 +2026,7 @@ components:
           maxItems: 20
           items:
             type: string
-          description: Identifiants de collegues CLIENT actifs a mettre en copie du ticket.
+          description: Identifiants de collègues CLIENT actifs à mettre en copie du ticket.
         demandeur:
           type: string
           description: >-

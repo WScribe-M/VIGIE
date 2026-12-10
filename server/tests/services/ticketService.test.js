@@ -804,3 +804,20 @@ describe('lireTicket : notes internes (VIGIE-47)', () => {
     }
   });
 });
+
+describe('VIGIE-28 : le support ne choisit pas les personnes en copie', () => {
+  it('refuse enCopie lors d’une création pour un tiers', () => {
+    assert.throws(
+      () =>
+        validerCreation(
+          corpsValide({
+            demandeur: CLIENT.id,
+            canal: 'TELEPHONE',
+            enCopie: ['665a1f0c2b7e4a0000000099'],
+          }),
+          'GESTIONNAIRE',
+        ),
+      { status: 400, message: /enCopie/ },
+    );
+  });
+});

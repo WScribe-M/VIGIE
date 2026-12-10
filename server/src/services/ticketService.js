@@ -73,7 +73,10 @@ const COPIES_MAX = 20;
 // Le support crée pour un tiers (VIGIE-14) : il choisit en plus le demandeur et le canal d'origine.
 // C'est la seule exception à « l'identité vient du jeton » : réservée à ces rôles, et le créateur
 // reste toujours lu dans le jeton.
-const CHAMPS_CREATION_SUPPORT = [...CHAMPS_CREATION, 'demandeur', 'canal'];
+const CHAMPS_CREATION_SUPPORT = CHAMPS_CREATION.filter((champ) => champ !== 'enCopie').concat(
+  'demandeur',
+  'canal',
+);
 // APPLICATION est le canal d'un ticket créé par le demandeur lui-même : le support ne le choisit pas
 const CANAUX_SUPPORT = CANAUX.filter((canal) => canal !== 'APPLICATION');
 
@@ -239,7 +242,7 @@ export async function creerTicket(donnees, utilisateur, piecesJointes = []) {
   if (champs.enCopie.length) {
     const demandeurId = String(champs.demandeur ?? utilisateur.id);
     if (champs.enCopie.includes(demandeurId)) {
-      throw new ErreurHttp(400, 'Le demandeur ne peut pas etre en copie de son propre ticket');
+      throw new ErreurHttp(400, 'Le demandeur ne peut pas être en copie de son propre ticket');
     }
     const comptes = await User.find({ _id: { $in: champs.enCopie }, role: 'CLIENT', actif: true })
       .select('_id')

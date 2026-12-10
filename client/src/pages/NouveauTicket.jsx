@@ -599,6 +599,18 @@ export function NouveauTicket() {
                     </dd>
                     <dt>Description</dt>
                     <dd className={styles.recapDescription}>{champs.probleme}</dd>
+                    {!support && personnesEnCopie.length > 0 && (
+                      <>
+                        <dt>Personnes en copie</dt>
+                        <dd>
+                          {personnesEnCopie
+                            .map((personne) =>
+                              [personne.prenom, personne.nom].filter(Boolean).join(' '),
+                            )
+                            .join(', ')}
+                        </dd>
+                      </>
+                    )}
                     {/* Fiche 03 : chaque pièce jointe en ligne bordée Sable, rayon 10 */}
                     {piecesJointes.length > 0 && (
                       <>
