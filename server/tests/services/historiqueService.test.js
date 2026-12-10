@@ -180,6 +180,12 @@ describe('masquerConcernes (VIGIE-15)', () => {
     { champ: 'concerne', auteur: awa, ancienneValeur: null, nouvelleValeur: 'awa' },
   ];
 
+  it('retire l’issue Jira de l’historique d’un client, pas de celui du support (VIGIE-54)', () => {
+    const avecJira = [...historique, { champ: 'jira', auteur: lea, nouvelleValeur: 'VIGIE-99' }];
+    assert.equal(masquerConcernes(avecJira, { id: 'lea', role: 'CLIENT' }).length, 2);
+    assert.equal(masquerConcernes(avecJira, { id: 'x', role: 'GESTIONNAIRE' }).length, 3);
+  });
+
   it('cache à un client qui d’autre s’est déclaré concerné', () => {
     const vu = masquerConcernes(historique, { id: 'lea', role: 'CLIENT' });
     assert.equal(vu[1].auteur, null);

@@ -261,7 +261,7 @@ infobulle fond `--color-neutral-900`, texte `--color-neutral-50`, rayon 8, marge
 Largeur 480, rayon 20, marges 24, écart 14, `--shadow-lg`, voile `--color-overlay` ; **focus piégé, Échap
 ferme**, retour du focus ; titre 20/28/600 ; texte 14/20 `--color-neutral-700` ; actions à droite (Secondaire
 puis principale). Variantes : confirmation (« Prendre en charge INC-1027 ? ») ; motif obligatoire
-(« Requalifier la priorité », motif ≥ 10 caractères) ; destructive (bouton Danger « Désactiver le compte »).
+(« Requalifier la priorité », motif facultatif) ; destructive (bouton Danger « Désactiver le compte »).
 
 ## EmptyState, ErrorState, Skeleton
 

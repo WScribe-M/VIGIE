@@ -19,6 +19,9 @@ const serviceSchema = new mongoose.Schema(
     // Dernière alerte « Panne probable » envoyée au support : pas de nouvelle alerte pendant la
     // même fenêtre de détection (PANNE_FENETRE_MINUTES), même si les tickets continuent d'arriver
     alertePanneLe: { type: Date, default: null },
+    // Technicien attribué automatiquement aux nouveaux tickets du service (décision du 10/12/2026) :
+    // un GESTIONNAIRE actif, ou null (le ticket reste non assigné). Le ticket reste NOUVEAU.
+    technicienResponsable: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
   },
   { timestamps: true },
 );

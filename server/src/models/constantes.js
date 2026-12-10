@@ -50,6 +50,8 @@ export const CHAMPS_HISTORIQUE = [
   'domaine',
   'concerne',
   'doublon',
+  // Issue Jira créée pour l'équipe de développement (VIGIE-54) : nouvelleValeur = sa clé (PROJ-123)
+  'jira',
 ];
 
 export const TYPES_NOTIFICATION = [

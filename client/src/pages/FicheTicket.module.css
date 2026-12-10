@@ -45,20 +45,6 @@
   box-shadow: var(--shadow-xs);
 }
 
-/* « Pris en charge par vous » : aspect d'un bouton désactivé */
-.prisParMoi {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  height: 40px;
-  padding: 0 14px;
-  border-radius: var(--radius-md);
-  background: var(--color-neutral-200);
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--color-neutral-500);
-}
-
 .bandeau {
   display: flex;
   align-items: center;
@@ -249,4 +235,50 @@
   color: var(--color-neutral-700);
   font-size: 13px;
   margin: 0;
+}
+
+/* Valeur de la carte Informations suivie d'une action (« Me l'assigner », décision du 10/12/2026) */
+.valeurAvecAction {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+/* « Non assigné » qui devient « Me l'assigner » au survol et au focus (décision du 10/12/2026). Les
+   deux textes occupent la même case de grille : la ligne ne change pas de taille au survol */
+.assignerAuSurvol {
+  display: inline-grid;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.assignerAuSurvol > span {
+  grid-area: 1 / 1;
+}
+
+.auSurvol {
+  visibility: hidden;
+  color: var(--color-brand-600);
+  font-weight: 600;
+}
+
+.assignerAuSurvol:hover:not(:disabled) .auRepos,
+.assignerAuSurvol:focus-visible .auRepos {
+  visibility: hidden;
+}
+
+.assignerAuSurvol:hover:not(:disabled) .auSurvol,
+.assignerAuSurvol:focus-visible .auSurvol {
+  visibility: visible;
+}
+
+.assignerAuSurvol:disabled {
+  cursor: default;
 }

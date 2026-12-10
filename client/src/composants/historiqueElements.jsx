@@ -1,4 +1,14 @@
-import { CircleDot, Flag, GitMerge, PenLine, Plus, RotateCcw, User, Users } from 'lucide-react';
+import {
+  CircleDot,
+  Flag,
+  GitMerge,
+  PenLine,
+  Plus,
+  RotateCcw,
+  SquareArrowOutUpRight,
+  User,
+  Users,
+} from 'lucide-react';
 import { ICONES_STATUT } from '../styles/icones.js';
 import { LIBELLES_DOMAINE } from '../styles/libelles.js';
 import { PriorityBadge } from './PriorityBadge.jsx';
@@ -9,6 +19,10 @@ import { Changement } from './TimelineItem.jsx';
 // nouvelle valeur, auteur, date, motif) en un élément de frise, avec les textes de la fiche 06.
 // Fichier à part de HistoriqueTicket.jsx (VIGIE-52) : l'onglet « Historique » en affiche le
 // nombre, et un fichier de composant ne doit exporter que des composants (rechargement à chaud).
+
+// Motif technique posé par le serveur (ticketService, ATTRIBUTION_AUTOMATIQUE) : ce n'est pas un
+// texte à afficher, il marque l'attribution faite à la création du ticket
+const ATTRIBUTION_AUTOMATIQUE = 'ATTRIBUTION_AUTOMATIQUE';
 
 const nomComplet = (personne) => (personne ? `${personne.prenom} ${personne.nom}` : '');
 const memeId = (a, b) => Boolean(a && b) && String(a._id ?? a) === String(b._id ?? b);
@@ -88,6 +102,18 @@ function decrire(entree, demandeur, historique) {
     // Sur le ticket principal (VIGIE-16) : nouvelleValeur est la référence du doublon (VIG-0026)
     return { icone: GitMerge, action: `a rattaché ${apres} comme doublon` };
   }
+  if (champ === 'jira') {
+    // Issue créée pour l'équipe de développement (VIGIE-54) : nouvelleValeur est sa clé (PROJ-123)
+    // AUTOMATIQUE : créée à l'ouverture du ticket (décision du 10/12/2026) ; l'auteur affiché est
+    // celui qui a ouvert le ticket
+    if (avant === 'AUTOMATIQUE') {
+      return {
+        icone: SquareArrowOutUpRight,
+        action: `a ouvert l’issue Jira ${apres} (automatique)`,
+      };
+    }
+    return { icone: SquareArrowOutUpRight, action: `a créé l’issue Jira ${apres}` };
+  }
   if (champ === 'domaine') {
     return {
       icone: PenLine,
@@ -96,6 +122,13 @@ function decrire(entree, demandeur, historique) {
     };
   }
   if (champ === 'technicien') {
+    // Technicien responsable du service, attribué à la création (décision du 10/12/2026)
+    if (entree.motif === ATTRIBUTION_AUTOMATIQUE) {
+      return {
+        icone: User,
+        action: `Attribué automatiquement à ${nomComplet(apres)} (responsable du service)`,
+      };
+    }
     if (!avant && apres) {
       // Attribution d'un ticket qui n'avait pas de technicien (s'il était NOUVEAU, il passe En cours)
       const statut = compagnon(entree, historique, 'statut');
@@ -131,7 +164,14 @@ function decrire(entree, demandeur, historique) {
 export function elementsHistorique(historique = [], demandeur) {
   const elements = historique
     .filter((entree) => !estDoublon(entree, historique))
-    .map((entree) => ({ entree, description: decrire(entree, demandeur, historique) }))
+    .map((entree) => ({
+      // Attribution automatique : ni auteur (le demandeur n'a rien choisi) ni motif affichés
+      entree:
+        entree.motif === ATTRIBUTION_AUTOMATIQUE
+          ? { ...entree, auteur: null, motif: null }
+          : entree,
+      description: decrire(entree, demandeur, historique),
+    }))
     .filter(({ description }) => description);
 
   // Personnes déclarées concernées (VIGIE-15) : une seule ligne, « 3 personnes se sont déclarées

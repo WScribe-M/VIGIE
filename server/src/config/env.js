@@ -81,6 +81,24 @@ if (!Number.isInteger(relanceDelai) || relanceDelai < 1) {
 const smtpHote = process.env.SMTP_HOST?.trim();
 const smtpPort = entierPositif('SMTP_PORT', 587);
 
+// Issue Jira depuis un ticket (VIGIE-54) : l'intégration n'est active que si l'adresse, l'e-mail, le
+// jeton d'API et le projet sont renseignés. Préfixe JIRA_DEV_ : ces variables désignent le Jira de
+// l'équipe de développement, et ne se confondent pas avec un JIRA_TOKEN personnel de l'environnement.
+const jiraUrl = process.env.JIRA_DEV_URL?.trim().replace(/\/+$/, '');
+const jiraEmail = process.env.JIRA_DEV_EMAIL?.trim();
+const jiraJeton = process.env.JIRA_DEV_TOKEN?.trim();
+const jiraProjet = process.env.JIRA_DEV_PROJET?.trim();
+const jira =
+  jiraUrl && jiraEmail && jiraJeton && jiraProjet
+    ? {
+        url: jiraUrl,
+        email: jiraEmail,
+        jeton: jiraJeton,
+        projet: jiraProjet,
+        typeIssue: process.env.JIRA_DEV_TYPE_ISSUE?.trim() || 'Bug',
+      }
+    : null;
+
 export const config = {
   port: Number(process.env.PORT ?? 3000),
   clientUrl: process.env.CLIENT_URL ?? 'http://localhost:5173',
@@ -117,4 +135,5 @@ export const config = {
       : null,
     expediteur: process.env.MAIL_FROM || 'VIGIE <no-reply@vigie.local>',
   },
+  jira,
 };
