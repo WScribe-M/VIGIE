@@ -66,6 +66,21 @@ Modal 480 (voile `--color-overlay`, rayon 20, marges 24, écart 14, `--shadow-lg
 rond 16) : choisi fond `--color-brand-50` ; titre 14/600 + méta 12 Taupe ; Secondaire « Annuler » + Primaire
 « Rattacher à INC-1024 ».
 
+
+### Copier le lien du ticket — VIGIE-51 (proposition à valider)
+
+- Position : IconButton `link` immédiatement après la référence
+  `VIG-…` dans l'en-tête, sur les vues Client et Support.
+- Libellé accessible : « Copier le lien du ticket ».
+- Infobulle : « Copier le lien du ticket (Alt + Maj + L) ».
+- Lien copié : URL absolue `/tickets/:id`, sans paramètres.
+- Succès : icône `check` et « Lien copié » pendant environ 2 s,
+  avec annonce `aria-live="polite"`.
+- Erreur : « Impossible de copier automatiquement le lien. »
+  L'URL est affichée et sélectionnée pour une copie manuelle.
+- Raccourci inactif pendant la saisie dans un champ.
+- Aucun changement des droits d'accès au ticket.
+
 ## Textes exacts
 
 - Présence : « Karim Benali et Sophie Laurent consultent aussi ce ticket » / « Mamadou Koné et 2 autres consultent aussi ce ticket »

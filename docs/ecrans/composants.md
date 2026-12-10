@@ -9,7 +9,7 @@ Couleurs : uniquement les tokens de `client/src/styles/tokens.css`.
 
 | Composant                                                                   | État     | Capture                                           |
 | --------------------------------------------------------------------------- | -------- | ------------------------------------------------- |
-| Button, IconButton                                                          | **Fait** | `composants-03-boutons.png`                       |
+| Button, IconButton, CopierLienTicket (VIGIE-51)                             | **Fait** | `composants-03-boutons.png`, `/styleguide`        |
 | StatusBadge, PriorityBadge, SlaBadge                                        | **Fait** | voir `/styleguide`                                |
 | Avatar                                                                      | **Fait** | `composants-03-echanges.png`                      |
 | Sidebar (barre haute sous 768 px)                                           | **Fait** | `composants-03-barre-laterale-et-en-tete.png`     |
@@ -54,6 +54,15 @@ Couleurs : uniquement les tokens de `client/src/styles/tokens.css`.
   `paperclip` 16, nom, « · 412 Ko » Taupe, `x` 16.
 - Textes : « Résumez le problème en quelques mots. » · « 32 / 120 caractères » · « Le titre est obligatoire. » ·
   « Modifiable uniquement par le support. » · « Recherche dans l’annuaire… »
+
+## CopierLienTicket (VIGIE-51)
+
+IconButton `link` près de la référence `VIG-…` des fiches 05 et 06. Infobulle
+« Copier le lien du ticket (Alt + Maj + L) » ; URL absolue et stable sans filtres.
+Succès : `check`, « Lien copié » visible pendant environ 2 secondes et annoncé par
+`aria-live="polite"`. Si le presse-papiers est indisponible, afficher un message
+et un champ contenant l'URL, sélectionné pour copie manuelle. Raccourci inactif
+pendant la saisie. Variante de démonstration sur `/styleguide` (sans raccourci global).
 
 ## ChampDemandeur (VIGIE-14)
 

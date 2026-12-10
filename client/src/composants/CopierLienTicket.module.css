@@ -1,0 +1,45 @@
+/* VIGIE-51 : IconButton compact à côté de la référence du ticket. */
+.conteneur {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.bouton {
+  width: 32px;
+  height: 32px;
+}
+
+.retour {
+  font-size: var(--text-caption-size);
+  color: var(--color-feedback-success-fg);
+}
+
+.retour:empty {
+  display: none;
+}
+
+.secours {
+  display: flex;
+  flex-basis: 100%;
+  flex-direction: column;
+  gap: var(--space-2);
+  color: var(--color-feedback-danger-fg);
+  font-size: var(--text-caption-size);
+}
+
+.secours input {
+  width: min(100%, 440px);
+  min-width: 0;
+  padding: var(--space-2);
+  border: 1px solid var(--color-neutral-300);
+  border-radius: var(--radius-md);
+  background: var(--color-neutral-0);
+  color: var(--color-neutral-900);
+  font: inherit;
+}
+
+.secours input:focus-visible {
+  box-shadow: var(--shadow-field-focus);
+}

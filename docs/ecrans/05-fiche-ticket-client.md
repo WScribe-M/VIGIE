@@ -61,6 +61,22 @@ Carte blanche, marges 20, écart 16 :
 - Primaire « Confirmer la résolution » + Secondaire « Contester » (⚠ VIGIE garde « Contester » seul, voir plus bas) ;
 - sous un filet : « Motif de la contestation * (si vous contestez) », zone de texte 64 px.
 
+
+### Copier le lien du ticket — VIGIE-51 (proposition à valider)
+
+- Position : IconButton `link` immédiatement après la référence
+  `VIG-…` dans l'en-tête, sur les vues Client et Support.
+- Libellé accessible : « Copier le lien du ticket ».
+- Infobulle : « Copier le lien du ticket (Alt + Maj + L) ».
+- Lien copié : URL absolue `/tickets/:id`, sans paramètres.
+- Succès : icône `check` et « Lien copié » pendant environ 2 s,
+  avec annonce `aria-live="polite"`.
+- Erreur : « Impossible de copier automatiquement le lien. »
+  L'URL est affichée et sélectionnée pour une copie manuelle.
+- Raccourci inactif pendant la saisie dans un champ.
+- Aucun changement des droits d'accès au ticket.
+
+
 ## Textes exacts
 
 - Méta : « INC-1024 · signalé par vous le 17 nov. 2026, 10:24 »
