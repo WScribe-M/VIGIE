@@ -77,9 +77,29 @@ export function NotificationsProvider({ children }) {
     setToasts((liste) => liste.filter((toast) => toast._id !== id));
   }, []);
 
+  // Confirmation ou refus d'une action de la page (VIGIE-60) : un toast plutôt qu'une ligne de
+  // texte au-dessus du contenu, qui décalait le tableau à chaque message. Rien n'est enregistré.
+  const afficherToast = useCallback((message, { erreur = false } = {}) => {
+    const toast = {
+      _id: `message-${Date.now()}-${Math.random()}`,
+      type: 'MESSAGE',
+      message,
+      erreur,
+    };
+    setToasts((liste) => [toast, ...liste].slice(0, TOASTS_MAX));
+  }, []);
+
   const valeur = useMemo(
-    () => ({ notifications, nonLues, toasts, marquerLue, toutMarquerLu, fermerToast }),
-    [notifications, nonLues, toasts, marquerLue, toutMarquerLu, fermerToast],
+    () => ({
+      notifications,
+      nonLues,
+      toasts,
+      marquerLue,
+      toutMarquerLu,
+      fermerToast,
+      afficherToast,
+    }),
+    [notifications, nonLues, toasts, marquerLue, toutMarquerLu, fermerToast, afficherToast],
   );
   return <NotificationsContext.Provider value={valeur}>{children}</NotificationsContext.Provider>;
 }

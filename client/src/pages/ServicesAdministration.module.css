@@ -1,0 +1,42 @@
+/* Services (fiche 12, capture 12-administration-services). La page, la carte et le tableau
+   reprennent les styles de l'écran Utilisateurs ; ici, seulement ce qui est propre aux services. */
+
+/* « table.tableau » est plus précis que le « .tableau » de l'écran Utilisateurs : ces valeurs
+   l'emportent quel que soit l'ordre de chargement des feuilles. Colonnes : service souple, domaine 140, responsable 200, état 110, menu 40 */
+table.tableau th:nth-child(2) {
+  width: 140px;
+}
+
+table.tableau th:nth-child(3) {
+  width: 200px;
+}
+
+table.tableau td {
+  height: 52px;
+}
+
+/* Icône du service 18 Taupe, puis le nom */
+.service {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.icone {
+  flex-shrink: 0;
+  color: var(--color-neutral-600);
+}
+
+.domaine {
+  color: var(--color-neutral-700);
+}
+
+.ligneSquelette {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr) 140px 200px;
+  align-items: center;
+  gap: var(--space-3);
+  height: 52px;
+  padding: 0 var(--space-4);
+  border-bottom: 1px solid var(--color-neutral-100);
+}
