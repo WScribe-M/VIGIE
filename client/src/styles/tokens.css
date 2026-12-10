@@ -17,12 +17,6 @@
   --color-brand-800: #143d45; /* appui */
   --color-brand-900: #0f2e35; /* fond sombre */
 
-  /* Bleu de Jira (Atlassian) : uniquement les boutons de l'intégration Jira (VIGIE-54, décision du
-     10/12/2026), pour qu'on reconnaisse l'outil externe ; à ne pas confondre avec le statut En cours */
-  --color-jira: #0052cc;
-  --color-jira-survol: #0747a6;
-  --color-jira-appui: #09326c;
-
   /* Neutres chauds */
   --color-neutral-0: #ffffff; /* cartes, tableaux */
   --color-neutral-50: #faf6ef; /* Lin : fond d'application */

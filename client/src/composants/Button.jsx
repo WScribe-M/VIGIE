@@ -17,7 +17,6 @@ function classes(...noms) {
  * @param icone      composant Lucide affiché avant le libellé
  * @param iconeApres composant Lucide affiché après le libellé (ex. « Voir tout → »)
  * @param chargement libellé pendant l'action (« Création… ») : le bouton est alors inactif
- * @param href       lien externe ouvert dans un nouvel onglet, avec l'apparence du bouton (VIGIE-54)
  */
 export function Button({
   variante = 'primaire',
@@ -29,21 +28,15 @@ export function Button({
   type = 'button',
   disabled,
   className,
-  href,
   children,
   ...props
 }) {
   const enChargement = Boolean(chargement);
   const tailleIcone = taille === 'sm' ? 15 : 16;
-  // Un lien garde l'apparence du bouton mais reste un vrai lien (clic du milieu, lecteurs d'écran)
-  const Balise = href ? 'a' : 'button';
-  const attributs = href
-    ? { href, target: '_blank', rel: 'noreferrer' }
-    : { type, disabled: disabled || enChargement };
 
   return (
-    <Balise
-      {...attributs}
+    <button
+      type={type}
       className={classes(
         styles.bouton,
         styles[variante],
@@ -51,6 +44,7 @@ export function Button({
         enChargement && styles.enChargement,
         className,
       )}
+      disabled={disabled || enChargement}
       aria-busy={enChargement || undefined}
       data-etat={etat}
       {...props}
@@ -69,7 +63,7 @@ export function Button({
       {!enChargement && IconeApres && (
         <IconeApres size={tailleIcone} strokeWidth={TRAIT_ICONE} aria-hidden="true" />
       )}
-    </Balise>
+    </button>
   );
 }
 

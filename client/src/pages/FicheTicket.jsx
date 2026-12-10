@@ -146,14 +146,13 @@ function suiviDuTicket(ticket) {
   return { jalons, message };
 }
 
-// Barre d'actions du support (fiche 06) : changement de statut, requalification, doublon, Jira.
+// Barre d'actions du support (fiche 06) : changement de statut, requalification, doublon.
 // La prise en charge se fait par « Me l'assigner », à côté de « Technicien » (décision du
 // 10/12/2026) : « Prendre en charge » et « Pris en charge par vous » ont été retirés de la barre.
 function ActionsSupport({ ticket, onAction, enCours }) {
-  // Sans aucune action (ticket abandonné sans transition ni issue Jira), pas de barre : sinon une
+  // Sans aucune action (ticket abandonné sans transition possible), pas de barre : sinon une
   // carte blanche vide s'affiche sous le titre. Un ticket terminé garde « Rouvrir le ticket » (VIGIE-30).
-  const aucuneAction =
-    ticket.statut === 'ABANDONNE' && !ticket.transitionsPossibles?.length && !ticket.jiraIssue;
+  const aucuneAction = ticket.statut === 'ABANDONNE' && !ticket.transitionsPossibles?.length;
   if (aucuneAction) return null;
   return (
     <div className={styles.actions}>
@@ -195,17 +194,6 @@ function ActionsSupport({ ticket, onAction, enCours }) {
           onClick={() => onAction('doublon')}
         >
           Marquer comme doublon
-        </Button>
-      )}
-      {/* Issue créée automatiquement à l'ouverture du ticket (VIGIE-54, décision du 10/12/2026) */}
-      {ticket.jiraIssue && (
-        <Button
-          variante="secondaire"
-          className={styles.boutonJira}
-          icone={SquareArrowOutUpRight}
-          href={ticket.jiraIssue.url}
-        >
-          Voir l’issue Jira {ticket.jiraIssue.cle}
         </Button>
       )}
     </div>

@@ -237,24 +237,6 @@
   margin: 0;
 }
 
-/* Boutons de l'intégration Jira (VIGIE-54) : bleu de Jira, texte blanc (contraste 7,6:1). Préfixés
-   par .actions pour l'emporter sur la variante secondaire du composant Button */
-.actions .boutonJira {
-  background: var(--color-jira);
-  border-color: var(--color-jira);
-  color: var(--color-neutral-0);
-}
-
-.actions .boutonJira:hover:not(:disabled) {
-  background: var(--color-jira-survol);
-  border-color: var(--color-jira-survol);
-}
-
-.actions .boutonJira:active:not(:disabled) {
-  background: var(--color-jira-appui);
-  border-color: var(--color-jira-appui);
-}
-
 /* Valeur de la carte Informations suivie d'une action (« Me l'assigner », décision du 10/12/2026) */
 .valeurAvecAction {
   display: flex;
