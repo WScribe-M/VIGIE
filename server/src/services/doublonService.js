@@ -65,6 +65,35 @@ const MOTS_VIDES = new Set(
   ),
 );
 
+// Mots génériques (VIGIE-55) : tout titre de panne en contient un (« pb avec excel », « Pb VPN »),
+// ils ne disent pas de quoi on parle. Écrits sans accent ni majuscule, avec leurs pluriels, car la
+// comparaison se fait sur le mot entier, avant de le couper à 5 lettres.
+const MOTS_GENERIQUES = new Set(
+  'pb pbs probleme problemes souci soucis bug bugs erreur erreurs impossible impossibles marche fonctionne'.split(
+    ' ',
+  ),
+);
+
+// Un mot sans accent ni majuscule ni ponctuation, pour le comparer aux listes ci-dessus
+function normaliser(mot) {
+  return mot
+    .normalize('NFD')
+    .replace(/\p{Diacritic}/gu, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, '');
+}
+
+// Texte de la recherche privé de ses mots génériques : MongoDB ne classe alors que sur les mots qui
+// décrivent le problème, et ne remplit pas ses 20 candidats avec tous les « Pb … ». Renvoie null si
+// rien de significatif ne reste (« Problème », « pb ») : aucun ticket n'est proposé.
+export function sansMotsGeneriques(recherche) {
+  const reste = recherche
+    .split(/\s+/)
+    .filter((mot) => !MOTS_GENERIQUES.has(normaliser(mot)))
+    .join(' ');
+  return reste.length >= TITRE_MIN ? reste : null;
+}
+
 // Mots significatifs d'un texte, sans accents ni majuscules, réduits à leurs 5 premières lettres :
 // « connexion » et « connexions » se rapprochent, comme le fait la racine de l'index textuel
 function racines(texte) {
@@ -73,7 +102,7 @@ function racines(texte) {
     .replace(/\p{Diacritic}/gu, '')
     .toLowerCase()
     .split(/[^a-z0-9]+/)
-    .filter((mot) => mot.length >= 2 && !MOTS_VIDES.has(mot))
+    .filter((mot) => mot.length >= 2 && !MOTS_VIDES.has(mot) && !MOTS_GENERIQUES.has(mot))
     .map((mot) => mot.slice(0, 5));
 }
 
@@ -90,11 +119,12 @@ export function titreCorrespond(titre, recherche) {
 const CANDIDATS_MAX = 20;
 
 // Tickets ouverts dont le titre ressemble au titre saisi, les plus proches d'abord (index textuel
-// en français du schéma : racines des mots, mots vides ignorés), puis filtrés sur le titre seul.
+// en français du schéma : racines des mots, mots vides et génériques ignorés), puis filtrés sur le
+// titre seul.
 // On ne passe pas par filtreTicketsVisibles : le but est justement de montrer des tickets d'autres
 // demandeurs. C'est la projection de versSuggestion qui protège leur contenu.
 export async function chercherSimilaires(titre, utilisateur) {
-  const recherche = texteRecherche(titre);
+  const recherche = sansMotsGeneriques(texteRecherche(titre) ?? '');
   if (!recherche) return [];
   const tickets = await Ticket.find(
     { $text: { $search: recherche }, ...filtreOuvert },
