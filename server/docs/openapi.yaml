@@ -1752,7 +1752,7 @@ paths:
       summary: Tickets requalifiés à la baisse par demandeur (GESTIONNAIRE, ADMIN, LECTEUR)
       description: >-
         Pour repérer la surdéclaration (VIGIE-26, décisions du 10/12). Calculé par agrégation MongoDB
-        à partir de l'historique. Pour chaque demandeur : nombre de tickets qu'il a déclaré lui-même
+        à partir de l'historique. Pour chaque demandeur : nombre de tickets qu'il a déclarés lui-même
         (les tickets créés pour un tiers, VIGIE-14, sont exclus : l'impact et l'urgence y sont saisis
         par le support), nombre de ces tickets dont la priorité a été **requalifiée à la baisse** au
         moins une fois (un ticket compte une fois, même requalifié plusieurs fois ; une requalification

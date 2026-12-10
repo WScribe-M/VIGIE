@@ -493,7 +493,8 @@ export function pipelineRequalificationsDemandeurs(filtreVisibilite = {}) {
 }
 
 // Mise en forme pure : le taux est la part des tickets du demandeur requalifiés à la baisse (≤ 100 %,
-// et 0 % possible quand l'arrondi tombe à zéro). Un demandeur introuvable en base (compte supprimé) reste listé, sous un nom vide que l'interface remplace.
+// et 0 % possible quand l'arrondi tombe à zéro). Un demandeur introuvable en base (compte supprimé)
+// reste listé, sous un nom vide que l'interface remplace.
 export function mettreEnFormeRequalifications(groupes = [], personnes = []) {
   const parId = new Map(personnes.map((personne) => [String(personne._id), personne]));
   return groupes.map((groupe) => {
