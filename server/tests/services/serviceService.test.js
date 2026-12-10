@@ -1,13 +1,15 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {
-  creerService,
-  deduireDomaine,
-  listerServices,
-  modifierService,
-  responsableDuService,
-} from '../../src/services/serviceService.js';
-import { initialiserServices, SERVICES_INITIAUX } from '../../src/scripts/seedServices.js';
+
+// Le service prévient la room « administration » par Socket.io (VIGIE-60), qui lit la configuration :
+// on la fournit avant d'importer le module (sans serveur démarré, l'émission ne fait rien)
+process.env.MONGODB_URI ??= 'mongodb://localhost:27017/vigie-test';
+process.env.JWT_SECRET ??= 'secret-de-test';
+
+const { creerService, deduireDomaine, listerServices, modifierService, responsableDuService } =
+  await import('../../src/services/serviceService.js');
+const { initialiserServices, SERVICES_INITIAUX } =
+  await import('../../src/scripts/seedServices.js');
 const ID = '507f1f77bcf86cd799439011';
 
 // Simule la chaîne find().select().collation().sort().lean() de Mongoose

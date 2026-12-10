@@ -328,7 +328,10 @@ paths:
     get:
       tags: [Services]
       summary: Tous les services, désactivés compris (ADMIN)
-      description: Même tri que le catalogue, pour l'écran d'administration.
+      description: >-
+        Même tri que le catalogue, pour l'écran d'administration « Services » (VIGIE-60). Le nom du
+        technicien responsable se lit dans `GET /tickets/gestionnaires`. Mise à jour en direct :
+        `service:modifie` (room `administration`), émis à chaque création ou modification.
       responses:
         '200':
           description: Tous les services.
