@@ -39,6 +39,8 @@ import { ICONES_CANAL, IconeService, TRAIT_ICONE } from '../styles/icones.js';
 import { LIBELLES_CANAL, LIBELLES_DOMAINE, LIBELLES_PRIORITE } from '../styles/libelles.js';
 import { socket } from '../tempsReel/socket.js';
 import { useEcritureEnDirect } from '../tempsReel/useEcritureEnDirect.js';
+import { useIncidentsServices } from '../tempsReel/useIncidentsServices.js';
+import { EncartIncident } from '../composants/IncidentService.jsx';
 import { formaterDateHeure, formaterEcheance, formaterJourMois } from '../utils/dates.js';
 import styles from './FicheTicket.module.css';
 
@@ -225,6 +227,9 @@ export function FicheTicket() {
   const [presence, setPresence] = useState({ ticketId: null, personnes: [] });
 
   const support = ROLES_SUPPORT.includes(utilisateur.role);
+  // Panne en cours sur le service du ticket (VIGIE-42, décision du 10/12) : vue du support et du
+  // Lecteur (fiche 06) ; le client est prévenu par la cloche et l'écran « État des services »
+  const incidentDe = useIncidentsServices(utilisateur.role);
   // « … est en train d'écrire… » (VIGIE-13) : éphémère, relayé par Socket.io, rien en base
   const { ecrivent, signalerSaisie, arreterSaisie } = useEcritureEnDirect(id, utilisateur.id);
   // Retour vers la liste d'où l'on vient (« Tous les tickets » avec ses filtres), sinon vers
@@ -519,6 +524,7 @@ export function FicheTicket() {
             {support && <PriorityBadge priorite={ticket.prioriteFinale} />}
           </div>
         </div>
+        {utilisateur.role !== 'CLIENT' && <EncartIncident incident={incidentDe(ticket)} />}
 
         {support && <ActionsSupport ticket={ticket} onAction={surAction} enCours={enCours} />}
         {/* Attribution (VIGIE-29) : tout le support, tant que le ticket n'est pas clos */}

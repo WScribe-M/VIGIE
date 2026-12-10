@@ -12,6 +12,9 @@ import {
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { appelerApi } from '../api.js';
+import { useAuth } from '../auth/AuthContext.jsx';
+import { AlertesPanne } from '../composants/AlertesPanne.jsx';
+import { EtiquetteIncident } from '../composants/IncidentService.jsx';
 import { Button } from '../composants/Button.jsx';
 import { EmptyState, ErrorState, Skeleton } from '../composants/Etats.jsx';
 import { PageHeader } from '../composants/PageHeader.jsx';
@@ -21,6 +24,7 @@ import { Tabs } from '../composants/Tabs.jsx';
 import { ICONES_STATUT, IconeService, TRAIT_ICONE } from '../styles/icones.js';
 import { LIBELLES_PRIORITE } from '../styles/libelles.js';
 import { socket } from '../tempsReel/socket.js';
+import { useIncidentsServices } from '../tempsReel/useIncidentsServices.js';
 import { formaterDuree } from '../utils/dates.js';
 import { detailSla, texteSla } from '../utils/sla.js';
 import styles from './MaFile.module.css';
@@ -74,7 +78,7 @@ const ONGLETS = [
 // Décision du 20/11 : ni « Prendre en charge » ni bouton « Ouvrir » dans la liste. Toute la ligne
 // ouvre le ticket ; on s'assigne depuis la fiche, après l'avoir lu. Le titre reste un vrai lien :
 // c'est lui qu'on atteint au clavier (Tab, Entrée) et que lit le lecteur d'écran.
-function Ligne({ ligne, minutesParJour, nouveau }) {
+function Ligne({ ligne, minutesParJour, nouveau, incident }) {
   const navigate = useNavigate();
   const enRetard = ligne.sla?.niveau === 'EN_RETARD';
   return (
@@ -102,6 +106,8 @@ function Ligne({ ligne, minutesParJour, nouveau }) {
                 <span className={styles.aQualifier}>À qualifier</span>
               )}
               {nouveau && <span className={styles.nouveau}>Nouveau · à l’instant</span>}
+              {/* Ticket d'une rafale ou d'un service perturbé (VIGIE-42, décision du 10/12) */}
+              <EtiquetteIncident incident={incident} />
             </span>
           </div>
         </div>
@@ -188,7 +194,7 @@ function EnteteTriable({ colonne, libelle, tri, onTrier }) {
 }
 
 // Tableau de l'onglet actif. Le tri vient de la page : chaque onglet garde le sien quand on en change.
-function TableauOnglet({ onglet, lignes, tri, onTrier, minutesParJour, nouveaux }) {
+function TableauOnglet({ onglet, lignes, tri, onTrier, minutesParJour, nouveaux, incidentDe }) {
   if (!lignes.length) {
     const { icone, titre, texte } = onglet.vide;
     return <EmptyState icone={icone} titre={titre} texte={texte} />;
@@ -217,6 +223,7 @@ function TableauOnglet({ onglet, lignes, tri, onTrier, minutesParJour, nouveaux 
               ligne={ligne}
               minutesParJour={minutesParJour}
               nouveau={nouveaux.has(ligne._id)}
+              incident={incidentDe(ligne)}
             />
           ))}
         </tbody>
@@ -262,6 +269,8 @@ const heureMinute = (date) =>
   date.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
 
 export function MaFile() {
+  const { utilisateur } = useAuth();
+  const incidentDe = useIncidentsServices(utilisateur.role);
   const [file, setFile] = useState(null);
   const [erreur, setErreur] = useState(false);
   const [majLe, setMajLe] = useState(null);
@@ -412,6 +421,7 @@ export function MaFile() {
             }
             minutesParJour={minutesParJour}
             nouveaux={nouveaux}
+            incidentDe={incidentDe}
           />
         </Tabs>
       </>
@@ -426,6 +436,9 @@ export function MaFile() {
         {/* Décision du 20/11 : une seule densité (« Confort », lignes de 52 px), pas de sélecteur */}
         {/* Ni sous-titre ni description de section (décision du 20/11) */}
         <h1 className={`text-display-lg ${styles.titrePage}`}>À traiter</h1>
+
+        {/* Rafale de tickets sur un même service, pas encore confirmée (VIGIE-42) */}
+        <AlertesPanne />
 
         {/* Temps réel coupé : la liste reste affichée avec son heure (fiche 07, état erreur) */}
         {coupe && file && (

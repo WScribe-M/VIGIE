@@ -50,7 +50,7 @@ export async function creer(req, res) {
     const ticket = await creerTicket(donnees, req.utilisateur, piecesJointes);
     res.status(201).json(ticket);
     // Issue Jira automatique (décision du 10/12/2026) : après la réponse, sans l'attendre ; une
-    // panne de Jira est seulement journalisée (le bouton de la fiche permet de réessayer)
+    // panne de Jira est seulement journalisée (le ticket reste sans issue)
     transmettreAutomatiquement(ticket._id, req.utilisateur);
   } catch (erreur) {
     try {

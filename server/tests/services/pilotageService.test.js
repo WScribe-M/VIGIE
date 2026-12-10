@@ -408,35 +408,58 @@ describe('volumétrie et charge du pilotage (VIGIE-33)', () => {
 });
 
 describe('requalifications par demandeur (VIGIE-26)', () => {
-  it('pipeline : regroupe par demandeur, compte les entrées « priorite » et garde les requalifiés', async () => {
+  it('pipeline : exclut les tickets créés pour un tiers et garde la visibilité', async () => {
+    const { pipelineRequalificationsDemandeurs } =
+      await import('../../src/services/pilotageService.js');
+    const [{ $match }] = pipelineRequalificationsDemandeurs({ demandeur: 'x' });
+    assert.equal($match.demandeur, 'x');
+    assert.deepEqual($match.$expr, { $eq: ['$createur', '$demandeur'] });
+  });
+
+  it('pipeline : un ticket compte une fois, seulement s’il a une requalification à la baisse', async () => {
     const { NB_DEMANDEURS, pipelineRequalificationsDemandeurs } =
       await import('../../src/services/pilotageService.js');
-    const filtre = { demandeur: 'x' };
-    const pipeline = pipelineRequalificationsDemandeurs(filtre);
-    assert.deepEqual(pipeline[0], { $match: filtre });
-    assert.equal(pipeline[1].$group._id, '$demandeur');
-    assert.equal(pipeline[1].$group.nbRequalifications.$sum.$size.$filter.cond.$eq[1], 'priorite');
-    assert.deepEqual(pipeline[2], { $match: { nbRequalifications: { $gt: 0 } } });
-    assert.deepEqual(pipeline[3], { $sort: { nbRequalifications: -1, nbTickets: 1, _id: 1 } });
+    const pipeline = pipelineRequalificationsDemandeurs();
+    const groupe = pipeline[1].$group;
+    assert.equal(groupe._id, '$demandeur');
+    // $cond [ au moins une entrée retenue, 1, 0 ] : jamais la taille de la liste
+    const [condition, un, zero] = groupe.nbRequalifies.$sum.$cond;
+    assert.deepEqual([un, zero], [1, 0]);
+    assert.equal(condition.$gt[1], 0);
+    const { input, cond } = condition.$gt[0].$size.$filter;
+    assert.equal(input, '$historique');
+    assert.deepEqual(cond.$and[0], { $eq: ['$$this.champ', 'priorite'] });
+    // À la baisse : le rang de la nouvelle valeur est plus petit que celui de l'ancienne
+    const ordre = ['BASSE', 'MOYENNE', 'HAUTE', 'CRITIQUE'];
+    assert.deepEqual(cond.$and[1], {
+      $lt: [
+        { $indexOfArray: [ordre, '$$this.nouvelleValeur'] },
+        { $indexOfArray: [ordre, '$$this.ancienneValeur'] },
+      ],
+    });
+    assert.deepEqual(pipeline[2], { $match: { nbRequalifies: { $gt: 0 } } });
+    assert.deepEqual(pipeline[3], { $sort: { nbRequalifies: -1, nbTickets: 1, _id: 1 } });
     assert.deepEqual(pipeline[4], { $limit: NB_DEMANDEURS });
   });
 
-  it('mise en forme : taux, ordre conservé, demandeur introuvable gardé', async () => {
+  it('mise en forme : taux ≤ 100 %, ordre conservé, demandeur introuvable gardé', async () => {
     const { mettreEnFormeRequalifications } = await import('../../src/services/pilotageService.js');
     const resultat = mettreEnFormeRequalifications(
       [
-        { _id: 'u1', nbTickets: 6, nbRequalifications: 4 },
-        { _id: 'u2', nbTickets: 2, nbRequalifications: 3 },
+        { _id: 'u1', nbTickets: 6, nbRequalifies: 4 },
+        { _id: 'u2', nbTickets: 2, nbRequalifies: 2 },
+        { _id: 'u3', nbTickets: 201, nbRequalifies: 1 },
       ],
       [{ _id: 'u1', prenom: 'Awa', nom: 'Diallo' }],
     );
     assert.deepEqual(resultat, [
-      { id: 'u1', prenom: 'Awa', nom: 'Diallo', nbTickets: 6, nbRequalifications: 4, taux: 67 },
-      { id: 'u2', prenom: '', nom: '', nbTickets: 2, nbRequalifications: 3, taux: 150 },
+      { id: 'u1', prenom: 'Awa', nom: 'Diallo', nbTickets: 6, nbRequalifies: 4, taux: 67 },
+      { id: 'u2', prenom: '', nom: '', nbTickets: 2, nbRequalifies: 2, taux: 100 },
+      { id: 'u3', prenom: '', nom: '', nbTickets: 201, nbRequalifies: 1, taux: 0 },
     ]);
   });
 
-  it('mise en forme : aucun demandeur requalifié → liste vide', async () => {
+  it('mise en forme : aucun demandeur concerné → liste vide', async () => {
     const { mettreEnFormeRequalifications } = await import('../../src/services/pilotageService.js');
     assert.deepEqual(mettreEnFormeRequalifications(), []);
   });
@@ -444,7 +467,7 @@ describe('requalifications par demandeur (VIGIE-26)', () => {
   it('indicateursRequalifications : assemble l’agrégation et les noms des modèles injectés', async () => {
     const { indicateursRequalifications } = await import('../../src/services/pilotageService.js');
     const modeles = {
-      Ticket: { aggregate: async () => [{ _id: 'u1', nbTickets: 4, nbRequalifications: 1 }] },
+      Ticket: { aggregate: async () => [{ _id: 'u1', nbTickets: 4, nbRequalifies: 1 }] },
       User: {
         find: () => ({
           select: () => ({ lean: async () => [{ _id: 'u1', prenom: 'Léa', nom: 'Martin' }] }),
@@ -453,7 +476,7 @@ describe('requalifications par demandeur (VIGIE-26)', () => {
     };
     const resultat = await indicateursRequalifications({ id: 'x', role: 'LECTEUR' }, modeles);
     assert.deepEqual(resultat.demandeurs, [
-      { id: 'u1', prenom: 'Léa', nom: 'Martin', nbTickets: 4, nbRequalifications: 1, taux: 25 },
+      { id: 'u1', prenom: 'Léa', nom: 'Martin', nbTickets: 4, nbRequalifies: 1, taux: 25 },
     ]);
   });
 });

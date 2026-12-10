@@ -84,3 +84,9 @@ export const LIBELLES_CANAL = {
   EMAIL: 'E-mail',
   DIRECT: 'Sur place',
 };
+
+// État d'un service (VIGIE-42, fiches 02 et 10) : confirmé par le support, jamais automatique
+export const LIBELLES_ETAT_SERVICE = {
+  OPERATIONNEL: 'Opérationnel',
+  PERTURBE: 'Perturbé',
+};

@@ -392,3 +392,47 @@ describe('droits sur /api/pilotage/compteurs', () => {
     assert.equal(status, 403);
   });
 });
+
+describe('état des services /api/services (VIGIE-42, sans base : les middlewares répondent avant)', () => {
+  const ID = '665a1f0c2b7e4a0000000001';
+  const entetes = async (role) => {
+    const { creerJeton } = await import('../src/services/jetonService.js');
+    return {
+      Authorization: `Bearer ${creerJeton({ _id: ID, role })}`,
+      'Content-Type': 'application/json',
+    };
+  };
+  const changer = async (role, corps) =>
+    appeler(`/services/${ID}/etat`, {
+      method: 'PATCH',
+      headers: await entetes(role),
+      body: JSON.stringify(corps),
+    });
+
+  it('exige un jeton (401)', async () => {
+    assert.equal((await appeler('/services/etat')).status, 401);
+    assert.equal((await appeler(`/services/${ID}/etat`, { method: 'PATCH' })).status, 401);
+  });
+
+  it('CLIENT et LECTEUR ne changent pas l’état d’un service (403)', async () => {
+    for (const role of ['CLIENT', 'LECTEUR']) {
+      const { status } = await changer(role, { etat: 'PERTURBE', message: 'Coupure' });
+      assert.equal(status, 403, role);
+    }
+  });
+
+  it('les pannes probables sont réservées au support (403 pour CLIENT et LECTEUR)', async () => {
+    for (const role of ['CLIENT', 'LECTEUR']) {
+      const { status } = await appeler('/services/pannes', { headers: await entetes(role) });
+      assert.equal(status, 403, role);
+    }
+  });
+
+  it('le message public est obligatoire (400 avant toute lecture en base)', async () => {
+    for (const role of ['GESTIONNAIRE', 'ADMIN']) {
+      const { status, corps } = await changer(role, { etat: 'PERTURBE', message: ' ' });
+      assert.equal(status, 400, role);
+      assert.equal(corps.message, 'Le message public est obligatoire');
+    }
+  });
+});

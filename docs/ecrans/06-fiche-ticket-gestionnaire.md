@@ -100,6 +100,13 @@ rond 16) : choisi fond `--color-brand-50` ; titre 14/600 + méta 12 Taupe ; Seco
 - Menu de statut = transitions du cadrage (3.1). Retour à Nouveau impossible.
 - La **note interne** (VIGIE-47) n'est jamais renvoyée à un Client par l'API ni émise vers lui (room `ticket:<id>:interne`).
 - La présence est une aide visuelle, pas un verrou ; la prise en charge reste atomique (`409`).
+- **Panne en cours** (VIGIE-42, décision du 10/12, EncartIncident) : sous l'en-tête, encart
+  `--color-feedback-warning-bg` / `-fg`, marges 12 × 14, rayon 10, `activity` 18, quand le ticket est encore ouvert
+  et fait partie de la panne de son service (créé depuis le début de la rafale, ou de la perturbation moins une
+  fenêtre). Textes _(proposé)_ : « **Panne probable sur Messagerie :** 7 tickets en 30 min depuis 10:02. Ce ticket
+  en fait partie. » (rafale pas encore confirmée, Gestionnaire et Administrateur) ou « **Messagerie est perturbé
+  depuis 10:12 :** « message public » » (service déclaré perturbé, Lecteur compris) + lien « Voir l’état des
+  services » (`arrow-right` 16). Relu à chaque création ou modification de ticket et changement d'état.
 
 ## ⚠ Écarts avec les règles
 

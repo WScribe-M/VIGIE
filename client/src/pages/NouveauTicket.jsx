@@ -12,6 +12,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { appelerApi } from '../api.js';
 import { useAuth } from '../auth/AuthContext.jsx';
+import { BandeauPerturbation } from '../composants/BandeauPerturbation.jsx';
 import { Button } from '../composants/Button.jsx';
 import { ChampDemandeur } from '../composants/ChampDemandeur.jsx';
 import { TextArea, TextField } from '../composants/Champs.jsx';
@@ -38,11 +39,13 @@ import {
 } from '../styles/libelles.js';
 import { formaterEcheance } from '../utils/dates.js';
 import { formaterTaille } from '../utils/fichiers.js';
+import { useEtatServices } from '../tempsReel/useEtatServices.js';
 import styles from './NouveauTicket.module.css';
 
 // Création d'un ticket en deux étapes (docs/ecrans/03-creer-un-ticket.md, VIGIE-3).
 // Le client ne choisit ni la priorité ni le délai : il répond à deux questions, le serveur calcule.
 // Suggestions de doublons pendant la saisie du titre : VIGIE-15. Pièces jointes : VIGIE-35.
+// Bandeau d'un service perturbé, mis à jour en direct (service:etat) : VIGIE-42.
 
 const TITRE_MAX = 120;
 // Suggestions de doublons (fiche 03) : dès 3 caractères, 300 ms après la dernière frappe
@@ -220,6 +223,8 @@ export function NouveauTicket() {
   const [rejoints, setRejoints] = useState({});
   const [dernierRejoint, setDernierRejoint] = useState(null);
   const [rattachement, setRattachement] = useState(null); // { id, enCours } ou { id, erreur }
+  // État des services (VIGIE-42) : bandeau dès que le client choisit un service perturbé
+  const { lignes: etatsServices } = useEtatServices();
 
   // Les états ne changent que dans la réponse de l'API, jamais directement dans l'effet
   const chargerServices = () =>
@@ -279,12 +284,14 @@ export function NouveauTicket() {
   else if (similaires?.erreur) etatDoublons = similairesAJour ? 'erreur' : 'chargement';
   else if (!similaires) etatDoublons = 'chargement';
 
-  async function rejoindre(suggestion) {
+  // « Je suis aussi concerné », depuis une suggestion (VIGIE-15) ou le bandeau de perturbation
+  // (VIGIE-42, même route) : le bandeau affiche lui-même la confirmation (sousLeTitre = false)
+  async function rejoindre(suggestion, sousLeTitre = true) {
     setRattachement({ id: suggestion._id, enCours: true });
     try {
       const ticket = await appelerApi(`/tickets/${suggestion._id}/suiveurs`, { methode: 'POST' });
       setRejoints((actuels) => ({ ...actuels, [ticket._id]: ticket }));
-      setDernierRejoint(ticket);
+      if (sousLeTitre) setDernierRejoint(ticket);
       setRattachement(null);
     } catch (err) {
       setRattachement({ id: suggestion._id, erreur: err.message });
@@ -316,6 +323,12 @@ export function NouveauTicket() {
   };
   const modifier = (champ) => (event) => changerChamp(champ, event.target.value);
   const service = services?.find((s) => s._id === champs.service);
+  // Service choisi déclaré perturbé par le support (jamais sur une simple rafale, cadrage 9.8)
+  const perturbation =
+    !support && champs.service
+      ? etatsServices?.find((ligne) => ligne._id === champs.service && ligne.etat === 'PERTURBE')
+      : null;
+  const idSuivi = perturbation?.ticketSuivi?._id;
 
   function continuer(event) {
     event.preventDefault();
@@ -474,6 +487,19 @@ export function NouveauTicket() {
                     onChange={(id) => changerChamp('service', id)}
                     erreur={erreurs.service}
                   />
+                )}
+                {/* Région annoncée au lecteur d'écran dès que le bandeau apparaît ou change */}
+                {!support && (
+                  <div className={styles.regionPerturbation} aria-live="polite">
+                    {perturbation && (
+                      <BandeauPerturbation
+                        service={perturbation}
+                        rejoint={idSuivi && rejoints[idSuivi]}
+                        rattachement={rattachement?.id === idSuivi ? rattachement : null}
+                        onRejoindre={() => rejoindre(perturbation.ticketSuivi, false)}
+                      />
+                    )}
+                  </div>
                 )}
 
                 <PiecesJointesCreation fichiers={piecesJointes} onChange={setPiecesJointes} />

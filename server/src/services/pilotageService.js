@@ -434,44 +434,67 @@ export async function indicateursVolumetrie(
 }
 
 // Requalifications par demandeur (VIGIE-26, cadrage 9.1 et 9.10) : repérer les demandeurs dont la
-// priorité est souvent requalifiée par le support, signe possible d'un abus de déclaration. Calculé
-// à partir de l'historique (VIGIE-9) : chaque requalification est une entrée « priorite » (VIGIE-5),
-// et seule la requalification manuelle en écrit une. Sans période, comme les autres indicateurs.
+// priorité est souvent abaissée par le support, signe possible de surdéclaration. Calculé à partir de
+// l'historique (VIGIE-9). Décisions du 10/12 :
+// - on compte des tickets, pas des requalifications : un ticket requalifié trois fois compte une fois,
+//   comme dans le taux de requalification de VIGIE-34, et le taux ne dépasse jamais 100 % ;
+// - seules les requalifications à la baisse comptent : une priorité remontée (Moyenne → Haute) veut
+//   dire que le demandeur a sous-déclaré, pas qu'il a abusé ;
+// - les tickets créés pour un tiers (VIGIE-14) sont exclus : c'est le gestionnaire qui y a saisi
+//   l'impact et l'urgence, la requalification ne dit rien du demandeur.
 
 export const NB_DEMANDEURS = 10;
 
-// Un seul $group par demandeur : nombre de tickets et nombre d'entrées « priorite » (un ticket
-// requalifié deux fois compte deux requalifications). Seuls les demandeurs requalifiés au moins une
-// fois sont gardés, du plus requalifié au moins requalifié ; à égalité, celui qui a le moins de
-// tickets passe devant (taux plus élevé), puis _id pour un ordre stable.
+// Rang d'une priorité dans la liste ordonnée BASSE → CRITIQUE (-1 si la valeur est inconnue)
+const rangDansHistorique = (valeur) => ({ $indexOfArray: [PRIORITES, valeur] });
+
+// Un seul $group par demandeur : nombre de tickets et nombre de tickets requalifiés à la baisse
+// (au moins une entrée « priorite » dont la nouvelle valeur est plus basse que l'ancienne). Seuls les
+// demandeurs concernés sont gardés, du plus au moins touché. À égalité, celui qui a le moins de
+// tickets passe devant, puis _id pour un ordre stable. Le tri porte sur le nombre et non sur le taux :
+// le taux mettrait en tête les tout petits volumes (1 ticket sur 1 = 100 %).
 export function pipelineRequalificationsDemandeurs(filtreVisibilite = {}) {
+  const requalificationsABaisse = {
+    $filter: {
+      input: '$historique',
+      cond: {
+        $and: [
+          { $eq: ['$$this.champ', 'priorite'] },
+          {
+            $lt: [
+              rangDansHistorique('$$this.nouvelleValeur'),
+              rangDansHistorique('$$this.ancienneValeur'),
+            ],
+          },
+        ],
+      },
+    },
+  };
   return [
-    { $match: filtreVisibilite },
+    {
+      $match: {
+        ...filtreVisibilite,
+        $expr: { $eq: ['$createur', '$demandeur'] },
+      },
+    },
     {
       $group: {
         _id: '$demandeur',
         nbTickets: { $sum: 1 },
-        nbRequalifications: {
-          $sum: {
-            $size: {
-              $filter: {
-                input: '$historique',
-                cond: { $eq: ['$$this.champ', 'priorite'] },
-              },
-            },
-          },
+        nbRequalifies: {
+          $sum: { $cond: [{ $gt: [{ $size: requalificationsABaisse }, 0] }, 1, 0] },
         },
       },
     },
-    { $match: { nbRequalifications: { $gt: 0 } } },
-    { $sort: { nbRequalifications: -1, nbTickets: 1, _id: 1 } },
+    { $match: { nbRequalifies: { $gt: 0 } } },
+    { $sort: { nbRequalifies: -1, nbTickets: 1, _id: 1 } },
     { $limit: NB_DEMANDEURS },
   ];
 }
 
-// Mise en forme pure : le taux est le nombre de requalifications rapporté au nombre de tickets du
-// demandeur (il peut dépasser 100 % si un même ticket est requalifié plusieurs fois). Un demandeur
-// introuvable en base (compte supprimé) reste listé, sous un nom vide que l'interface remplace.
+// Mise en forme pure : le taux est la part des tickets du demandeur requalifiés à la baisse (≤ 100 %,
+// et 0 % possible quand l'arrondi tombe à zéro). Un demandeur introuvable en base (compte supprimé)
+// reste listé, sous un nom vide que l'interface remplace.
 export function mettreEnFormeRequalifications(groupes = [], personnes = []) {
   const parId = new Map(personnes.map((personne) => [String(personne._id), personne]));
   return groupes.map((groupe) => {
@@ -481,8 +504,8 @@ export function mettreEnFormeRequalifications(groupes = [], personnes = []) {
       prenom: personne?.prenom ?? '',
       nom: personne?.nom ?? '',
       nbTickets: groupe.nbTickets,
-      nbRequalifications: groupe.nbRequalifications,
-      taux: pourcentage(groupe.nbRequalifications, groupe.nbTickets),
+      nbRequalifies: groupe.nbRequalifies,
+      taux: pourcentage(groupe.nbRequalifies, groupe.nbTickets),
     };
   });
 }

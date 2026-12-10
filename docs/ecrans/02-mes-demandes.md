@@ -42,7 +42,10 @@ Contenu, colonne, écart 24 :
 - Méta d'une ligne : « INC-1024 · Mamadou Koné · nouveau message, à l’instant » ;
   « … · votre réponse est attendue depuis hier, 17:15 » ; « … · résolution prévue demain, 12:00 » ;
   « INC-1018 · résolu le 14 nov. · à confirmer avant le JJ/MM » ; suivi : « INC-1027 · signalé par Léa Martin · » + `users` + nombre.
-- « État des services » · « Détail » · « Opérationnel » · « Perturbé » · note : « 2 incidents en cours · rétablissement estimé 16:30 »
+- « État des services » · « Détail » · « Opérationnel » · « Perturbé » · note : le **message public** du support
+  (comme « Accès impossible pour certains comptes » sous ERP dans la capture) ; ⚠ pas de « rétablissement estimé
+  16:30 » ni de nombre d'incidents (aucune estimation dans VIGIE-42). Erreur _(proposé)_ : « Impossible de
+  charger l’état des services. » + Tertiaire « Réessayer » ; vide _(proposé)_ : « Aucun service à afficher. »
 - Toast temps réel : « **Mamadou Koné** a répondu sur INC-1024 » · citation entre « » · lien « Voir la conversation ».
 - Vide : « Aucune demande pour l’instant » · « Un souci avec votre poste, le VPN ou une imprimante ? Signalez-le en moins d’une minute. » · bouton Primaire « Nouveau ticket ».
 - Erreur : « Impossible de charger vos demandes » · « Le serveur ne répond pas. Vos demandes ne sont pas perdues ; en cas d’urgence, appelez le 4400. » · « Réessayer ».
@@ -60,5 +63,6 @@ Contenu, colonne, écart 24 :
 
 - « jusqu’au 21/11 » et « à confirmer avant le 21/11 » : la contestation dure **15 jours** (cadrage 3.1) →
   date affichée = passage en Terminé + 15 jours (exemple : 29/11).
-- Carte « État des services » : fait partie de **VIGIE-42** (cadrage 9.8) ; la colonne de droite est retirée tant
-  que cette story n'est pas livrée.
+- Carte « État des services » : codée par **VIGIE-42** (`CarteEtatServices`), dans l'état normal de la page ; elle
+  se charge à part (squelettes, erreur) et suit `service:etat` en direct (ligne surlignée). Sans le « Perturbé »
+  plein pour Opérationnel : badge sans fond (`discret`).
