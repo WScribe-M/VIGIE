@@ -1871,6 +1871,51 @@ paths:
         '403':
           $ref: '#/components/responses/Interdit'
 
+  /pilotage/requalifications:
+    get:
+      tags: [Pilotage]
+      summary: Requalifications de priorité par demandeur (GESTIONNAIRE, ADMIN, LECTEUR)
+      description: >-
+        Pour repérer les abus de déclaration (VIGIE-26). Calculé par agrégation MongoDB à partir de
+        l'historique : une requalification est une entrée `priorite` (VIGIE-5). Pour chaque
+        demandeur : nombre de tickets visibles, nombre de requalifications et taux (requalifications
+        rapportées aux tickets, pourcentage entier, qui peut dépasser 100 % si un même ticket est
+        requalifié plusieurs fois). Seuls les demandeurs requalifiés au moins une fois sont listés,
+        les 10 premiers, du plus requalifié au moins requalifié.
+      responses:
+        '200':
+          description: Requalifications par demandeur.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [demandeurs]
+                properties:
+                  demandeurs:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, prenom, nom, nbTickets, nbRequalifications, taux]
+                      properties:
+                        id: { type: string }
+                        prenom: { type: string }
+                        nom: { type: string }
+                        nbTickets: { type: integer, minimum: 1 }
+                        nbRequalifications: { type: integer, minimum: 1 }
+                        taux: { type: integer, minimum: 1 }
+              example:
+                demandeurs:
+                  - id: 665f1c2e9a1b2c3d4e5f6a7b
+                    prenom: Awa
+                    nom: Diallo
+                    nbTickets: 6
+                    nbRequalifications: 4
+                    taux: 67
+        '401':
+          $ref: '#/components/responses/NonAuthentifie'
+        '403':
+          $ref: '#/components/responses/Interdit'
+
   /pilotage/qualite:
     get:
       tags: [Pilotage]

@@ -31,7 +31,7 @@ Besoins :
 
 Libellés affichés dans l'interface : **Client** (`CLIENT`), **Gestionnaire** (`GESTIONNAIRE`), **Administrateur** (`ADMIN`), **Lecteur** (`LECTEUR`).
 
-**Visibilité** : un `CLIENT` ne voit que les tickets qu'il a créés et ceux où il est suiveur ou en copie. Être suiveur ou en copie est une relation propre à un ticket, pas un rôle : lecture de ce ticket et notifications. Le `GESTIONNAIRE` voit tous les tickets ; le `LECTEUR` les voit tous sans pouvoir les modifier.
+**Visibilité** : un `CLIENT` ne voit que les tickets qu'il a créés et ceux où il est suiveur ou en copie. Être suiveur ou en copie est une relation propre à un ticket, pas un rôle : lecture de ce ticket, commentaires dans ses échanges et notifications (décision du 09/12 : une personne en copie commente comme un suiveur). La contestation et la note de satisfaction restent réservées au demandeur, et les notes internes ne leur sont jamais visibles. Le `GESTIONNAIRE` voit tous les tickets ; le `LECTEUR` les voit tous sans pouvoir les modifier.
 
 ## 3. Fonctionnalités
 

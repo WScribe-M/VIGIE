@@ -2,6 +2,7 @@ import {
   calculerDelaisParDomaine,
   compteursPilotage,
   indicateursQualite,
+  indicateursRequalifications,
   indicateursVolumetrie,
 } from '../services/pilotageService.js';
 
@@ -25,4 +26,9 @@ export async function qualite(req, res) {
 // Volumétrie et charge (VIGIE-33)
 export async function volumetrie(req, res) {
   res.status(200).json(await indicateursVolumetrie(req.utilisateur));
+}
+
+// Requalifications par demandeur (VIGIE-26)
+export async function requalifications(req, res) {
+  res.status(200).json(await indicateursRequalifications(req.utilisateur));
 }
