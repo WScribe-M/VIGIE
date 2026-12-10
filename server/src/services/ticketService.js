@@ -399,8 +399,6 @@ export async function lireTicket(id, utilisateur, { marquerVu = true } = {}) {
     // L'issue Jira (VIGIE-54) est un outil de l'équipe de développement, pas une information du client
     delete ticket.jiraIssue;
   }
-  // « Créer une issue Jira » n'est proposée au support que si l'intégration est configurée (.env)
-  if (ROLES_SUPPORT.includes(utilisateur.role)) ticket.jiraActif = Boolean(config.jira);
   return avecReference(ticket);
 }
 

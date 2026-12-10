@@ -3,7 +3,6 @@ import {
   attribuer,
   commenter,
   creer,
-  creerIssue,
   demandes,
   estimer,
   file,
@@ -75,10 +74,6 @@ ticketRoutes.put('/:id/satisfaction', autoriser('CLIENT'), noter);
 // rattachement. Le support seul : le client, lui, se déclare concerné à la saisie (VIGIE-15)
 ticketRoutes.get('/:id/principaux', autoriser('GESTIONNAIRE', 'ADMIN'), principauxPossibles);
 ticketRoutes.post('/:id/doublon', autoriser('GESTIONNAIRE', 'ADMIN'), rattacher);
-
-// Issue Jira pour l'équipe de développement (VIGIE-54) : le support seul, jamais le client ni le
-// LECTEUR ; le service vérifie la configuration, le ticket (ouvert, sans issue) puis appelle Jira
-ticketRoutes.post('/:id/jira', autoriser('GESTIONNAIRE', 'ADMIN'), creerIssue);
 
 // Requalification de la priorité (VIGIE-5) : le support seul, jamais le demandeur
 ticketRoutes.patch('/:id/priorite', autoriser('GESTIONNAIRE', 'ADMIN'), requalifier);

@@ -11,7 +11,6 @@ import {
   Monitor,
   PenLine,
   RotateCcw,
-  Send,
   SquareArrowOutUpRight,
   Ticket,
   User,
@@ -206,21 +205,7 @@ function ActionsSupport({ ticket, utilisateur, onAction, enCours }) {
           Marquer comme doublon
         </Button>
       )}
-      {/* VIGIE-54 : transmettre à l'équipe de développement, une seule fois par ticket ouvert, et
-          seulement si l'intégration est configurée côté serveur (jiraActif) */}
-      {ticket.jiraActif && !ticket.jiraIssue && !STATUTS_CLOS.includes(ticket.statut) && (
-        <Button
-          variante="secondaire"
-          className={styles.boutonJira}
-          icone={Send}
-          chargement={enCours === 'jira' && 'Création…'}
-          disabled={Boolean(enCours)}
-          onClick={() => onAction('jira')}
-        >
-          Créer une issue Jira
-        </Button>
-      )}
-      {/* Une fois créée, l'action laisse place au lien vers l'issue (critère de VIGIE-54) */}
+      {/* Issue créée automatiquement à l'ouverture du ticket (VIGIE-54, décision du 10/12/2026) */}
       {ticket.jiraIssue && (
         <Button
           variante="secondaire"
@@ -397,8 +382,6 @@ export function FicheTicket() {
           corps: { technicienId: utilisateur.id },
         });
       }
-    } else if (type === 'jira') {
-      executer('jira', `/tickets/${id}/jira`, { methode: 'POST' });
     } else if (type === 'doublon') {
       setErreurAction(null);
       setModale('DOUBLON');

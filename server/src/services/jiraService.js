@@ -3,14 +3,14 @@ import { config } from '../config/env.js';
 import { Ticket } from '../models/index.js';
 import { ErreurHttp } from '../utils/ErreurHttp.js';
 import { formaterNumero } from './numeroService.js';
-import { lireTicket, signalerModification } from './ticketService.js';
+import { signalerModification } from './ticketService.js';
 
 // Issue Jira depuis un ticket (VIGIE-54) : quand un incident demande un correctif de l'équipe de
 // développement, le support crée l'issue sans ressaisie et VIGIE garde le lien.
 // - l'issue ne contient ni note interne ni donnée personnelle du demandeur (nom, e-mail) : seulement
 //   la référence, le titre, la description, le service, la priorité et le lien vers la fiche ;
-// - une issue est créée automatiquement à chaque nouveau ticket (décision du 10/12/2026) ; le bouton
-//   ne sert plus qu'à réessayer quand Jira a échoué à ce moment-là ;
+// - une issue est créée automatiquement à chaque nouveau ticket (décision du 10/12/2026), sans
+//   bouton ni route dédiée ;
 // - une seule issue par ticket (409), avec une entrée d'historique « jira » ;
 // - Jira indisponible ou qui refuse : rien n'est enregistré sur le ticket.
 // L'appel à Jira (clientJira) s'injecte pour tester sans réseau.
@@ -169,7 +169,7 @@ export async function creerIssueJira(
 
 // Création automatique à chaque nouveau ticket (décision du 10/12/2026) : lancée après la réponse
 // au demandeur, elle ne retarde ni ne fait échouer la création du ticket. Si Jira échoue, le ticket
-// reste sans issue et le support garde le bouton « Créer une issue Jira » pour réessayer.
+// reste sans issue (l'erreur est journalisée) : il n'y a plus de bouton (décision du 10/12/2026).
 export async function transmettreAutomatiquement(id, utilisateur, options = {}) {
   if (!('jira' in options ? options.jira : config.jira)) return;
   try {
@@ -178,11 +178,4 @@ export async function transmettreAutomatiquement(id, utilisateur, options = {}) 
   } catch (err) {
     console.error('Issue Jira automatique non créée :', err.message);
   }
-}
-
-// Point d'entrée de la route : création, diffusion (la fiche ouverte ailleurs se recharge), fiche
-export async function transmettreAJira(id, utilisateur) {
-  const ticket = await creerIssueJira(id, utilisateur);
-  signalerModification(ticket);
-  return lireTicket(id, utilisateur);
 }
