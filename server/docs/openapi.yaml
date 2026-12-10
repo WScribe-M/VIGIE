@@ -1537,6 +1537,60 @@ paths:
               example:
                 message: 'Ticket clos : la priorité ne peut plus être requalifiée'
 
+  /tickets/{id}/jira:
+    post:
+      tags: [Tickets]
+      summary: Créer une issue Jira depuis le ticket (GESTIONNAIRE, ADMIN)
+      description: >-
+        Crée une issue dans le Jira de l'équipe de développement (VIGIE-54), dans le projet et avec
+        le type configurés dans le `.env` (`JIRA_DEV_*`). L'issue contient le titre
+        « VIG-0042 · titre du ticket », la description, le service, la priorité finale et le lien
+        vers la fiche ; jamais de note interne ni de donnée personnelle du demandeur. Le ticket garde
+        la clé et l'adresse de l'issue (`jiraIssue`), une entrée d'historique `jira` est ajoutée
+        (retirée de l'historique vu par un CLIENT) et `ticket:modifie` est émis. Une seule issue par
+        ticket. Si Jira échoue, rien n'est enregistré sur le ticket.
+      parameters:
+        - $ref: '#/components/parameters/IdTicket'
+      responses:
+        '201':
+          description: Issue créée et liée au ticket ; renvoie la fiche à jour.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Ticket'
+        '400':
+          description: Intégration Jira non configurée, ou ticket `TERMINE` ou `ABANDONNE`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erreur'
+              example:
+                message: Un ticket clos ne peut plus être transmis à Jira
+        '401':
+          $ref: '#/components/responses/NonAuthentifie'
+        '403':
+          $ref: '#/components/responses/Interdit'
+        '404':
+          $ref: '#/components/responses/Introuvable'
+        '409':
+          description: Le ticket a déjà une issue Jira (y compris créée par un collègue au même moment).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erreur'
+              example:
+                message: Ce ticket a déjà une issue Jira (VIGIE-99)
+        '502':
+          description: >-
+            Jira indisponible ou qui refuse la demande (droits, projet ou type d'issue inconnu) ;
+            le détail n'est écrit que dans le journal du serveur.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erreur'
+              example:
+                message: Jira est indisponible ou a refusé la demande. Réessayez plus tard.
+
   /tickets/{id}/technicien:
     patch:
       tags: [Tickets]
@@ -2296,7 +2350,7 @@ components:
         se déclare concerné (VIGIE-15), ou « doublon » sur le ticket principal quand le support y
         rattache un doublon (VIGIE-16 ; nouvelleValeur = sa référence, VIG-0026). Pour un CLIENT, auteur et nouvelleValeur des entrées
         « concerne » des autres personnes sont null.
-      enum: [statut, technicien, priorite, domaine, concerne, doublon]
+      enum: [statut, technicien, priorite, domaine, concerne, doublon, jira]
 
     EntreeHistorique:
       type: object
@@ -2693,6 +2747,23 @@ components:
               type: integer
               minimum: 0
               description: Nombre de contestations et de réouvertures (VIGIE-30).
+            jiraIssue:
+              type: object
+              nullable: true
+              description: >-
+                Issue Jira créée depuis le ticket (VIGIE-54). Jamais renvoyée à un CLIENT.
+              properties:
+                cle:
+                  type: string
+                  example: VIGIE-99
+                url:
+                  type: string
+                  example: https://exemple.atlassian.net/browse/VIGIE-99
+            jiraActif:
+              type: boolean
+              description: >-
+                Fiche du GESTIONNAIRE et de l'ADMIN seulement : l'intégration Jira est configurée,
+                l'action « Créer une issue Jira » peut être proposée (VIGIE-54).
             doublonDe:
               type: object
               nullable: true

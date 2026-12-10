@@ -82,7 +82,7 @@ const CANAUX_SUPPORT = CANAUX.filter((canal) => canal !== 'APPLICATION');
 // Ni commentaires ni pièces jointes : chaque story les ajoutera avec ses droits. L'historique
 // (VIGIE-9) n'est lu que par lireTicket, jamais dans une liste.
 const CHAMPS_FICHE =
-  'numero titre description service domaine impact urgence prioriteCalculee prioriteFinale statut dateStatut echeanceSla demandeur technicien createdAt updatedAt dateCloture datePriseEnCharge vuParSupportLe resolution nbReouvertures doublonDe derniereRelance canal createur satisfaction';
+  'numero titre description service domaine impact urgence prioriteCalculee prioriteFinale statut dateStatut echeanceSla demandeur technicien createdAt updatedAt dateCloture datePriseEnCharge vuParSupportLe resolution nbReouvertures doublonDe derniereRelance canal createur satisfaction jiraIssue';
 // Rôles du support : ils font avancer les tickets (une seule équipe, cadrage 3.1)
 const ROLES_SUPPORT = ['GESTIONNAIRE', 'ADMIN'];
 const CHAMPS_LISTE = 'numero titre service statut prioriteFinale echeanceSla createdAt';
@@ -271,7 +271,7 @@ export async function creerTicket(donnees, utilisateur, piecesJointes = []) {
 // Rooms prévenues d'une modification : la fiche ouverte, le support, le pilotage, et « Mes
 // demandes » du demandeur, des suiveurs et des personnes en copie (VIGIE-18). L'événement ne
 // contient que l'identifiant et le statut : chacun recharge par l'API, qui applique ses droits.
-function signalerModification(
+export function signalerModification(
   ticket,
   rooms = [roomTicket(ticket._id), ROOM_SUPPORT, ROOM_PILOTAGE, ...roomsConcernes(ticket)],
 ) {
@@ -396,7 +396,11 @@ export async function lireTicket(id, utilisateur, { marquerVu = true } = {}) {
   if (!ROLES_SUPPORT.includes(utilisateur.role) && utilisateur.role !== 'LECTEUR') {
     delete ticket.canal;
     delete ticket.createur;
+    // L'issue Jira (VIGIE-54) est un outil de l'équipe de développement, pas une information du client
+    delete ticket.jiraIssue;
   }
+  // « Créer une issue Jira » n'est proposée au support que si l'intégration est configurée (.env)
+  if (ROLES_SUPPORT.includes(utilisateur.role)) ticket.jiraActif = Boolean(config.jira);
   return avecReference(ticket);
 }
 

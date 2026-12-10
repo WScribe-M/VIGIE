@@ -11,6 +11,8 @@ import {
   Monitor,
   PenLine,
   RotateCcw,
+  Send,
+  SquareArrowOutUpRight,
   Ticket,
   User,
   UserRound,
@@ -211,6 +213,19 @@ function ActionsSupport({ ticket, utilisateur, onAction, enCours }) {
           Marquer comme doublon
         </Button>
       )}
+      {/* VIGIE-54 : transmettre à l'équipe de développement, une seule fois par ticket ouvert, et
+          seulement si l'intégration est configurée côté serveur (jiraActif) */}
+      {ticket.jiraActif && !ticket.jiraIssue && !STATUTS_CLOS.includes(ticket.statut) && (
+        <Button
+          variante="secondaire"
+          icone={Send}
+          chargement={enCours === 'jira' && 'Création…'}
+          disabled={Boolean(enCours)}
+          onClick={() => onAction('jira')}
+        >
+          Créer une issue Jira
+        </Button>
+      )}
     </div>
   );
 }
@@ -368,6 +383,8 @@ export function FicheTicket() {
   function surAction(type, statut) {
     if (type === 'prise') {
       executer('prise', `/tickets/${id}/prise-en-charge`, { methode: 'POST' });
+    } else if (type === 'jira') {
+      executer('jira', `/tickets/${id}/jira`, { methode: 'POST' });
     } else if (type === 'doublon') {
       setErreurAction(null);
       setModale('DOUBLON');
@@ -667,6 +684,19 @@ export function FicheTicket() {
                       </span>
                     ))}
                     )
+                  </Information>
+                )}
+                {/* VIGIE-54 : « Issue Jira · PROJ-123 », ouverte dans un nouvel onglet */}
+                {ticket.jiraIssue && (
+                  <Information icone={<SquareArrowOutUpRight {...ICONE_16} />} libelle="Issue Jira">
+                    <a
+                      href={ticket.jiraIssue.url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className={styles.lienTicket}
+                    >
+                      {ticket.jiraIssue.cle}
+                    </a>
                   </Information>
                 )}
                 {support && (

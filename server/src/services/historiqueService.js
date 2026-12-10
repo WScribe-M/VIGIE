@@ -48,14 +48,18 @@ export async function preparerHistorique(historique = [], modele = User) {
 // Entrées « concerne » (VIGIE-15) vues par un CLIENT : il sait combien de personnes sont concernées
 // (fiche 05, « 9 personnes concernées ») mais pas lesquelles, comme les suggestions de doublons
 // ne montrent jamais le demandeur (cadrage 9.3). Sa propre entrée reste nominative.
+// L'entrée « jira » (VIGIE-54) est retirée : l'issue est un outil de l'équipe de développement, que
+// la fiche ne montre pas au client.
 export function masquerConcernes(historique, utilisateur) {
   if (utilisateur.role !== 'CLIENT') return historique;
   const estLui = (personne) => String(personne?._id ?? personne) === String(utilisateur.id);
-  return historique.map((entree) =>
-    entree.champ === 'concerne' && !estLui(entree.auteur)
-      ? { ...entree, auteur: null, nouvelleValeur: null }
-      : entree,
-  );
+  return historique
+    .filter((entree) => entree.champ !== 'jira')
+    .map((entree) =>
+      entree.champ === 'concerne' && !estLui(entree.auteur)
+        ? { ...entree, auteur: null, nouvelleValeur: null }
+        : entree,
+    );
 }
 
 // Ce que l'historique permet de calculer (critère de VIGIE-9), pour les stories qui l'utiliseront :

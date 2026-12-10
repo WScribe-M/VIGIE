@@ -16,6 +16,7 @@ import {
   requalifierPriorite,
   rouvrirTicket,
 } from '../services/ticketService.js';
+import { transmettreAJira } from '../services/jiraService.js';
 import {
   ajouterCommentaire,
   attribuerTechnicien,
@@ -79,6 +80,11 @@ export async function prendre(req, res) {
 
 export async function modifierStatut(req, res) {
   res.json(await changerStatut(req.params.id, req.body, req.utilisateur));
+}
+
+// Issue Jira pour l'équipe de développement (VIGIE-54)
+export async function creerIssue(req, res) {
+  res.status(201).json(await transmettreAJira(req.params.id, req.utilisateur));
 }
 
 export async function requalifier(req, res) {

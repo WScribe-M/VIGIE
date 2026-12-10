@@ -29,6 +29,8 @@ Contenu, colonne, écart 24 :
      `--color-neutral-200` / `--color-neutral-500`) ;
    - « Changer le statut » (Primaire + `chevron-down`) ; ouvert : fond `--color-brand-800`, chevron retourné ;
    - « Requalifier la priorité » (Secondaire, `flag`) ; « Marquer comme doublon » (Secondaire, `git-merge`) ;
+   - « Créer une issue Jira » (Secondaire, `send`, proposé, VIGIE-54) : ticket ouvert sans issue, et seulement
+     si Jira est configuré dans le `.env` ; pendant l'appel « Création… » ; ensuite le bouton disparaît ;
    - à droite, IconButton `ellipsis` (« Plus d’actions »).
 3. **Deux colonnes** : grille `minmax(0, 7fr) minmax(0, 5fr)`, écart 24, alignées en haut.
    - **Commentaires / Historique** : carte blanche ; onglets 48 px avec compteurs (actif Pétrole, inactif
@@ -71,7 +73,8 @@ rond 16) : choisi fond `--color-brand-50` ; titre 14/600 + méta 12 Taupe ; Seco
 - Présence : « Karim Benali et Sophie Laurent consultent aussi ce ticket » / « Mamadou Koné et 2 autres consultent aussi ce ticket »
 - Méta : « INC-1024 · VPN · Réseau · signalé par Awa Diallo le 17 nov. 2026, 10:24 »
 - SLA : « Échéance proche · résolution avant 16:24 » + décompte « 00:31:48 »
-- Actions : « Prendre en charge » · « Pris en charge par vous » · « Changer le statut » · « Requalifier la priorité » · « Marquer comme doublon »
+- Actions : « Prendre en charge » · « Pris en charge par vous » · « Changer le statut » · « Requalifier la priorité » · « Marquer comme doublon » · « Créer une issue Jira » (VIGIE-54)
+- Issue Jira (VIGIE-54, proposé) : ligne « Issue Jira » de la carte Informations (`square-arrow-out-up-right`), valeur = clé en lien (« VIGIE-99 », nouvel onglet) ; historique « a créé l’issue Jira VIGIE-99 » ; erreur « Jira est indisponible ou a refusé la demande. Réessayez plus tard. » dans le bandeau d'erreur des actions
 - Onglets : « Commentaires » · « Historique » ; champ : « Répondre à Awa Diallo et aux 8 personnes concernées… » ; case « Note interne (invisible des demandeurs) »
 - Informations : « Demandeur » (Awa Diallo · Comptabilité) · « Canal » · « Service » · « Domaine » · « Technicien » (« Mamadou Koné (vous) ») · « Ouvert le » · « Réouvertures » · « Doublons » (« 1 rattaché (INC-1026) ») · « Suiveurs · 9 » · « Gérer » · « Pièces jointes · 2 »
 - Historique : « a signalé l’incident (e-mail) » · « se sont déclarées concernées » · « a pris en charge · Nouveau → En cours » · « a requalifié la priorité · Moyenne → Haute » · « Motif : … » · « a rattaché INC-1026 comme doublon » · « a changé le domaine · Applicatif → Réseau »

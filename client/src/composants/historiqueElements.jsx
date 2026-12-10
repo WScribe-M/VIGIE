@@ -1,4 +1,14 @@
-import { CircleDot, Flag, GitMerge, PenLine, Plus, RotateCcw, User, Users } from 'lucide-react';
+import {
+  CircleDot,
+  Flag,
+  GitMerge,
+  PenLine,
+  Plus,
+  RotateCcw,
+  SquareArrowOutUpRight,
+  User,
+  Users,
+} from 'lucide-react';
 import { ICONES_STATUT } from '../styles/icones.js';
 import { LIBELLES_DOMAINE } from '../styles/libelles.js';
 import { PriorityBadge } from './PriorityBadge.jsx';
@@ -87,6 +97,10 @@ function decrire(entree, demandeur, historique) {
   if (champ === 'doublon') {
     // Sur le ticket principal (VIGIE-16) : nouvelleValeur est la référence du doublon (VIG-0026)
     return { icone: GitMerge, action: `a rattaché ${apres} comme doublon` };
+  }
+  if (champ === 'jira') {
+    // Issue créée pour l'équipe de développement (VIGIE-54) : nouvelleValeur est sa clé (PROJ-123)
+    return { icone: SquareArrowOutUpRight, action: `a créé l’issue Jira ${apres}` };
   }
   if (champ === 'domaine') {
     return {
