@@ -25,12 +25,13 @@ Contenu, colonne, écart 24 :
      **28/32/700 tabulaire** « 00:31:48 ».
 2. **Barre d'actions** : carte blanche, marges 10, rayon 14, écart 8, `--shadow-xs`. Boutons 40 px, marges
    0 14, écart 8, icône 16 :
-   - « Prendre en charge » (Primaire) ; une fois pris : « Pris en charge par vous » (`check`, style désactivé
+   - ⚠ « Prendre en charge » retiré de la barre (décision du 10/12/2026) : la prise en charge se fait par le lien
+     tertiaire « Me l’assigner » à droite de la ligne « Technicien » de la carte Informations (ticket ouvert dont on
+     n'est pas le technicien ; « Assignation… » pendant l'appel). Une fois pris : « Pris en charge par vous » (`check`, style désactivé
      `--color-neutral-200` / `--color-neutral-500`) ;
    - « Changer le statut » (Primaire + `chevron-down`) ; ouvert : fond `--color-brand-800`, chevron retourné ;
    - « Requalifier la priorité » (Secondaire, `flag`) ; « Marquer comme doublon » (Secondaire, `git-merge`) ;
-   - « Créer une issue Jira » (Secondaire, `send`, proposé, VIGIE-54) : ticket ouvert sans issue, et seulement
-     si Jira est configuré dans le `.env` ; pendant l'appel « Création… » ; ensuite il laisse place au lien « Voir l’issue Jira VIGIE-99 » (Secondaire, `square-arrow-out-up-right`, nouvel onglet) ;
+   - « Créer une issue Jira » (bleu de Jira `--color-jira`, `send`, VIGIE-54) : l'issue est créée **automatiquement** à chaque nouveau ticket (décision du 10/12/2026) ; le bouton n'apparaît que si cette création a échoué (Jira indisponible), pour réessayer ; « Création… » pendant l'appel ; une fois l'issue liée, le lien « Voir l’issue Jira VIGIE-99 » (même bleu, `square-arrow-out-up-right`, nouvel onglet) le remplace;
    - à droite, IconButton `ellipsis` (« Plus d’actions »).
 3. **Deux colonnes** : grille `minmax(0, 7fr) minmax(0, 5fr)`, écart 24, alignées en haut.
    - **Commentaires / Historique** : carte blanche ; onglets 48 px avec compteurs (actif Pétrole, inactif
@@ -73,14 +74,14 @@ rond 16) : choisi fond `--color-brand-50` ; titre 14/600 + méta 12 Taupe ; Seco
 - Présence : « Karim Benali et Sophie Laurent consultent aussi ce ticket » / « Mamadou Koné et 2 autres consultent aussi ce ticket »
 - Méta : « INC-1024 · VPN · Réseau · signalé par Awa Diallo le 17 nov. 2026, 10:24 »
 - SLA : « Échéance proche · résolution avant 16:24 » + décompte « 00:31:48 »
-- Actions : « Prendre en charge » · « Pris en charge par vous » · « Changer le statut » · « Requalifier la priorité » · « Marquer comme doublon » · « Créer une issue Jira » (VIGIE-54)
-- Issue Jira (VIGIE-54, proposé) : ligne « Issue Jira » de la carte Informations (`square-arrow-out-up-right`), valeur = clé en lien (« VIGIE-99 », nouvel onglet) ; historique « a créé l’issue Jira VIGIE-99 » ; erreur « Jira est indisponible ou a refusé la demande. Réessayez plus tard. » dans le bandeau d'erreur des actions
+- Actions : « Me l’assigner » (carte Informations, décision du 10/12/2026) · « Pris en charge par vous » · « Changer le statut » · « Requalifier la priorité » · « Marquer comme doublon » · « Créer une issue Jira » (VIGIE-54)
+- Issue Jira (VIGIE-54, proposé) : ligne « Issue Jira » de la carte Informations (`square-arrow-out-up-right`), valeur = clé en lien (« VIGIE-99 », nouvel onglet) ; historique « a créé l’issue Jira VIGIE-99 » (bouton) ou « a ouvert l’issue Jira VIGIE-99 (automatique) » ; erreur « Jira est indisponible ou a refusé la demande. Réessayez plus tard. » dans le bandeau d'erreur des actions
 - Onglets : « Commentaires » · « Historique » ; champ : « Répondre à Awa Diallo et aux 8 personnes concernées… » ; case « Note interne (invisible des demandeurs) »
 - Informations : « Demandeur » (Awa Diallo · Comptabilité) · « Canal » · « Service » · « Domaine » · « Technicien » (« Mamadou Koné (vous) ») · « Ouvert le » · « Réouvertures » · « Doublons » (« 1 rattaché (INC-1026) ») · « Suiveurs · 9 » · « Gérer » · « Pièces jointes · 2 »
 - Historique : « a signalé l’incident (e-mail) » · « se sont déclarées concernées » · « a pris en charge · Nouveau → En cours » · « a requalifié la priorité · Moyenne → Haute » · « Motif : … » · « a rattaché INC-1026 comme doublon » · « a changé le domaine · Applicatif → Réseau »
 - Menu : En cours « Actuel » · En attente du demandeur « Suspend le délai » · Terminé « Cause et solution requises » (⚠ maquette : « Motif de résolution requis ») · Abandonné « Motif requis » · Nouveau « Impossible »
 - Doublon : « Marquer INC-1026 comme doublon » · « Le ticket sera abandonné et son demandeur rejoindra le ticket principal. » · « Ticket principal * » · « Annuler » · « Rattacher à INC-1024 »
-- Requalification ([composants.md](composants.md), Modal) : « Requalifier la priorité » · « Calculée : » · « Nouvelle priorité * » · « Motif * » · placeholder « Expliquez la raison au demandeur… » · erreur « Indiquez un motif (10 caractères minimum). » · « Requalifier »
+- Requalification ([composants.md](composants.md), Modal) : « Requalifier la priorité » · « Calculée : » · « Nouvelle priorité * » · « Motif (facultatif) » (décision du 10/12/2026, il était obligatoire) · placeholder « Expliquez la raison au demandeur… » · « Requalifier »
 - Prise en charge (Modal confirmation) : « Prendre en charge INC-1027 ? » · « Vous serez le technicien assigné. Léa Martin et les 8 personnes concernées seront prévenues. »
 
 ## États

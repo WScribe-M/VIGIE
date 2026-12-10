@@ -221,11 +221,10 @@ describe('preparerRequalification (VIGIE-5)', () => {
     }
   });
 
-  it('refuse un motif trop court (400)', () => {
-    assert.throws(() => preparer(actuel, { priorite: 'CRITIQUE', motif: 'urgent' }), {
-      status: 400,
-      message: 'Indiquez un motif (10 caractères minimum).',
-    });
+  it('accepte une requalification sans motif (décision du 10/12/2026)', () => {
+    const { miseAJour } = preparer(actuel, { priorite: 'CRITIQUE' });
+    assert.equal(miseAJour.$set.prioriteFinale, 'CRITIQUE');
+    assert.equal(miseAJour.$push.historique.motif, undefined);
   });
 });
 

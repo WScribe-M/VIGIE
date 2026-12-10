@@ -16,7 +16,7 @@ import {
   requalifierPriorite,
   rouvrirTicket,
 } from '../services/ticketService.js';
-import { transmettreAJira } from '../services/jiraService.js';
+import { transmettreAJira, transmettreAutomatiquement } from '../services/jiraService.js';
 import {
   ajouterCommentaire,
   attribuerTechnicien,
@@ -47,7 +47,11 @@ export async function creer(req, res) {
   try {
     const donnees = preparerDonneesCreation(req);
     const piecesJointes = metadonneesPiecesJointes(fichiers);
-    res.status(201).json(await creerTicket(donnees, req.utilisateur, piecesJointes));
+    const ticket = await creerTicket(donnees, req.utilisateur, piecesJointes);
+    res.status(201).json(ticket);
+    // Issue Jira automatique (décision du 10/12/2026) : après la réponse, sans l'attendre ; une
+    // panne de Jira est seulement journalisée (le bouton de la fiche permet de réessayer)
+    transmettreAutomatiquement(ticket._id, req.utilisateur);
   } catch (erreur) {
     try {
       await nettoyerFichiers(fichiers);

@@ -17,13 +17,11 @@ export function calculerPriorite(impact, urgence) {
   return MATRICE[impact][urgence];
 }
 
-// Requalification par le support (VIGIE-5) : le motif est obligatoire pour qu'on ne puisse pas
-// remettre le délai SLA à zéro sans justification (décisions des 19 et 20/11/2026)
-export const MOTIF_MIN = 10;
+// Requalification par le support (VIGIE-5) : le motif est facultatif depuis la décision du
+// 10/12/2026 (il était obligatoire, 10 caractères). La trace dans l'historique (auteur, date,
+// ancienne et nouvelle priorité) et l'indicateur de requalifications (VIGIE-26) restent.
 // Garde-fou contre un texte démesuré, comme les autres motifs (statutService)
 const MOTIF_MAX = 500;
-// Texte de la fiche 06, affiché tel quel sous le champ « Motif * »
-const MESSAGE_MOTIF = `Indiquez un motif (${MOTIF_MIN} caractères minimum).`;
 
 // Vérifie une requalification et renvoie ce qu'il faut enregistrer. `actuelle` : prioriteFinale.
 export function verifierRequalification(actuelle, donnees) {
@@ -37,13 +35,10 @@ export function verifierRequalification(actuelle, donnees) {
   if (motif !== undefined && motif !== null && typeof motif !== 'string') {
     throw new ErreurHttp(400, 'Motif : texte attendu');
   }
-  // Les espaces ne comptent pas : « ok        » ne justifie rien
   const propre = (motif ?? '').trim();
-  if (propre.length < MOTIF_MIN) {
-    throw new ErreurHttp(400, MESSAGE_MOTIF);
-  }
   if (propre.length > MOTIF_MAX) {
     throw new ErreurHttp(400, `Motif : ${MOTIF_MAX} caractères au maximum`);
   }
-  return { priorite, motif: propre };
+  // Sans motif, l'entrée d'historique n'en a pas (undefined n'est pas enregistré)
+  return { priorite, motif: propre || undefined };
 }

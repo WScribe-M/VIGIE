@@ -9,6 +9,8 @@ import { lireTicket, signalerModification } from './ticketService.js';
 // développement, le support crée l'issue sans ressaisie et VIGIE garde le lien.
 // - l'issue ne contient ni note interne ni donnée personnelle du demandeur (nom, e-mail) : seulement
 //   la référence, le titre, la description, le service, la priorité et le lien vers la fiche ;
+// - une issue est créée automatiquement à chaque nouveau ticket (décision du 10/12/2026) ; le bouton
+//   ne sert plus qu'à réessayer quand Jira a échoué à ce moment-là ;
 // - une seule issue par ticket (409), avec une entrée d'historique « jira » ;
 // - Jira indisponible ou qui refuse : rien n'est enregistré sur le ticket.
 // L'appel à Jira (clientJira) s'injecte pour tester sans réseau.
@@ -106,6 +108,7 @@ export async function creerIssueJira(
     clientJira = appelerJira,
     maintenant = new Date(),
     modeles = { Ticket },
+    automatique = false,
   } = {},
 ) {
   if (!jira) {
@@ -147,6 +150,8 @@ export async function creerIssueJira(
         historique: {
           auteur: utilisateur.id,
           champ: 'jira',
+          // AUTOMATIQUE : créée à l'ouverture du ticket, sans clic du support (décision du 10/12)
+          ancienneValeur: automatique ? 'AUTOMATIQUE' : null,
           nouvelleValeur: issue.cle,
           date: maintenant,
         },
@@ -160,6 +165,19 @@ export async function creerIssueJira(
     throw new ErreurHttp(409, 'Ce ticket a déjà une issue Jira');
   }
   return lie;
+}
+
+// Création automatique à chaque nouveau ticket (décision du 10/12/2026) : lancée après la réponse
+// au demandeur, elle ne retarde ni ne fait échouer la création du ticket. Si Jira échoue, le ticket
+// reste sans issue et le support garde le bouton « Créer une issue Jira » pour réessayer.
+export async function transmettreAutomatiquement(id, utilisateur, options = {}) {
+  if (!('jira' in options ? options.jira : config.jira)) return;
+  try {
+    const ticket = await creerIssueJira(id, utilisateur, { ...options, automatique: true });
+    signalerModification(ticket);
+  } catch (err) {
+    console.error('Issue Jira automatique non créée :', err.message);
+  }
 }
 
 // Point d'entrée de la route : création, diffusion (la fiche ouverte ailleurs se recharge), fiche

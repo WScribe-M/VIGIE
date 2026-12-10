@@ -158,20 +158,13 @@ function ActionsSupport({ ticket, utilisateur, onAction, enCours }) {
   if (aucuneAction) return null;
   return (
     <div className={styles.actions}>
-      {ticket.statut === 'NOUVEAU' ? (
-        <Button
-          chargement={enCours === 'prise' && 'Prise en charge…'}
-          onClick={() => onAction('prise')}
-        >
-          Prendre en charge
-        </Button>
-      ) : (
-        prisParMoi && (
-          <span className={styles.prisParMoi}>
-            <Check {...ICONE_16} />
-            Pris en charge par vous
-          </span>
-        )
+      {/* La prise en charge se fait par « Me l'assigner », à côté de « Technicien » (décision du
+          10/12/2026) : le bouton « Prendre en charge » du haut a été retiré */}
+      {prisParMoi && (
+        <span className={styles.prisParMoi}>
+          <Check {...ICONE_16} />
+          Pris en charge par vous
+        </span>
       )}
       {ticket.transitionsPossibles?.length > 0 && (
         <MenuStatut
@@ -218,6 +211,7 @@ function ActionsSupport({ ticket, utilisateur, onAction, enCours }) {
       {ticket.jiraActif && !ticket.jiraIssue && !STATUTS_CLOS.includes(ticket.statut) && (
         <Button
           variante="secondaire"
+          className={styles.boutonJira}
           icone={Send}
           chargement={enCours === 'jira' && 'Création…'}
           disabled={Boolean(enCours)}
@@ -228,7 +222,12 @@ function ActionsSupport({ ticket, utilisateur, onAction, enCours }) {
       )}
       {/* Une fois créée, l'action laisse place au lien vers l'issue (critère de VIGIE-54) */}
       {ticket.jiraIssue && (
-        <Button variante="secondaire" icone={SquareArrowOutUpRight} href={ticket.jiraIssue.url}>
+        <Button
+          variante="secondaire"
+          className={styles.boutonJira}
+          icone={SquareArrowOutUpRight}
+          href={ticket.jiraIssue.url}
+        >
           Voir l’issue Jira {ticket.jiraIssue.cle}
         </Button>
       )}
@@ -388,7 +387,16 @@ export function FicheTicket() {
 
   function surAction(type, statut) {
     if (type === 'prise') {
-      executer('prise', `/tickets/${id}/prise-en-charge`, { methode: 'POST' });
+      // « Me l'assigner » : un ticket NOUVEAU passe par la prise en charge atomique (VIGIE-8, 409 si
+      // un collègue l'a pris avant) ; un ticket déjà suivi par un autre se réattribue (VIGIE-29)
+      if (ticket.statut === 'NOUVEAU') {
+        executer('prise', `/tickets/${id}/prise-en-charge`, { methode: 'POST' });
+      } else {
+        executer('prise', `/tickets/${id}/technicien`, {
+          methode: 'PATCH',
+          corps: { technicienId: utilisateur.id },
+        });
+      }
     } else if (type === 'jira') {
       executer('jira', `/tickets/${id}/jira`, { methode: 'POST' });
     } else if (type === 'doublon') {
@@ -435,9 +443,7 @@ export function FicheTicket() {
     if (saisie.priorite === ticket.prioriteFinale) {
       manquants.priorite = 'Le ticket a déjà cette priorité.';
     }
-    if (saisie.motif.trim().length < MOTIF_MIN) {
-      manquants.motif = `Indiquez un motif (${MOTIF_MIN} caractères minimum).`;
-    }
+    // Motif facultatif depuis le 10/12 : le serveur n'enregistre rien s'il est vide
     setErreursSaisie(manquants);
     if (Object.keys(manquants).length) return;
 
@@ -528,6 +534,14 @@ export function FicheTicket() {
     const abandonne = ticket.statut === 'ABANDONNE';
     // Carte « Le problème est-il résolu ? » : le demandeur seul, pas les suiveurs (VIGIE-30)
     const contestable = !support && parMoi && ticket.statut === 'TERMINE';
+    // « Me l'assigner » (décision du 10/12/2026) : ticket ouvert dont on n'est pas le technicien. Un
+    // ticket NOUVEAU se prend en charge (GESTIONNAIRE, ADMIN) ; un ticket déjà suivi se réattribue,
+    // et seul un GESTIONNAIRE peut être technicien (VIGIE-29)
+    const peutSAssigner =
+      support &&
+      !STATUTS_CLOS.includes(ticket.statut) &&
+      ticket.technicien?._id !== utilisateur.id &&
+      (ticket.statut === 'NOUVEAU' || utilisateur.role === 'GESTIONNAIRE');
     contenu = (
       <div className={styles.page}>
         <div className={styles.entete}>
@@ -667,7 +681,39 @@ export function FicheTicket() {
                   </>
                 )}
                 <Information icone={<User {...ICONE_16} />} libelle="Technicien">
-                  <Personne personne={ticket.technicien} />
+                  {/* Sans technicien : « Non assigné » laisse place à « Me l'assigner » au survol
+                      et au focus clavier (décision du 10/12/2026) ; le nom lu reste l'action */}
+                  {peutSAssigner && !ticket.technicien ? (
+                    <button
+                      type="button"
+                      className={styles.assignerAuSurvol}
+                      aria-label="Me l’assigner"
+                      disabled={Boolean(enCours)}
+                      onClick={() => surAction('prise')}
+                    >
+                      <span className={styles.auRepos}>
+                        {enCours === 'prise' ? 'Assignation…' : 'Non assigné'}
+                      </span>
+                      <span className={styles.auSurvol} aria-hidden="true">
+                        Me l’assigner
+                      </span>
+                    </button>
+                  ) : (
+                    <span className={styles.valeurAvecAction}>
+                      <Personne personne={ticket.technicien} />
+                      {peutSAssigner && (
+                        <Button
+                          variante="tertiaire"
+                          taille="sm"
+                          chargement={enCours === 'prise' && 'Assignation…'}
+                          disabled={Boolean(enCours)}
+                          onClick={() => surAction('prise')}
+                        >
+                          Me l’assigner
+                        </Button>
+                      )}
+                    </span>
+                  )}
                 </Information>
                 <Information icone={<Calendar {...ICONE_16} />} libelle="Signalé le">
                   {formaterDateHeure(ticket.createdAt)}
@@ -919,7 +965,7 @@ export function FicheTicket() {
         </p>
         <Select
           libelle="Nouvelle priorité"
-          obligatoire
+          facultatif
           value={saisie.priorite}
           onChange={modifierSaisie('priorite')}
           erreur={erreursSaisie.priorite}

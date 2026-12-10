@@ -4,7 +4,8 @@ import { describe, it } from 'node:test';
 process.env.MONGODB_URI ??= 'mongodb://localhost:27017/vigie-test';
 process.env.JWT_SECRET ??= 'secret-de-test';
 
-const { composerIssue, creerIssueJira } = await import('../../src/services/jiraService.js');
+const { composerIssue, creerIssueJira, transmettreAutomatiquement } =
+  await import('../../src/services/jiraService.js');
 
 const ID = '64b000000000000000000042';
 const GESTIONNAIRE = { id: '64b0000000000000000000a1', role: 'GESTIONNAIRE' };
@@ -154,5 +155,40 @@ describe('creerIssueJira : règles (VIGIE-54)', () => {
     await assert.rejects(creerIssueJira('abc', GESTIONNAIRE, { jira: JIRA, modeles: {} }), {
       status: 404,
     });
+  });
+});
+
+describe('transmettreAutomatiquement : issue à chaque nouveau ticket (décision du 10/12/2026)', () => {
+  it('marque l’entrée d’historique AUTOMATIQUE', async () => {
+    const { ecritures, Ticket } = fauxTicket(TICKET);
+    // signalerModification émet par Socket.io : sans serveur lancé, l'émission est ignorée
+    await transmettreAutomatiquement(ID, GESTIONNAIRE, {
+      jira: JIRA,
+      clientJira: clientOk,
+      modeles: { Ticket },
+    });
+    assert.equal(ecritures[0].miseAJour.$push.historique.ancienneValeur, 'AUTOMATIQUE');
+  });
+
+  it('Jira en panne : aucune erreur remontée, rien n’est écrit', async () => {
+    const { ecritures, Ticket } = fauxTicket(TICKET);
+    const journal = console.error;
+    console.error = () => {};
+    try {
+      await transmettreAutomatiquement(ID, GESTIONNAIRE, {
+        jira: JIRA,
+        clientJira: async () => {
+          throw new Error('Jira a répondu 503');
+        },
+        modeles: { Ticket },
+      });
+    } finally {
+      console.error = journal;
+    }
+    assert.equal(ecritures.length, 0);
+  });
+
+  it('sans configuration Jira : ne fait rien', async () => {
+    await transmettreAutomatiquement(ID, GESTIONNAIRE, { jira: null, modeles: {} });
   });
 });

@@ -100,6 +100,14 @@ function decrire(entree, demandeur, historique) {
   }
   if (champ === 'jira') {
     // Issue créée pour l'équipe de développement (VIGIE-54) : nouvelleValeur est sa clé (PROJ-123)
+    // AUTOMATIQUE : créée à l'ouverture du ticket (décision du 10/12/2026) ; l'auteur affiché est
+    // celui qui a ouvert le ticket
+    if (avant === 'AUTOMATIQUE') {
+      return {
+        icone: SquareArrowOutUpRight,
+        action: `a ouvert l’issue Jira ${apres} (automatique)`,
+      };
+    }
     return { icone: SquareArrowOutUpRight, action: `a créé l’issue Jira ${apres}` };
   }
   if (champ === 'domaine') {
