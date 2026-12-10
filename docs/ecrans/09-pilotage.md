@@ -1,6 +1,6 @@
 # 09 — Pilotage
 
-Route : `/pilotage` · Rôles : Gestionnaire, Administrateur, Lecteur · Story : VIGIE-32
+Route : `/pilotage` · Rôles : Gestionnaire, Administrateur, Lecteur · Stories : VIGIE-32, VIGIE-26
 
 ![Bureau](captures/09-pilotage-desktop.png)
 
@@ -63,3 +63,4 @@ En-tête : cloche et avatar. Contenu, colonne, écart 24 :
   pas « Messagerie, Applications, Matériel, Postes ».
 - « Exporter (CSV) » et la capacité cible de 10 tickets : sans story ni règle.
 - Charge par technicien (VIGIE-33) : tickets en cours ou en attente du demandeur ; les gestionnaires actifs sans ticket sont listés à zéro ; un technicien introuvable apparaît sous « Technicien inconnu ».
+- « Requalifications par demandeur » (VIGIE-26) : absente des maquettes, composée d'après les cartes du Pilotage, sous les taux. Tableau Demandeur (Avatar 24 + nom) · Tickets · Requalifications · Taux ; les 10 demandeurs les plus requalifiés, seulement ceux requalifiés au moins une fois ; taux = requalifications ÷ tickets du demandeur (peut dépasser 100 %). Vide : « Aucune priorité requalifiée pour le moment. » Note : « Requalifications de priorité rapportées au nombre de tickets du demandeur. »
