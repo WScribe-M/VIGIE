@@ -432,3 +432,68 @@ export async function indicateursVolumetrie(
     personnes,
   });
 }
+
+// Requalifications par demandeur (VIGIE-26, cadrage 9.1 et 9.10) : repérer les demandeurs dont la
+// priorité est souvent requalifiée par le support, signe possible d'un abus de déclaration. Calculé
+// à partir de l'historique (VIGIE-9) : chaque requalification est une entrée « priorite » (VIGIE-5),
+// et seule la requalification manuelle en écrit une. Sans période, comme les autres indicateurs.
+
+export const NB_DEMANDEURS = 10;
+
+// Un seul $group par demandeur : nombre de tickets et nombre d'entrées « priorite » (un ticket
+// requalifié deux fois compte deux requalifications). Seuls les demandeurs requalifiés au moins une
+// fois sont gardés, du plus requalifié au moins requalifié ; à égalité, celui qui a le moins de
+// tickets passe devant (taux plus élevé), puis _id pour un ordre stable.
+export function pipelineRequalificationsDemandeurs(filtreVisibilite = {}) {
+  return [
+    { $match: filtreVisibilite },
+    {
+      $group: {
+        _id: '$demandeur',
+        nbTickets: { $sum: 1 },
+        nbRequalifications: {
+          $sum: {
+            $size: {
+              $filter: {
+                input: '$historique',
+                cond: { $eq: ['$$this.champ', 'priorite'] },
+              },
+            },
+          },
+        },
+      },
+    },
+    { $match: { nbRequalifications: { $gt: 0 } } },
+    { $sort: { nbRequalifications: -1, nbTickets: 1, _id: 1 } },
+    { $limit: NB_DEMANDEURS },
+  ];
+}
+
+// Mise en forme pure : le taux est le nombre de requalifications rapporté au nombre de tickets du
+// demandeur (il peut dépasser 100 % si un même ticket est requalifié plusieurs fois). Un demandeur
+// introuvable en base (compte supprimé) reste listé, sous un nom vide que l'interface remplace.
+export function mettreEnFormeRequalifications(groupes = [], personnes = []) {
+  const parId = new Map(personnes.map((personne) => [String(personne._id), personne]));
+  return groupes.map((groupe) => {
+    const personne = parId.get(String(groupe._id));
+    return {
+      id: String(groupe._id),
+      prenom: personne?.prenom ?? '',
+      nom: personne?.nom ?? '',
+      nbTickets: groupe.nbTickets,
+      nbRequalifications: groupe.nbRequalifications,
+      taux: pourcentage(groupe.nbRequalifications, groupe.nbTickets),
+    };
+  });
+}
+
+// Les noms sont lus ensuite, en un seul find : l'agrégation ne renvoie que des identifiants
+export async function indicateursRequalifications(utilisateur, modeles = { Ticket, User }) {
+  const groupes = await modeles.Ticket.aggregate(
+    pipelineRequalificationsDemandeurs(filtreTicketsVisibles(utilisateur)),
+  );
+  const personnes = await modeles.User.find({ _id: { $in: groupes.map((groupe) => groupe._id) } })
+    .select('prenom nom')
+    .lean();
+  return { demandeurs: mettreEnFormeRequalifications(groupes, personnes) };
+}
