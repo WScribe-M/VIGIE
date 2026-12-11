@@ -16,6 +16,7 @@ import { CarteEtatServices } from '../composants/CarteEtatServices.jsx';
 import { EmptyState, ErrorState, Skeleton } from '../composants/Etats.jsx';
 import { PageHeader } from '../composants/PageHeader.jsx';
 import { StatusBadge } from '../composants/StatusBadge.jsx';
+import { Tabs } from '../composants/Tabs.jsx';
 import { IconeService, TRAIT_ICONE } from '../styles/icones.js';
 import { socket } from '../tempsReel/socket.js';
 import {
@@ -154,6 +155,10 @@ export function MesDemandes() {
   const [erreur, setErreur] = useState(false);
   // Dernier ticket modifié en direct ; `n` relance l'animation à chaque événement
   const [surligne, setSurligne] = useState({ id: null, n: 0 });
+  // Onglet de la colonne de gauche (« recents » ou « suivis ») et dernier événement en direct dont
+  // l'utilisateur a déjà pris connaissance : sert au point de nouveauté sur l'onglet qu'il ne regarde pas
+  const [onglet, setOnglet] = useState('recents');
+  const [evenementVu, setEvenementVu] = useState(0);
 
   // Les états ne changent que dans la réponse de l'API, jamais directement dans l'effet
   const charger = useCallback(() => {
@@ -210,6 +215,13 @@ export function MesDemandes() {
     />
   );
 
+  // Nouveauté dans l'onglet `cle` : un événement en direct, pas encore vu, touche un de ses tickets
+  // alors qu'on regarde l'autre onglet
+  const nouveautePour = (cle, tickets) =>
+    onglet !== cle &&
+    surligne.n > evenementVu &&
+    tickets.some((ticket) => ticket._id === surligne.id);
+
   const aucuneDemande = donnees && !donnees.recents.length && !donnees.suivis.length;
   let contenu;
   if (erreur) {
@@ -264,27 +276,76 @@ export function MesDemandes() {
         {/* Deux colonnes (fiche 02) : les demandes à gauche, l'état des services à droite (VIGIE-42) */}
         <div className={styles.colonnes}>
           <div className={styles.contenu}>
-            {recents.length > 0 && (
-              <section className={styles.carte} aria-labelledby="recents">
-                <div className={styles.enteteCarte}>
-                  <h2 id="recents" className={styles.titreCarte}>
-                    Mes tickets récents
-                  </h2>
-                </div>
-                <ul className={styles.liste}>{recents.map((ticket) => ligne(ticket, false))}</ul>
+            {recents.length > 0 && suivis.length > 0 ? (
+              // Les deux listes : une carte à onglets, pour que la colonne reste courte (le point
+              // signale un changement en direct dans l'onglet qu'on ne regarde pas)
+              <section className={styles.carte} aria-label="Mes demandes">
+                <Tabs
+                  libelle="Mes demandes"
+                  classe={styles.racineOnglets}
+                  classeBarre={styles.barreOnglets}
+                  onglets={[
+                    {
+                      valeur: 'recents',
+                      libelle: 'Mes tickets récents',
+                      compteur: recents.length,
+                      signal: nouveautePour('recents', recents),
+                      texteSignal: 'nouveauté',
+                    },
+                    {
+                      valeur: 'suivis',
+                      libelle: 'Tickets que je suis',
+                      compteur: suivis.length,
+                      signal: nouveautePour('suivis', suivis),
+                      texteSignal: 'nouveauté',
+                    },
+                  ]}
+                  valeur={onglet}
+                  onChange={(valeur) => {
+                    setOnglet(valeur);
+                    setEvenementVu(surligne.n);
+                  }}
+                >
+                  {onglet === 'suivis' && (
+                    <p className={`${styles.sousTitre} ${styles.noteOnglet}`}>
+                      Signalés par d’autres, que vous suivez
+                    </p>
+                  )}
+                  <ul className={styles.liste}>
+                    {(onglet === 'suivis' ? suivis : recents).map((ticket) =>
+                      ligne(ticket, onglet === 'suivis'),
+                    )}
+                  </ul>
+                </Tabs>
               </section>
-            )}
-
-            {suivis.length > 0 && (
-              <section className={styles.carte} aria-labelledby="suivis">
-                <div className={styles.enteteCarte}>
-                  <h2 id="suivis" className={styles.titreCarte}>
-                    Tickets que je suis
-                  </h2>
-                  <span className={styles.sousTitre}>Signalés par d’autres, que vous suivez</span>
-                </div>
-                <ul className={styles.liste}>{suivis.map((ticket) => ligne(ticket, true))}</ul>
-              </section>
+            ) : (
+              <>
+                {recents.length > 0 && (
+                  <section className={styles.carte} aria-labelledby="recents">
+                    <div className={styles.enteteCarte}>
+                      <h2 id="recents" className={styles.titreCarte}>
+                        Mes tickets récents
+                      </h2>
+                    </div>
+                    <ul className={styles.liste}>
+                      {recents.map((ticket) => ligne(ticket, false))}
+                    </ul>
+                  </section>
+                )}
+                {suivis.length > 0 && (
+                  <section className={styles.carte} aria-labelledby="suivis">
+                    <div className={styles.enteteCarte}>
+                      <h2 id="suivis" className={styles.titreCarte}>
+                        Tickets que je suis
+                      </h2>
+                      <span className={styles.sousTitre}>
+                        Signalés par d’autres, que vous suivez
+                      </span>
+                    </div>
+                    <ul className={styles.liste}>{suivis.map((ticket) => ligne(ticket, true))}</ul>
+                  </section>
+                )}
+              </>
             )}
           </div>
           <CarteEtatServices />

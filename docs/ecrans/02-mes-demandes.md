@@ -66,3 +66,9 @@ Contenu, colonne, écart 24 :
 - Carte « État des services » : codée par **VIGIE-42** (`CarteEtatServices`), dans l'état normal de la page ; elle
   se charge à part (squelettes, erreur) et suit `service:etat` en direct (ligne surlignée). Sans le « Perturbé »
   plein pour Opérationnel : badge sans fond (`discret`).
+- **Colonne de gauche à onglets** (décision du 11/12, test de bout en bout) : quand le client a **à la fois** des tickets
+  récents et des tickets suivis, les deux cartes empilées de la capture deviennent **une seule carte à onglets**
+  (`Tabs`) : « Mes tickets récents » (par défaut) et « Tickets que je suis », chacun avec son compteur. La phrase
+  « Signalés par d’autres, que vous suivez » s'affiche sous la barre dans l'onglet des suivis. Un point apparaît sur
+  l'onglet qu'on ne regarde pas quand un ticket de sa liste change en direct, et s'éteint à l'ouverture de l'onglet.
+  Avec une seule des deux listes, la carte unique de la capture est conservée, sans onglets.

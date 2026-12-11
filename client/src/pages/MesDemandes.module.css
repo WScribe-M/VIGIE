@@ -140,6 +140,21 @@
   list-style: none;
 }
 
+/* Carte à onglets : la barre prend les marges de l'en-tête, la liste reste pleine largeur (filets) */
+.carte .racineOnglets {
+  gap: 0;
+}
+
+.barreOnglets {
+  padding: 0 var(--space-5);
+}
+
+.noteOnglet {
+  margin: 0;
+  padding: var(--space-3) var(--space-5);
+  border-top: 1px solid var(--color-neutral-100);
+}
+
 /* Ligne : toute la ligne est cliquable */
 .ligne,
 .ligneSquelette {
