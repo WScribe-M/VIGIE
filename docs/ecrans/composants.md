@@ -9,7 +9,7 @@ Couleurs : uniquement les tokens de `client/src/styles/tokens.css`.
 
 | Composant                                                                     | État     | Capture                                                   |
 | ----------------------------------------------------------------------------- | -------- | --------------------------------------------------------- |
-| Button, IconButton                                                            | **Fait** | `composants-03-boutons.png`                               |
+| Button, IconButton, CopierLienTicket (VIGIE-51)                               | **Fait** | `composants-03-boutons.png`                               |
 | StatusBadge, PriorityBadge, SlaBadge                                          | **Fait** | voir `/styleguide`                                        |
 | Avatar                                                                        | **Fait** | `composants-03-echanges.png`                              |
 | PersonnesEnCopie (VIGIE-28, variante de ChampDemandeur)                       | **Fait** | `/styleguide`                                             |
@@ -57,6 +57,20 @@ Couleurs : uniquement les tokens de `client/src/styles/tokens.css`.
   `paperclip` 16, nom, « · 412 Ko » Taupe, `x` 16.
 - Textes : « Résumez le problème en quelques mots. » · « 32 / 120 caractères » · « Le titre est obligatoire. » ·
   « Modifiable uniquement par le support. » · « Recherche dans l’annuaire… »
+
+## CopierLienTicket (VIGIE-51)
+
+IconButton `link` prÃ¨s de la rÃ©fÃ©rence `VIG-â€¦` des fiches 05 et 06.
+Infobulle Â« Copier le lien du ticket (Alt + Maj + L) Â» ; URL absolue
+et stable sans filtres.
+
+SuccÃ¨s : icÃ´ne `check`, texte Â« Lien copiÃ© Â» pendant environ 2 secondes,
+annoncÃ© par une rÃ©gion `aria-live="polite"` toujours prÃ©sente.
+Le libellÃ© accessible du bouton reste inchangÃ©.
+
+Si le presse-papiers est indisponible, le lien est affichÃ© et sÃ©lectionnÃ©
+pour permettre une copie manuelle. Le raccourci est dÃ©sactivÃ© pendant
+la saisie. DÃ©monstration disponible dans `/styleguide`.
 
 ## ChampDemandeur (VIGIE-14)
 

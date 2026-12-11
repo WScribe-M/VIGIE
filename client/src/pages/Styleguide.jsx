@@ -21,6 +21,7 @@ import { EncartIncident, EtiquetteIncident } from '../composants/IncidentService
 import { Button, IconButton } from '../composants/Button.jsx';
 import { Select, TextArea, TextField } from '../composants/Champs.jsx';
 import { ChampDemandeur } from '../composants/ChampDemandeur.jsx';
+import { CopierLienTicket } from '../composants/CopierLienTicket.jsx';
 import { PersonnesEnCopie } from '../composants/PersonnesEnCopie.jsx';
 import { ChoiceGroup } from '../composants/ChoiceCard.jsx';
 import { CommentBubble } from '../composants/CommentBubble.jsx';
@@ -1013,6 +1014,17 @@ export function Styleguide() {
         note="role=radio · flèches au clavier · variante compacte pour le service"
       >
         <DemoChoix />
+      </Bloc>
+
+      <Bloc
+        titre="Copier le lien du ticket"
+        note="VIGIE-51 · bouton accessible · succès 2 s · raccourci Alt + Maj + L sur la fiche"
+      >
+        <div className={styles.colonneDemo}>
+          <span>
+            VIG-0042 <CopierLienTicket ticketId="665a1f0c2b7e4a0000000001" raccourci={false} />
+          </span>
+        </div>
       </Bloc>
 
       <Bloc titre="Suivi de la demande" note="4 jalons (décision 9.11) · fait, en cours, à venir">

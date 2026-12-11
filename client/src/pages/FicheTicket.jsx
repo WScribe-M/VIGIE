@@ -22,6 +22,7 @@ import { useAuth } from '../auth/AuthContext.jsx';
 import { MENU_PAR_ROLE } from '../auth/roles.js';
 import { Avatar } from '../composants/Avatar.jsx';
 import { Button } from '../composants/Button.jsx';
+import { CopierLienTicket } from '../composants/CopierLienTicket.jsx';
 import { Select, TextArea } from '../composants/Champs.jsx';
 import { CarteContestation, EncartRouvert } from '../composants/Contestation.jsx';
 import { EchangesTicket } from '../composants/EchangesTicket.jsx';
@@ -514,10 +515,13 @@ export function FicheTicket() {
     contenu = (
       <div className={styles.page}>
         <div className={styles.entete}>
-          <p className={`${styles.meta} chiffres`}>
-            {ticket.reference} · signalé {parMoi ? 'par vous ' : ''}le{' '}
-            {formaterDateHeure(ticket.createdAt)}
-          </p>
+          <div className={styles.metaLigne}>
+            <span className={`${styles.meta} chiffres`}>{ticket.reference}</span>
+            <CopierLienTicket ticketId={ticket._id} />
+            <span className={styles.meta}>
+              · signalé {parMoi ? 'par vous ' : ''}le {formaterDateHeure(ticket.createdAt)}
+            </span>
+          </div>
           <h1 className="text-display-lg">{ticket.titre}</h1>
           <div className={styles.badges}>
             <StatusBadge statut={ticket.statut} taille={28} />
