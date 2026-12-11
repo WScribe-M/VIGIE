@@ -12,8 +12,10 @@ import styles from './Tabs.module.css';
  * @param valeur valeur de l'onglet actif
  * @param onChange appelé avec la valeur de l'onglet choisi
  * @param children contenu du panneau de l'onglet actif
+ * @param classe classe ajoutée à la racine (ex. pour poser les onglets dans une carte)
+ * @param classeBarre classe ajoutée à la barre d'onglets
  */
-export function Tabs({ libelle, onglets, valeur, onChange, children }) {
+export function Tabs({ libelle, onglets, valeur, onChange, children, classe, classeBarre }) {
   const id = useId();
   const idOnglet = (v) => `${id}-onglet-${v}`;
   const idPanneau = `${id}-panneau`;
@@ -36,8 +38,13 @@ export function Tabs({ libelle, onglets, valeur, onChange, children }) {
   }
 
   return (
-    <div className={styles.onglets}>
-      <div role="tablist" aria-label={libelle} className={styles.barre} onKeyDown={surTouche}>
+    <div className={`${styles.onglets} ${classe ?? ''}`}>
+      <div
+        role="tablist"
+        aria-label={libelle}
+        className={`${styles.barre} ${classeBarre ?? ''}`}
+        onKeyDown={surTouche}
+      >
         {onglets.map(
           ({ valeur: v, libelle: texte, icone: Icone, compteur, signal, texteSignal }) => {
             const actif = v === valeur;
