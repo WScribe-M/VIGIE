@@ -88,8 +88,9 @@ function normaliser(mot) {
 // rien de significatif ne reste (« Problème », « pb ») : aucun ticket n'est proposé.
 export function sansMotsGeneriques(recherche) {
   const reste = recherche
-    .split(/\s+/)
-    .filter((mot) => !MOTS_GENERIQUES.has(normaliser(mot)))
+    // Même découpage que racines() : « d'erreur » et « Pb/VPN » sont deux mots, pas un seul
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter((mot) => mot && !MOTS_GENERIQUES.has(normaliser(mot)))
     .join(' ');
   return reste.length >= TITRE_MIN ? reste : null;
 }
