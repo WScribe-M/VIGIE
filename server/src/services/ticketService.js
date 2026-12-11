@@ -25,6 +25,7 @@ import { calculerPriorite, verifierRequalification } from './prioriteService.js'
 import { deduireDomaine, responsableDuService } from './serviceService.js';
 import {
   notifierCreationPourTiers,
+  notifierPersonnesEnCopie,
   notifierNouveauTicket,
   notifierRattachement,
   notifierTechnicien,
@@ -72,11 +73,15 @@ export const RUBRIQUES_DESCRIPTION = [
   { champ: 'messageErreur', intitule: "Quel message d'erreur ?", obligatoire: false },
 ];
 
-const CHAMPS_CREATION = ['titre', 'description', 'service', 'impact', 'urgence'];
+const CHAMPS_CREATION = ['titre', 'description', 'service', 'impact', 'urgence', 'enCopie'];
+const COPIES_MAX = 20;
 // Le support crée pour un tiers (VIGIE-14) : il choisit en plus le demandeur et le canal d'origine.
 // C'est la seule exception à « l'identité vient du jeton » : réservée à ces rôles, et le créateur
 // reste toujours lu dans le jeton.
-const CHAMPS_CREATION_SUPPORT = [...CHAMPS_CREATION, 'demandeur', 'canal'];
+const CHAMPS_CREATION_SUPPORT = CHAMPS_CREATION.filter((champ) => champ !== 'enCopie').concat(
+  'demandeur',
+  'canal',
+);
 // APPLICATION est le canal d'un ticket créé par le demandeur lui-même : le support ne le choisit pas
 const CANAUX_SUPPORT = CANAUX.filter((canal) => canal !== 'APPLICATION');
 
@@ -150,12 +155,27 @@ export function validerCreation(donnees, role = 'CLIENT') {
   if (!mongoose.isObjectIdOrHexString(donnees.service)) {
     throw new ErreurHttp(400, 'Service invalide');
   }
+  let enCopie = [];
+  if (donnees.enCopie !== undefined) {
+    if (
+      !Array.isArray(donnees.enCopie) ||
+      donnees.enCopie.length > COPIES_MAX ||
+      donnees.enCopie.some((id) => !mongoose.isObjectIdOrHexString(id))
+    ) {
+      throw new ErreurHttp(400, 'Personnes en copie invalides');
+    }
+    enCopie = [...new Set(donnees.enCopie.map(String))];
+    if (enCopie.length !== donnees.enCopie.length) {
+      throw new ErreurHttp(400, 'Personne en copie en double');
+    }
+  }
   const champs = {
     titre: texte(donnees.titre, { libelle: 'Titre', max: TITRE_MAX }),
     description: composerDescription(donnees.description),
     service: donnees.service,
     impact: donnees.impact,
     urgence: donnees.urgence,
+    enCopie,
   };
   if (pourTiers) {
     if (!mongoose.isObjectIdOrHexString(donnees.demandeur)) {
@@ -248,6 +268,18 @@ function avecReference(ticket) {
 export async function creerTicket(donnees, utilisateur, piecesJointes = []) {
   // Tout est vérifié avant de prendre un numéro : une requête invalide ne consomme pas de numéro
   const champs = validerCreation(donnees, utilisateur.role);
+  if (champs.enCopie.length) {
+    const demandeurId = String(champs.demandeur ?? utilisateur.id);
+    if (champs.enCopie.includes(demandeurId)) {
+      throw new ErreurHttp(400, 'Le demandeur ne peut pas être en copie de son propre ticket');
+    }
+    const comptes = await User.find({ _id: { $in: champs.enCopie }, role: 'CLIENT', actif: true })
+      .select('_id')
+      .lean();
+    if (comptes.length !== champs.enCopie.length) {
+      throw new ErreurHttp(400, 'Personnes en copie invalides ou inactives');
+    }
+  }
   if (champs.demandeur) {
     // Le demandeur vient du corps de la requête : on vérifie qu'il existe, est actif et déclare des
     // incidents (CLIENT). Le message ne distingue pas ces cas : il n'annonce rien sur les comptes.
@@ -289,6 +321,14 @@ export async function creerTicket(donnees, utilisateur, piecesJointes = []) {
       await notifierCreationPourTiers(ticket._id, champs.demandeur);
     } catch (err) {
       console.error('Notification du demandeur impossible :', err);
+    }
+  }
+  // VIGIE-28 : les personnes en copie recoivent une notification persistante.
+  if (champs.enCopie.length) {
+    try {
+      await notifierPersonnesEnCopie(ticket._id, champs.enCopie);
+    } catch (err) {
+      console.error('Notification des personnes en copie impossible :', err);
     }
   }
   // « Mes demandes » du demandeur (VIGIE-18), ouverte dans un autre onglet ou sur un autre appareil

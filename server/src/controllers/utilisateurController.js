@@ -3,6 +3,7 @@ import {
   listerUtilisateurs,
   modifierUtilisateur,
   rechercherDemandeurs,
+  chercherCollegues,
 } from '../services/utilisateurService.js';
 
 // Administration des utilisateurs (VIGIE-37) ; l'auteur vient du jeton (req.utilisateur)
@@ -22,4 +23,8 @@ export async function modifier(req, res) {
 // Annuaire des demandeurs pour le support (VIGIE-14)
 export async function rechercher(req, res) {
   res.json(await rechercherDemandeurs(req.query.q ?? ''));
+}
+
+export async function rechercherCollegues(req, res) {
+  res.json(await chercherCollegues(req.query.q ?? '', req.utilisateur.id));
 }

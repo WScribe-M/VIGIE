@@ -179,7 +179,7 @@ export function roomsDuCommentaire(ticket, interne) {
   return interne ? [roomTicketInterne(ticket._id)] : roomsPubliques(ticket);
 }
 
-// Tous ceux qui voient le ticket peuvent y commenter (demandeur, suiveurs, support), sauf le
+// Tous ceux qui voient le ticket peuvent y commenter (demandeur, suiveurs, personnes en copie, support), sauf le
 // LECTEUR, en lecture seule. Le support peut cocher « Note interne » (VIGIE-47) : la note est
 // retirée des réponses de l'API pour un CLIENT (lireTicket) et n'est émise que vers le support.
 export async function ajouterCommentaire(id, donnees, utilisateur, maintenant = new Date()) {

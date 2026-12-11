@@ -224,6 +224,21 @@ export function filtreRecherche(q) {
   };
 }
 
+// VIGIE-28 : meme regle de recherche que pour un demandeur, mais sans statistiques
+// de tickets et sans retourner l'adresse e-mail. Exclut le compte connecte.
+export async function chercherCollegues(
+  q,
+  moiId,
+  { chercher = (filtre) => User.find(filtre) } = {},
+) {
+  const filtre = { ...filtreRecherche(q), _id: { $ne: moiId } };
+  return chercher(filtre)
+    .select('_id prenom nom')
+    .sort({ nom: 1, prenom: 1 })
+    .limit(RESULTATS_MAX)
+    .lean();
+}
+
 export async function rechercherDemandeurs(q) {
   const personnes = await User.find(filtreRecherche(q))
     .select('nom prenom role')

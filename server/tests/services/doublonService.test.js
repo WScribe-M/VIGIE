@@ -16,6 +16,7 @@ const {
   preparerRattachement,
   rejoindreTicket,
   texteRecherche,
+  sansMotsGeneriques,
   titreCorrespond,
   verifierRattachement,
   versSuggestion,
@@ -146,7 +147,7 @@ describe('chercherSimilaires', () => {
 
     const [filtre] = find.mock.calls[0].arguments;
     assert.deepEqual(filtre, {
-      $text: { $search: 'vpn ne marche plus' },
+      $text: { $search: 'vpn ne plus' },
       statut: { $nin: ['TERMINE', 'ABANDONNE'] },
     });
     // Plus de candidats que de suggestions : le filtre sur le titre en écarte une partie
@@ -183,6 +184,62 @@ describe('titreCorrespond (titre seul, décision du 20/11)', () => {
   it('ne rapproche pas sur un mot vide ni sur un mot absent du titre', () => {
     assert.equal(titreCorrespond('Imprimante bloquée', 'Awa Diallo'), false);
     assert.equal(titreCorrespond('Pas de réseau dans les bureaux', 'les pas'), false);
+  });
+});
+
+describe('mots génériques (VIGIE-55)', () => {
+  const TITRES = ['Pb VPN', 'Pb impression', 'Problème d’imprimante', 'Problème d’accès à Excel'];
+
+  it('« pb avec excel » et « Problème avec Excel » ne rapprochent que les titres sur Excel', () => {
+    for (const recherche of ['pb avec excel', 'Problème avec Excel']) {
+      assert.deepEqual(
+        TITRES.filter((titre) => titreCorrespond(titre, recherche)),
+        ['Problème d’accès à Excel'],
+      );
+    }
+  });
+
+  it('un mot significatif commun rapproche toujours : « Problème de VPN » trouve les tickets VPN', () => {
+    assert.equal(titreCorrespond('Pb VPN', 'Problème de VPN'), true);
+    assert.equal(titreCorrespond('Coupure VPN sur le site de Lyon', 'Problème de VPN'), true);
+  });
+
+  it('ignore les pluriels, les accents et les majuscules', () => {
+    const titre = 'Pbs, SOUCIS et Erreurs : bugs impossibles';
+    for (const mot of ['pb', 'PROBLÈMES', 'Soucis', 'bug', 'ERREUR', 'impossible', 'marche']) {
+      assert.equal(titreCorrespond(titre, mot), false, mot);
+    }
+    assert.equal(titreCorrespond('Ça ne fonctionne pas', 'fonctionne'), false);
+  });
+
+  it('un titre composé de mots génériques seuls ne rapproche rien', () => {
+    assert.equal(titreCorrespond('Pb VPN', 'Problème'), false);
+    assert.equal(titreCorrespond('Problème d’imprimante', 'pb'), false);
+    assert.equal(titreCorrespond('Problème d’imprimante', 'Problème bug erreur'), false);
+  });
+
+  it('sansMotsGeneriques : retire les mots génériques de la recherche', () => {
+    assert.equal(sansMotsGeneriques('pb avec excel'), 'avec excel');
+    assert.equal(sansMotsGeneriques('Problèmes: VPN'), 'VPN');
+    assert.equal(sansMotsGeneriques('Problème'), null);
+    assert.equal(sansMotsGeneriques('Pb souci'), null);
+    // Mots collés par une apostrophe ou une barre oblique : découpés comme racines()
+    assert.equal(sansMotsGeneriques("Message d'erreur Outlook"), 'Message d Outlook');
+    assert.equal(sansMotsGeneriques('Pb/VPN'), 'VPN');
+    assert.equal(sansMotsGeneriques("Problème d'erreur"), null);
+  });
+
+  it('chercherSimilaires : n’envoie que les mots significatifs à MongoDB', async () => {
+    const find = mock.method(Ticket, 'find', () => requete([]));
+    await chercherSimilaires('Problème avec Excel', CLIENT);
+    assert.equal(find.mock.calls[0].arguments[0].$text.$search, 'avec Excel');
+  });
+
+  it('chercherSimilaires : un titre générique seul ne cherche rien en base', async () => {
+    const find = mock.method(Ticket, 'find', () => requete([ticketComplet()]));
+    assert.deepEqual(await chercherSimilaires('Problème', CLIENT), []);
+    assert.deepEqual(await chercherSimilaires('Pb', CLIENT), []);
+    assert.equal(find.mock.callCount(), 0);
   });
 });
 
