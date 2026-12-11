@@ -1,4 +1,4 @@
-import { ChartColumn, Clock3, Ticket } from 'lucide-react';
+import { ChartColumn, Clock3, Gauge, LayoutDashboard, Ticket, UsersRound } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { appelerApi } from '../api.js';
 import { DelaisParDomaine } from '../composants/DelaisParDomaine.jsx';
@@ -7,6 +7,7 @@ import { IndicateursQualite } from '../composants/IndicateursQualite.jsx';
 import { RequalificationsDemandeurs } from '../composants/RequalificationsDemandeurs.jsx';
 import { EvolutionHebdomadaire, VolumetrieCharge } from '../composants/VolumetrieCharge.jsx';
 import { StatusBadge } from '../composants/StatusBadge.jsx';
+import { Tabs } from '../composants/Tabs.jsx';
 import { PageHeader } from '../composants/PageHeader.jsx';
 import { TRAIT_ICONE } from '../styles/icones.js';
 import { LIBELLES_STATUT } from '../styles/libelles.js';
@@ -15,10 +16,19 @@ import styles from './Pilotage.module.css';
 
 const STATUTS = Object.entries(LIBELLES_STATUT);
 
+// La page est découpée en trois onglets, un par question (décision du 11/12, test de bout en bout) :
+// où en est-on, qui traite quoi, le support est-il de bonne qualité. Une seule requête charge tout.
+const ONGLETS = [
+  { valeur: 'ensemble', libelle: 'Vue d’ensemble', icone: LayoutDashboard },
+  { valeur: 'charge', libelle: 'Charge et délais', icone: UsersRound },
+  { valeur: 'qualite', libelle: 'Qualité', icone: Gauge },
+];
+
 export function Pilotage() {
   const [donnees, setDonnees] = useState(null);
   const [erreur, setErreur] = useState(false);
   const derniereRequete = useRef(0);
+  const [onglet, setOnglet] = useState('ensemble');
 
   const actualiser = useCallback(() => {
     const numero = ++derniereRequete.current;
@@ -113,55 +123,71 @@ export function Pilotage() {
         ) : compteurs.total === 0 ? (
           <EmptyState icone={ChartColumn} titre="Aucun ticket sur cette période" />
         ) : (
-          <>
-            <div className={styles.kpis}>
-              {cartes.map(({ titre, nombre, icone: Icone, alerte, taux }) => (
-                <div className={`${styles.kpi} ${alerte ? styles.alerte : ''}`} key={titre}>
-                  <div className={styles.kpiTitre}>
-                    <span>{titre}</span>
-                    <Icone size={18} strokeWidth={TRAIT_ICONE} aria-hidden="true" />
+          <Tabs
+            libelle="Parties du pilotage"
+            classe={styles.onglets}
+            onglets={ONGLETS}
+            valeur={onglet}
+            onChange={setOnglet}
+          >
+            <div className={styles.panneau}>
+              {onglet === 'ensemble' && (
+                <>
+                  <div className={styles.kpis}>
+                    {cartes.map(({ titre, nombre, icone: Icone, alerte, taux }) => (
+                      <div className={`${styles.kpi} ${alerte ? styles.alerte : ''}`} key={titre}>
+                        <div className={styles.kpiTitre}>
+                          <span>{titre}</span>
+                          <Icone size={18} strokeWidth={TRAIT_ICONE} aria-hidden="true" />
+                        </div>
+                        <div className={styles.valeurs}>
+                          <strong className="text-numeric-xl chiffres">{nombre}</strong>
+                          {taux !== undefined && (
+                            <span className={`${styles.taux} chiffres`}>
+                              {taux === null ? '—' : `${taux}\u00a0%`}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    ))}
                   </div>
-                  <div className={styles.valeurs}>
-                    <strong className="text-numeric-xl chiffres">{nombre}</strong>
-                    {taux !== undefined && (
-                      <span className={`${styles.taux} chiffres`}>
-                        {taux === null ? '—' : `${taux}\u00a0%`}
-                      </span>
-                    )}
+                  {/* Fiche 09 : « Tickets ouverts par statut » (4fr) à côté de « Évolution hebdomadaire » (8fr) */}
+                  <div className={styles.grilleStatuts}>
+                    <section className={styles.detail} aria-labelledby="statuts-titre">
+                      <h2 id="statuts-titre" className="text-heading-lg">
+                        Tickets ouverts par statut
+                      </h2>
+                      <ul className={styles.statuts}>
+                        {STATUTS.map(([cle]) => (
+                          <li className={styles.statut} key={cle}>
+                            <StatusBadge statut={cle} />
+                            <strong className="chiffres">{compteurs.parStatut[cle] ?? 0}</strong>
+                          </li>
+                        ))}
+                      </ul>
+                      <p className={styles.total}>
+                        Total des tickets : <strong className="chiffres">{compteurs.total}</strong>
+                      </p>
+                    </section>
+                    <EvolutionHebdomadaire semaines={donnees.volumetrie.semaines} />
                   </div>
-                </div>
-              ))}
+                </>
+              )}
+              {onglet === 'charge' && (
+                <>
+                  <VolumetrieCharge volumetrie={donnees.volumetrie} />
+                  <DelaisParDomaine {...donnees.delais} />
+                </>
+              )}
+              {onglet === 'qualite' && (
+                <>
+                  <IndicateursQualite qualite={donnees.qualite} />
+                  <RequalificationsDemandeurs demandeurs={donnees.requalifications.demandeurs} />
+                </>
+              )}
             </div>
-            {/* Fiche 09 : « Tickets ouverts par statut » (4fr) à côté de « Évolution hebdomadaire » (8fr) */}
-            <div className={styles.grilleStatuts}>
-              <section className={styles.detail} aria-labelledby="statuts-titre">
-                <h2 id="statuts-titre" className="text-heading-lg">
-                  Tickets ouverts par statut
-                </h2>
-                <ul className={styles.statuts}>
-                  {STATUTS.map(([cle]) => (
-                    <li className={styles.statut} key={cle}>
-                      <StatusBadge statut={cle} />
-                      <strong className="chiffres">{compteurs.parStatut[cle] ?? 0}</strong>
-                    </li>
-                  ))}
-                </ul>
-                <p className={styles.total}>
-                  Total des tickets : <strong className="chiffres">{compteurs.total}</strong>
-                </p>
-              </section>
-              <EvolutionHebdomadaire semaines={donnees.volumetrie.semaines} />
-            </div>
-          </>
+          </Tabs>
         )}
-        {donnees && !erreur && compteurs.total > 0 && (
-          <>
-            <VolumetrieCharge volumetrie={donnees.volumetrie} />
-            <IndicateursQualite qualite={donnees.qualite} />
-            <RequalificationsDemandeurs demandeurs={donnees.requalifications.demandeurs} />
-          </>
-        )}
-        {donnees && !erreur && <DelaisParDomaine {...donnees.delais} />}
       </section>
     </>
   );

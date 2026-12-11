@@ -126,3 +126,14 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* Onglets : le contenu d'un onglet garde l'écart de 24 px de la page */
+.onglets {
+  gap: var(--space-6);
+}
+
+.panneau {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+}
