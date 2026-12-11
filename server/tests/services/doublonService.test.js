@@ -226,7 +226,7 @@ describe('mots génériques (VIGIE-55)', () => {
     // Mots collés par une apostrophe ou une barre oblique : découpés comme racines()
     assert.equal(sansMotsGeneriques("Message d'erreur Outlook"), 'Message d Outlook');
     assert.equal(sansMotsGeneriques('Pb/VPN'), 'VPN');
-    assert.equal(sansMotsGeneriques("Problème d'erreur"), 'd');
+    assert.equal(sansMotsGeneriques("Problème d'erreur"), null);
   });
 
   it('chercherSimilaires : n’envoie que les mots significatifs à MongoDB', async () => {
