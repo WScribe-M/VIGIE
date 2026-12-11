@@ -4,6 +4,7 @@ import { AuthProvider, useAuth } from './auth/AuthContext.jsx';
 import { RouteProtegee } from './auth/RouteProtegee.jsx';
 import { accueilDuRole } from './auth/roles.js';
 import { MiseEnPage } from './composants/MiseEnPage.jsx';
+import { Aide } from './pages/Aide.jsx';
 import { Connexion } from './pages/Connexion.jsx';
 import { EtatServices } from './pages/EtatServices.jsx';
 import { FicheTicket } from './pages/FicheTicket.jsx';
@@ -57,6 +58,7 @@ function App() {
               <Route path="/tickets/:id" element={<FicheTicket />} />
               {/* État des services (VIGIE-42) : tous les rôles ; l'action est réservée au support */}
               <Route path="/services" element={<EtatServices />} />
+              <Route path="/aide" element={<Aide />} />
               <Route element={<RouteProtegee roles={['GESTIONNAIRE']} />}>
                 <Route path="/ma-file" element={<MaFile />} />
               </Route>

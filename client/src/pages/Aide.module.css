@@ -1,0 +1,121 @@
+/* Aide (docs/ecrans/15-aide.md) : FAQ en cartes, une question = un <details> natif */
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  padding-top: var(--space-8);
+}
+
+.titre {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.titre h1 {
+  margin: 0;
+}
+
+.sousTitre {
+  margin: 0;
+  font-size: 15px;
+  color: var(--color-neutral-700);
+}
+
+.recherche {
+  max-width: 480px;
+}
+
+.recherche p {
+  margin: 0;
+}
+
+.carte {
+  border-radius: var(--radius-lg);
+  background: var(--color-neutral-0);
+  box-shadow: var(--shadow-xs);
+}
+
+.titreGroupe {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 18px var(--space-5);
+  color: var(--color-neutral-900);
+}
+
+.titreGroupe svg {
+  color: var(--color-neutral-600);
+}
+
+.question {
+  border-top: 1px solid var(--color-neutral-100);
+}
+
+.question summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  min-height: 56px;
+  padding: var(--space-3) var(--space-5);
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  list-style: none;
+}
+
+.question summary::-webkit-details-marker {
+  display: none;
+}
+
+.question summary:hover {
+  background: var(--color-neutral-50);
+}
+
+.question summary:focus-visible {
+  border-radius: var(--radius-xs);
+  box-shadow: var(--shadow-focus-inset);
+}
+
+.chevron {
+  flex: none;
+  color: var(--color-neutral-600);
+  transition: transform var(--duration-base) var(--ease-out);
+}
+
+.question[open] .chevron {
+  transform: rotate(180deg);
+}
+
+.reponse {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: 0 var(--space-5) var(--space-4);
+  color: var(--color-neutral-700);
+}
+
+.reponse p {
+  margin: 0;
+  font-size: 15px;
+  line-height: 24px;
+}
+
+.pied {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: var(--space-5);
+  border-radius: var(--radius-lg);
+  background: var(--color-neutral-0);
+  box-shadow: var(--shadow-xs);
+}
+
+.pied p {
+  margin: 0;
+  font-weight: 600;
+}
