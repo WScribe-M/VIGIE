@@ -37,6 +37,12 @@ Contenu, colonne, écart 24 :
   0 12, rayon 10, écart 10, icône 18, 14 px. Choisie : bordure 2 px `--color-brand-600`, fond
   `--color-brand-50`, texte `--color-brand-700` 600. Sinon : bordure 1 px `--color-neutral-300`, 500.
   Ordre : VPN, Messagerie, ERP, Imprimante, Poste de travail, Autre / je ne sais pas (toujours en dernier).
+- **Personnes en copie (facultatif)** (VIGIE-28, Client) : sélection multiple par recherche de
+  collègues actifs, avec `ChampDemandeur` en variante. Les personnes choisies sont affichées en puces
+  supprimables au-dessus du champ. Combobox 44 px, libellé `.text-label` 13/600 au-dessus,
+  aide 12/16 Taupe **sous** le champ, focus Pétrole et résultats navigables avec les flèches,
+  Entrée et Échap. Maximum 20 personnes. Elles peuvent consulter et commenter le ticket,
+  le retrouvent dans « Mes demandes » et reçoivent ses notifications.
 - Pièces jointes : zone de dépôt 64 px, bordure `1.5px dashed --color-neutral-300`, fond Lin, icône
   `upload` 18 Pétrole, « parcourez » souligné Pétrole 600.
 - Pied : filet haut `--color-neutral-100`, boutons à droite, écart 8 : Secondaire « Annuler », Primaire
@@ -78,6 +84,7 @@ Contenu, colonne, écart 24 :
 - Étapes : « Décrire le problème » · « Évaluer la situation »
 - Champs : « Titre * » · « Description * » (placeholder « Que se passe-t-il ? Depuis quand ? Qu’avez-vous déjà essayé ? ») · « Service concerné * » · « Pièces jointes (facultatif) »
 - Panneau : « Ce problème est peut-être déjà signalé » · « 2 tickets ouverts ressemblent à « vpn ne marche plus ». Rejoignez-en un : chaque avancée vous sera signalée. » · « Je suis aussi concerné » · « Ce n’est pas le même problème ? Continuez votre déclaration. »
+- Personnes en copie : « Personnes en copie (facultatif) » · aide « Informez des collègues : ils pourront consulter ce ticket, commenter et recevoir ses notifications. » · « Rechercher un collègue… » · « Aucun autre collègue trouvé. » · « Recherche indisponible. » · « 20 personnes en copie au maximum. » · notification « Vous êtes en copie d’un ticket ».
 - Encart : « N’indiquez jamais de mot de passe dans un ticket. Le support ne vous le demandera pas. »
 - Bandeau de perturbation _(proposé, VIGIE-42)_ : « Perturbation en cours sur VPN » · badge « Perturbé » +
   « depuis 09:40 » · « 7 personnes concernées » · message public du support · « Rejoignez le signalement en cours : chaque avancée vous sera
@@ -98,7 +105,7 @@ Contenu, colonne, écart 24 :
 | Normal     | Étapes 1 et 2 ci-dessus. Délai « en attente » tant que les deux questions n'ont pas de réponse ([composants.md](composants.md)).                                   |
 | Erreur     | Bandeau danger (marges 12 × 14, rayon 10, `circle-alert` 18) + champs en erreur (bordure `1.5px --color-danger-button`) + message 12 `--color-feedback-danger-fg`. |
 | Chargement | Envoi : « Retour » désactivé, Primaire « Création… » avec `loader-circle`. Panneau de doublons : « Recherche de tickets similaires… » + squelettes.                |
-| Vide       | Aucun doublon : encart « Aucun ticket ouvert ne ressemble au vôtre. Continuez. » (`info`).                                                                         |
+| Vide       | Aucun doublon : encart « Aucun ticket ouvert ne ressemble au vôtre. Continuez. » (`info`). Recherche de collègues : « Aucun autre collègue trouvé. ».              |     |
 | Temps réel | Le panneau de doublons réagit pendant la saisie (appel REST, pas Socket.io).                                                                                       |
 
 ## ⚠ Écarts avec les règles

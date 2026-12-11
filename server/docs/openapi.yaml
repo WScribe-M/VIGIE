@@ -130,6 +130,41 @@ paths:
         '401':
           $ref: '#/components/responses/NonAuthentifie'
 
+  /utilisateurs/collegues:
+    get:
+      tags: [Utilisateurs]
+      summary: Chercher des collègues actifs (CLIENT uniquement, VIGIE-28)
+      description: Identifiants, prenoms et noms seulement, sans e-mail ni statistiques.
+      parameters:
+        - in: query
+          name: q
+          required: true
+          schema:
+            type: string
+            minLength: 2
+            maxLength: 100
+      responses:
+        '200':
+          description: Collègues trouvés.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Personne'
+        '400':
+          description: Recherche absente, trop courte (moins de 2 caractères) ou trop longue.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erreur'
+              example:
+                message: 'Recherche : 2 caractères au minimum'
+        '401':
+          $ref: '#/components/responses/NonAuthentifie'
+        '403':
+          $ref: '#/components/responses/Interdit'
+
   /utilisateurs/annuaire:
     get:
       tags: [Utilisateurs]
@@ -705,6 +740,9 @@ paths:
                   type: string
                 urgence:
                   type: string
+                enCopie:
+                  type: string
+                  description: Tableau JSON d'identifiants de collègues actifs (VIGIE-28), maximum 20.
                 piecesJointes:
                   type: array
                   maxItems: 5
@@ -2511,6 +2549,12 @@ components:
           $ref: '#/components/schemas/Impact'
         urgence:
           $ref: '#/components/schemas/Urgence'
+        enCopie:
+          type: array
+          maxItems: 20
+          items:
+            type: string
+          description: Identifiants de collègues CLIENT actifs à mettre en copie du ticket.
         demandeur:
           type: string
           description: >-
@@ -2581,6 +2625,7 @@ components:
         [
           NOUVEAU_TICKET,
           TICKET_CREE_POUR_VOUS,
+          TICKET_EN_COPIE,
           TICKET_RATTACHE,
           TICKET_MIS_A_JOUR,
           CHANGEMENT_STATUT,
